@@ -26,7 +26,10 @@ tailbeat gives the tagged stride length. Breaching is then a prediction.
 - `index.html` the page: 3D scene, guided steps, workshop of parameters
 - `src/core.js` the physics core, no DOM, runs in Node
 - `test.mjs` headless checks against field numbers (`npm test`)
-- `vendor/` three.js and OrbitControls, vendored so the page has no CDN dependency
+- `src/world.js` the sea: surface, light, haze, seabed, rock, kelp, sky, spray
+- `src/creatures.js` the sculpted shark and seal, their skin, and how the model bends them
+- `assets/` meshes and textures; `tools/` the scripts that make them; `blender/` the meshes as a .blend
+- `vendor/` three.js and its loaders, vendored so the page has no CDN dependency
 
 ## Hunting layer
 
@@ -42,8 +45,42 @@ fading looking down than looking up. One parameter is fitted: the seal's glance
 rate, set so 55% of attacks succeed at first light. Success in brighter light
 is then a prediction. `node test.mjs fit` refits it.
 
+## How it looks (v0.4)
+
+![Four views: cruising, from below, a missed strike, first light](preview.jpg)
+
+The shark and seal are sculpted, not scanned. `tools/sculpt.py` builds each one
+as an implicit surface (lofted body sections, fins blended on with fillets,
+carved gill slits, a jaw that opens, teeth) and meshes it. Body width follows
+the same drone measurements the physics uses. Depth and taper were judged by
+eye from photographs; at 4 m the sculpt displaces about 824 kg against 579 kg
+from the tag length-mass relation, and the page says so.
+
+The swimming model bends the mesh in the vertex shader: the body wave up to the
+peduncle, then a stiff tail fin at the foil's own pitch.
+
+The water uses the physics' own optics. Haze is the beam attenuation `waterC`
+(the picture shows about a third of it unless "True haze" is on), light falls
+with depth by `waterK`, and the light slider that sets the seal's odds also
+sets the sun's height. Caustics come from a ray-traced pattern
+(`tools/assets.py`); the light shafts are slices through the same pattern, so
+they line up with the light on the animals. The belly is lit only by weak
+upwelling light, which is what makes countershading work.
+
+"Shark's eye" puts the camera at the shark's head, looking at the seal through
+the model's true haze.
+
+`blender/jawz.blend` holds the meshes for editing. To rebuild the assets:
+
+    pip install bpy scikit-image trimesh pyfqmr scipy opencv-python-headless
+    python3 tools/sculpt.py assets            # shark.glb, seal.glb, models.js
+    python3 tools/assets.py <polyhaven dir> assets
+
+Credits: boulders (Namaqualand boulder 03, 04, 05) and sand (Coast Sand 01)
+from Poly Haven, CC0. Sea-surface normal map from the three.js examples (MIT).
+
 ## Not built yet
 
-Measured seal vision and water optics, senses beyond vision, a spinal rhythm
+Measured seal vision and water optics, senses beyond vision, measured body depth, a spinal rhythm
 generator with stretch feedback, physiology stores, second strikes and prey
 handling, and resolved flow simulation to replace the fitted drag multiplier.

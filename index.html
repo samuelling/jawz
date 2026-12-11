@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jawz: white shark swimming model</title>
-<meta name="claude:search" content="An interactive 3D model of a great white shark swimming, driven by a reduced-order physics core. Step through the body, the muscle and tendon drive, cruising, gliding, breaching and a seal hunt, and compare the model's speed with field measurements from tagged sharks. Dark ocean scene with a guided panel and a workshop of tunable parameters, each tagged by where its number comes from. A shark swimming simulator.">
+<meta name="claude:search" content="An interactive 3D model of a great white shark swimming, driven by a reduced-order physics core, in a realistic sea: sculpted shark and seal, sunlit water with light shafts and caustics, kelp reef, island and breaching spray. Step through the body, the muscle and tendon drive, cruising, gliding, breaching and a seal hunt, and compare the model with field measurements from tagged sharks. Guided panel plus a workshop of tunable parameters, each tagged by where its number comes from. A shark swimming simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--ink:#e9f3f7;--dim:#9db6c2;--panel:rgba(8,26,36,.86);--line:rgba(160,205,225,.18);--W:#35c9b1;--R:#f0b24a;--F:#b08cf5;--M:#6fa8ff;--G:#f07a93}
@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 </style>
 <section id="guide">
   <h1>Jawz · white shark swimming model</h1>
-  <div class="sub">v0.3 · reduced-order physics · every number tagged by source</div>
+  <div class="sub">v0.4 · reduced-order physics · every number tagged by source</div>
   <div id="dots"></div>
   <div id="stepT"></div>
   <div id="stepB"></div>
@@ -52,6 +52,8 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
   <div class="m" id="mP"><span>Tail power</span><b>0</b><i>W per kg body</i></div>
   <div class="m" id="mZ"><span>Depth · pitch</span><b>0</b><i>&nbsp;</i></div>
   <div class="m" style="min-width:150px"><span>Playback speed <output id="tsv">1.0</output>x</span><input id="ts" type="range" min="0.2" max="2" step="0.1" value="1"></div>
+  <div class="m" style="min-width:170px"><span>First light to full day</span><input id="sun" type="range" min="0" max="1" step="0.02" value="0.8" aria-label="Time of day"></div>
+  <div class="m"><span>View</span><button id="eye" title="Look out from the shark's head, through the water as the model sets it">Shark's eye</button> <button id="haze" title="The picture normally shows about a third of the haze the model uses, so the shark stays visible">True haze</button></div>
 </section>
 
 <style>
@@ -69,131 +71,86 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
   <div id="plist"></div>
 </section>
 
+<style>#load{position:fixed;inset:0;display:grid;place-items:center;background:#06202f;color:var(--dim);font-size:15px;z-index:5}
+#hud .m button{padding:3px 9px;font-size:12px;margin-top:3px}</style>
+<div id="load">Loading the sea…</div>
+
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { Shark, Hunt, manyHunts, PARAMS, defaults, profile, MUSCLE } from './src/core.js';
+import { Shark, Hunt, manyHunts, PARAMS, defaults, MUSCLE } from './src/core.js';
+import { createWorld, waveY } from './src/world.js';
+import { loadCreatures, setSpine, X0 } from './src/creatures.js';
 
 const SRC = { W: 'measured in white sharks', R: 'borrowed from a relative', F: 'fitted to white shark tags', M: 'modelling assumption', G: 'guess, no data' };
 const $ = id => document.getElementById(id);
 const P = defaults();
 const shark = new Shark(P);
-const hunt = new Hunt(shark);
+const hunt = new Hunt(shark); hunt.light = 0.8;
 let xray = false, timeScale = 1, lastBreach = null;
 
 // ---------- scene ----------
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x0b3a52, 0.03);
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-camera.position.set(1.5, -P.holdDepth + 1.2, 9.5);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.15, 20000);
+camera.position.set(3.0, -P.holdDepth + 0.8, 6.4);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 40; controls.enablePan = false;
+controls.enableDamping = true; controls.minDistance = 2; controls.maxDistance = 45; controls.enablePan = false;
 controls.target.set(0, -P.holdDepth, 0);
-scene.add(new THREE.HemisphereLight(0xcfefff, 0x0a2836, 1.5));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 10, 3); scene.add(sun);
-const surface = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0x8fd8ee, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
-surface.rotation.x = -Math.PI / 2; scene.add(surface);
-const bed = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0x0c2b38 }));
-bed.rotation.x = -Math.PI / 2; bed.position.y = -70; scene.add(bed);
-const NSNOW = 1400, BOX = 44, snowBase = new Float32Array(NSNOW * 3), snowPos = new Float32Array(NSNOW * 3);
-for (let i = 0; i < NSNOW * 3; i++) snowBase[i] = Math.random() * BOX;
-const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xbfe6f2, size: 0.05, transparent: true, opacity: 0.7 })));
+const world = createWorld(renderer, scene, camera, P);
+let C = null, trueHaze = false, eyeView = false, gape = 0, wake = 0;
 
-// ---------- shark mesh, built at unit length and scaled by TL ----------
-const G = new THREE.Group(); scene.add(G);
-const NS = 64, NR = 24, SEND = 0.9;
-const bodyGeo = new THREE.BufferGeometry();
-const bpos = new Float32Array((NS + 1) * NR * 3), bcol = new Float32Array((NS + 1) * NR * 3), idx = [];
-const dark = new THREE.Color(0x46525c), pale = new THREE.Color(0xeef2f3);
-for (let i = 0; i <= NS; i++) for (let j = 0; j < NR; j++) {
-  const th = j / NR * Math.PI * 2, t = Math.sin(th) + 0.06 * Math.sin(i * 0.9);
-  const k = Math.min(1, Math.max(0, (t + 0.32) / 0.22)), c = pale.clone().lerp(dark, k * k * (3 - 2 * k));
-  bcol.set([c.r, c.g, c.b], (i * NR + j) * 3);
-  if (i < NS) { const a = i * NR + j, b = i * NR + (j + 1) % NR, d = a + NR, e = b + NR; idx.push(a, d, b, b, d, e); }
-}
-bodyGeo.setAttribute('position', new THREE.BufferAttribute(bpos, 3));
-bodyGeo.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
-bodyGeo.setIndex(idx);
-const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, transparent: true });
-G.add(new THREE.Mesh(bodyGeo, bodyMat));
-const finMat = new THREE.MeshStandardMaterial({ color: 0x4a5660, roughness: 0.6, side: THREE.DoubleSide, transparent: true });
-function fin(pts, s, yFrac, zFrac, rotX, sc = 1) {
-  const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0] * sc, p[1] * sc) : sh.moveTo(p[0] * sc, p[1] * sc));
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), finMat); m.rotation.x = rotX;
-  const g = new THREE.Group(); g.add(m); g.userData = { s, yFrac, zFrac }; G.add(g); return g;
-}
-const PEC = [[0, 0], [-0.055, 0.17], [-0.095, 0.168], [-0.085, 0.05], [-0.105, 0]];
-const fins = [
-  fin([[0, 0], [-0.05, 0.1], [-0.078, 0.098], [-0.072, 0.02], [-0.1, 0]], 0.36, 0.9, 0, 0),
-  fin([[0, 0], [-0.012, 0.02], [-0.024, 0.018], [-0.022, 0]], 0.71, 0.9, 0, 0),
-  fin([[0, 0], [-0.012, -0.02], [-0.024, -0.018], [-0.022, 0]], 0.75, -0.9, 0, 0),
-  fin(PEC, 0.255, -0.4, 0.82, Math.PI / 2 + 0.38), fin(PEC, 0.255, -0.4, -0.82, -(Math.PI / 2 + 0.38)),
-  fin(PEC, 0.57, -0.75, 0.5, Math.PI / 2 + 0.6, 0.3), fin(PEC, 0.57, -0.75, -0.5, -(Math.PI / 2 + 0.6), 0.3),
-];
-const caudal = fin([[0.01, 0.012], [-0.03, 0.05], [-0.086, 0.135], [-0.097, 0.132], [-0.075, 0.06], [-0.062, 0], [-0.07, -0.06], [-0.076, -0.105], [-0.066, -0.105], [-0.02, -0.04], [0.01, -0.012]], 0.89, 0, 0, 0);
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0x05080a });
-const eyes = [1, -1].map(sg => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), eyeMat); e.userData = { sg }; G.add(e); return e; });
+const G = new THREE.Group(); scene.add(G);                       // the shark, at unit length, scaled by TL
+const sealG = new THREE.Group(); sealG.visible = false; scene.add(sealG);
 // red muscle and tendons, shown in x-ray view
 const rm = [1, -1].map(sg => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x7c1d1d, emissive: 0xff3b2f, emissiveIntensity: 0.1 }));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), world.waterize(new THREE.MeshStandardMaterial({ color: 0x7c1d1d, emissive: 0xff3b2f, emissiveIntensity: 0.1, envMapIntensity: 0 })));
   m.scale.set(0.16, 0.034, 0.02); m.userData = { sg }; m.visible = false; G.add(m);
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(14 * 3), 3));
   const l = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffd9a0 })); l.visible = false; G.add(l); m.userData.line = l; return m;
 });
-
-const sealMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.85 }));
-sealMesh.scale.set(0.5, 0.15, 0.17); sealMesh.visible = false; scene.add(sealMesh);
-const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 28), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
-ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 28), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }));
+ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 20; scene.add(ring);
 
 const hN = (s, ph) => shark.lateral(s, ph) / P.TL;                     // lateral offset in body lengths
 const yaw = (s, ph) => Math.atan((hN(s + 0.004, ph) - hN(s - 0.004, ph)) / 0.008);
-const X0 = 0.42;                                                        // centre of mass, roughly, from the nose
-function pose() {
-  const ph = shark.phase, rw = shark.Rw / P.TL, rd = shark.Rd / P.TL;
-  for (let i = 0; i <= NS; i++) {
-    const s = i / NS * SEND, pr = profile(s), z0 = hN(s, ph), ps = yaw(s, ph), cz = Math.cos(ps), sz = Math.sin(ps);
-    const tip = i === NS ? 0.55 : 1;
-    for (let j = 0; j < NR; j++) {
-      const th = j / NR * Math.PI * 2, lat = rw * pr.w * Math.cos(th) * tip, up = rd * pr.d * Math.sin(th) * (Math.sin(th) < 0 ? 0.9 : 1) * tip, o = (i * NR + j) * 3;
-      bpos[o] = X0 - s + lat * sz; bpos[o + 1] = up; bpos[o + 2] = z0 + lat * cz;
-    }
-  }
-  bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals();
-  for (const f of fins) { const { s, yFrac, zFrac } = f.userData, pr = profile(s); f.position.set(X0 - s, rd * pr.d * yFrac, hN(s, ph) + rw * pr.w * zFrac); f.rotation.y = yaw(s, ph); }
-  caudal.position.set(X0 - 0.89, 0, hN(0.89, ph)); caudal.rotation.y = shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0);
-  caudal.scale.y = P.tailSpan / 0.24;
-  for (const e of eyes) { const pr = profile(0.075); e.position.set(X0 - 0.075, rd * pr.d * 0.25, e.userData.sg * rw * pr.w * 0.93); }
+function pose(dt) {
+  const ph = shark.phase, lit = world.unit || 1;
+  setSpine(C.su, s => hN(s, ph), s => yaw(s, ph), shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0));
+  const sl = hunt.seal, striking = shark.air || (shark.gam > 0.7 && shark.Z < 4.5 && shark.U > 2.5);
+  gape += ((sl && sl.caught ? 0.2 : striking ? 0.62 : 0.02) - gape) * Math.min(1, dt * (striking ? 5 : 2.5)); C.su.uGape.value = gape;
   const cyc = ((ph - 2 * Math.PI * 0.5 / P.lambda) / (2 * Math.PI) - MUSCLE.rmLag) * 360;
   for (const m of rm) {
     const sg = m.userData.sg, c = (((cyc + (sg > 0 ? 0 : 180)) % 360) + 360) % 360, on = shark.f > 0.08 && c >= MUSCLE.emgOn && c <= MUSCLE.emgOff;
     m.visible = m.userData.line.visible = xray; m.position.set(X0 - 0.45, 0.004, hN(0.45, ph) + sg * 0.022); m.rotation.y = yaw(0.45, ph);
-    m.material.emissiveIntensity = on ? 1.6 : 0.08; m.userData.line.material.color.set(on ? 0xfff2c4 : 0x8a7a5c);
+    m.material.emissiveIntensity = (on ? 2.4 : 0.12) * lit; m.userData.line.material.color.set(on ? 0xfff2c4 : 0x8a7a5c).multiplyScalar(lit);
     const a = m.userData.line.geometry.attributes.position;
     for (let k = 0; k < 14; k++) { const s = 0.6 + k / 13 * 0.29, w = 1 - k / 13; a.setXYZ(k, X0 - s, 0.004 * w, hN(s, ph) + sg * (0.004 + 0.018 * w)); }
     a.needsUpdate = true;
   }
-  bodyMat.opacity = finMat.opacity = xray ? 0.2 : 1; bodyMat.depthWrite = !xray;
-  G.scale.setScalar(P.TL); G.position.set(shark.X, -shark.Z, 0); G.rotation.z = shark.gam;
-  const sl = hunt.seal; sealMesh.visible = !!sl && !sl.gone;
-  ring.visible = !!hunt.est && (hunt.state === 'stalk' || hunt.state === 'attack'); if (ring.visible) ring.position.set(hunt.est.x, -0.03, 0);
-  if (sealMesh.visible) {
-    if (sl.caught) { const r = 0.36 * P.TL; sealMesh.position.set(shark.X + Math.cos(shark.gam) * r, -shark.Z + Math.sin(shark.gam) * r, 0); sealMesh.rotation.z = shark.gam + 1.2; }
-    else { sealMesh.position.set(sl.x, -0.12 + 0.05 * Math.sin(shark.t * 3), 0); sealMesh.rotation.z = 0.08 * Math.sin(shark.t * 3); }
+  const sm = C.shark.material; if (sm.transparent !== xray) { sm.transparent = xray; sm.depthWrite = !xray; sm.needsUpdate = true; } sm.opacity = xray ? 0.4 : 1;
+  const kz = P.bodyWidth / C.meta.shark.width;
+  G.scale.set(P.TL, P.TL * kz, P.TL * kz); G.position.set(shark.X, -shark.Z, 0); G.rotation.z = shark.gam; G.visible = !eyeView;
+  sealG.visible = !!sl && !sl.gone;
+  ring.visible = !!hunt.est && (hunt.state === 'stalk' || hunt.state === 'attack') && !eyeView; if (ring.visible) ring.position.set(hunt.est.x, waveY(hunt.est.x, 0, world.t) + 0.05, 0);
+  if (sealG.visible) {
+    if (sl.caught) { const r = 0.385 * P.TL; sealG.position.set(shark.X + Math.cos(shark.gam) * r, -shark.Z + Math.sin(shark.gam) * r, 0); sealG.rotation.set(0.5, 0, shark.gam + 1.25); C.lu.uFlap.value = 0.5; }
+    else { const t = world.t, y = waveY(sl.x, 0, t), slope = (waveY(sl.x + 0.5, 0, t) - waveY(sl.x - 0.5, 0, t));
+      sealG.position.set(sl.x, y + 0.0 + 0.03 * Math.sin(t * 5.2), 0); sealG.rotation.set(0, 0, slope + 0.13 + 0.05 * Math.sin(t * 5.2 + 1));
+      wake += dt; if (wake > 0.45) { wake = 0; world.foam(sl.x - 0.55, 0, 0.22); } C.lu.uFlap.value = 0.55 * Math.sin(t * 5.2); }
   }
 }
 
 // ---------- guided steps ----------
 const steps = [
-  { t: '1 · The body', x: false, mode: 'cruise', html: () => `
-    <p>This outline is generated, not scanned. Width follows drone measurements of 163 sharks: widest at 35% of length, 0.187 body lengths across. Mass follows the length-mass relation used in tag studies.</p>
-    <p>Depth is then solved so volume matches mass. That gives a depth-to-width ratio of <b>${(shark.Rd / shark.Rw).toFixed(2)}</b>, flatter than a real white shark, so the drone widths and the mass relation do not quite agree under this outline.</p>
-    <div class="small">Total length <output id="tlv">${P.TL.toFixed(1)}</output> m · ${shark.m.toFixed(0)} kg</div><input id="tl" type="range" min="2.5" max="6" step="0.1" value="${P.TL}">` },
+  { t: '1 · The body', x: false, mode: 'cruise', html: () => { const kz = P.bodyWidth / C.meta.shark.width, vol = C.meta.shark.volume * P.TL ** 3 * kz * kz, ms = vol * 1040; return `
+    <p>The body is sculpted from measurements, not scanned. Width follows drone photographs of 163 sharks: widest at 35% of length, ${P.bodyWidth.toFixed(3)} body lengths across. Fins, gill slits, jaw and teeth sit where they do on the species.</p>
+    <p>At this length the sculpt displaces ${vol.toFixed(2)} m³, about <b>${ms.toFixed(0)} kg</b>. The length-mass relation from tag studies, which the physics uses, gives <b>${shark.m.toFixed(0)} kg</b>. The sculpt is ${(100 * (ms / shark.m - 1)).toFixed(0)}% heavier. Its width is measured, but its depth and taper were judged by eye from photographs, so some of that gap belongs to the sculpt.</p>
+    <div class="small">Total length <output id="tlv">${P.TL.toFixed(1)}</output> m</div><input id="tl" type="range" min="2.5" max="6" step="0.1" value="${P.TL}">`; } },
   { t: '2 · The engine', x: true, mode: 'cruise', html: () => `
     <p>The red muscle sits deep and forward, near the first dorsal fin. Tendons carry its force back to the tail, like an inboard engine turning a propeller through a shaft.</p>
     <p>Each side lights up while it is active: from ${MUSCLE.emgOn} to ${MUSCLE.emgOff} degrees of its strain cycle, about a third of each beat. Watch the body: the muscle fires up front while the bending happens at the tail.</p>
@@ -222,7 +179,8 @@ const steps = [
   { t: '7 · Not built yet', x: false, mode: 'cruise', html: () => `
     <p>This version covers the body, the drive and the reduced flow model. Still to come:</p>
     <p>· Senses beyond vision: odour timing, and the electric sense mapped from the white shark's own canal layout.<br>· Measured seal vision and water optics in place of the generic eyes.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
-    <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>` },
+    <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>
+    <p class="small">Scenery: the shark and seal are sculpted for this page. Boulders and sand are free assets from Poly Haven; the sea-surface ripple map is from three.js.</p>` },
 ];
 function resHTML() {
   if (!lastBreach) return '<span class="small">Launch to see exit speed, ascent time and height against the field numbers.</span>';
@@ -252,7 +210,7 @@ function show(i) {
   on('fitOn', 'click', () => { setP('dragAug', PARAMS.find(p => p.k === 'dragAug').v); show(cur); });
   on('fitOff', 'click', () => { setP('dragAug', 1); show(cur); });
   on('glide', 'click', () => shark.setMode('glide'));
-  on('light', 'input', e => { hunt.light = +e.target.value; });
+  on('light', 'input', e => { hunt.light = +e.target.value; $('sun').value = hunt.light; });
   on('seal', 'click', () => { if (shark.air) return; hunt.start(); });
   on('mc', 'click', () => { $('mcres').textContent = 'Running 200 attacks…'; setTimeout(() => { const r = manyHunts(P, hunt.light, 200, (Math.random() * 1e9) | 0);
     $('mcres').innerHTML = r.n ? `${r.n} attacks: <b>${(100 * r.success).toFixed(0)}% caught</b>. The seal saw the shark in ${(100 * r.sawFrac).toFixed(0)}% of them${isFinite(r.lead) ? ', with ' + r.lead.toFixed(1) + ' s of warning' : ''}. Against unaware seals the aim alone connects ${(100 * r.calmHit).toFixed(0)}% of the time.` : 'No attacks: the shark could not sight the seal from this depth in this water.'; }, 30); });
@@ -288,31 +246,50 @@ function hud() {
 }
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
-const DT = 1 / 240, bgDeep = new THREE.Color(0x06202f), bgShallow = new THREE.Color(0x1b6f8c), sky = new THREE.Color(0xa9d3e6), tmp = new THREE.Color();
-let last = performance.now(), acc = 0, wasAir = false, frame = 0;
+const DT = 1 / 240, eyeP = new THREE.Vector3(), eyeT = new THREE.Vector3(), orbitOff = new THREE.Vector3();
+let last = performance.now(), acc = 0, wasAir = false, frame = 0, pNose = -1, pY = -1, ema = 0.016, lowQ = false;
+function setEye(on) {
+  if (on === eyeView) return; eyeView = on; $('eye').classList.toggle('on', on); controls.enabled = !on;
+  if (on) orbitOff.copy(camera.position).sub(controls.target); else { camera.position.copy(controls.target).add(orbitOff); camera.fov = 42; camera.updateProjectionMatrix(); }
+}
 function tick(now) {
   const real = Math.min(0.05, (now - last) / 1000); last = now; acc += real * timeScale;
-  const px = shark.X, pz = shark.Z;
+  const px = shark.X, pz = shark.Z, sdt = real * timeScale;
   while (acc >= DT) {
     shark.step(DT); hunt.step(DT); acc -= DT;
     if (wasAir && !shark.air) { lastBreach = { u: shark.log.exitU, t: shark.log.tExit - shark.log.tLaunch, h: shark.log.apex }; shark.fCmd = P.fCruise; if ($('res') && cur === 4) $('res').innerHTML = resHTML(); }
     wasAir = shark.air;
   }
-  pose();
   const dx = shark.X - px, dy = -(shark.Z - pz);
-  controls.target.x += dx; controls.target.y += dy; camera.position.x += dx; camera.position.y += dy; controls.update();
-  const cy = camera.position.y;
-  if (cy > 0) { scene.background = sky; scene.fog.color.copy(sky); scene.fog.density = 0.004; }
-  else { tmp.copy(bgShallow).lerp(bgDeep, Math.min(1, -cy / 45)); scene.background = tmp; scene.fog.color.copy(tmp); scene.fog.density = 0.03; }
-  surface.position.x = bed.position.x = controls.target.x;
-  for (let i = 0; i < NSNOW; i++) for (let a = 0; a < 3; a++) { const c = a === 0 ? controls.target.x : a === 1 ? controls.target.y : 0, v = snowBase[i * 3 + a] - c; snowPos[i * 3 + a] = c + (((v % BOX) + BOX) % BOX) - BOX / 2; }
-  for (let i = 0; i < NSNOW; i++) if (snowPos[i * 3 + 1] > -0.05) snowPos[i * 3 + 1] = -200;
-  snowGeo.attributes.position.needsUpdate = true;
+  // spray where the body breaks the surface
+  if (sdt > 0) { const vx = dx / sdt, vy = dy / sdt, sg = Math.sin(shark.gam), cg = Math.cos(shark.gam), y = -shark.Z, nose = y + sg * 0.42 * P.TL, tail = y - sg * 0.58 * P.TL;
+    if (pNose < 0 && nose >= 0 && vy > 1) world.splash(shark.X + cg * 0.42 * P.TL, 0, vx, vy, Math.min(1.5, 0.4 + vy / 5));
+    if (nose > 0 && tail < 0 && Math.abs(vy) > 1.5 && Math.abs(sg) > 0.2) world.spit(shark.X - cg * y / sg, 0.1, 0, vx, vy);
+    if (pY > 0 && y <= 0 && vy < -1.5) world.splash(shark.X, 0, vx, vy, 1.6);
+    pNose = nose; pY = y; }
+  pose(sdt);
+  controls.target.x += dx; controls.target.y += dy;
+  if (eyeView) {
+    const sg = Math.sin(shark.gam), cg = Math.cos(shark.gam), a = 0.405 * P.TL, b = 0.03 * P.TL;
+    eyeP.set(shark.X + cg * a - sg * b, -shark.Z + sg * a + cg * b, 0);
+    const sl = hunt.seal; if (sl && !sl.gone && !sl.caught) eyeT.set(sl.x, 0, 0); else eyeT.set(eyeP.x + Math.cos(shark.gam + 0.55) * 10, eyeP.y + Math.sin(shark.gam + 0.55) * 10, 0);
+    camera.position.copy(eyeP); camera.fov = 46; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); camera.lookAt(eyeT);
+  } else { camera.position.x += dx; camera.position.y += dy; controls.update(); }
+  world.update(sdt, controls.target.x, hunt.light, trueHaze || eyeView);
+  ema += (real - ema) * 0.03; if (!lowQ && frame > 150 && ema > 0.034 && !window.__manual) { lowQ = true; world.lowQuality(); size(); }
   if (frame++ % 6 === 0) { hud(); if (cur === 5) { const hh = hunt.state + hunt.n + (hunt.last && hunt.last.aborted ? 'a' : ''); if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
   renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+  if (!window.__manual) requestAnimationFrame(tick);
 }
-show(0); window.__shark = shark; window.__hunt = hunt; requestAnimationFrame(tick);
+$('sun').oninput = e => { hunt.light = +e.target.value; const l = $('light'); if (l) l.value = hunt.light; };
+$('eye').onclick = () => setEye(!eyeView);
+$('haze').onclick = () => { trueHaze = !trueHaze; $('haze').classList.toggle('on', trueHaze); };
+window.__tick = tick; window.__world = world; window.__adv = (sec, until) => { for (let i = 0; i < sec * 240; i++) { shark.step(DT); hunt.step(DT); wasAir = shark.air; if (until && until()) break; } pNose = -1; pY = -1; controls.target.set(shark.X, -shark.Z, 0); }; window.__cam = { camera, controls };
+Promise.all([loadCreatures(world), world.ready]).then(([c]) => {
+  C = c; G.add(C.shark); sealG.add(C.seal); sealG.scale.setScalar(1.15); $('load').remove();
+  world.env(C.shark.material, 0.55, () => -shark.Z < -0.6 && world.under); world.env(C.seal.material, 0.7, () => world.under);
+  show(0); window.__shark = shark; window.__hunt = hunt; window.__ready = true; requestAnimationFrame(tick);
+}).catch(e => { $('load').textContent = 'Could not load the scene: ' + e.message; console.error(e); });
 </script>
 </body>
 </html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#888"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from '../vendor/GLTFLoader.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setSize(1100, 620); const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa4aa);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(1, 2, 1.5); scene.add(d);
+const cam = new THREE.PerspectiveCamera(30, 1100 / 620, 0.01, 50);
+new GLTFLoader().load('../assets/' + (q.get('m') || 'shark') + '.glb', g => {
+  let mesh; g.scene.traverse(o => { if (o.isMesh) mesh = o; });
+  mesh.material = new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.6, color: 0xb8c0c4 });
+  mesh.material.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 color; varying vec4 vC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = color;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vC;').replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(0.25,1.0,vC.b); if (vC.g > 0.75) diffuseColor.rgb = vec3(0.02); else if (vC.g > 0.25) diffuseColor.rgb = vec3(1.0,0.97,0.9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0,0.3,0.2), vC.r*' + (q.get('jaw') || '0.0') + ');');
+  };
+  scene.add(g.scene);
+  window.shot = (px, py, pz, tx, ty, tz, fov) => { cam.fov = fov || 30; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); r.render(scene, cam); return true; };
+  window.ready = true;
+});
+</script>
