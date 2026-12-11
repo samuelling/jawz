@@ -8,6 +8,12 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const rad = d => d * Math.PI / 180;
 export const PHASES = ['Snout lifts', 'Lower jaw drops', 'Upper jaw swings out', 'Lower jaw closes', 'Snout drops'];
 
+// Jaw-closing muscle. Its volume is read off the sculpt; fibre length sets how that volume trades force for speed
+// (cross-section = volume / fibre length). Fibre length is fitted to the published bite force of a 2.5 m shark.
+export const BITE_REF = { TL: 2.5, back: 0.3 * 1000 * 9.81, big: { TL: 6.4, back: 1.8 * 1000 * 9.81 } };     // Wroe 2008, as reported
+export function fibreLengthFit(meta, P) { const a = meta.adductor; return 2 * a.volume * P.muscleStress * 1000 * (a.armIn / a.armBack) * BITE_REF.TL ** 2 / BITE_REF.back; }
+export function biteForce(meta, P, TL, lf) { const a = meta.adductor, F0 = 2 * (a.volume / lf) * P.muscleStress * 1000 * TL * TL; return { muscle: F0, front: F0 * a.armIn / a.armFront, back: F0 * a.armIn / a.armBack }; }
+
 export function makeJaws(meta, P) {
   const J0 = meta.joint, H0 = meta.hyoTop, E = meta.ligSkull, S0 = meta.ligJaw, O = meta.occiput;
   const L0 = Math.hypot(E[0] - S0[0], E[1] - S0[1]);
@@ -15,10 +21,45 @@ export function makeJaws(meta, P) {
   const about = (a, from, to) => { const cs = Math.cos(a), sn = Math.sin(a); return [cs, sn, to[0] - (cs * from[0] - sn * from[1]), to[1] - (sn * from[0] + cs * from[1])]; };
   const out = { L: [1, 0, 0, 0], U: [1, 0, 0, 0], H: [1, 0, 0, 0], hyo: [1, 0, 0, 0], hyd: [1, 0, 0, 0], ang: [0, 0, 0], gape: 0, lift: 0, protrude: 0, strain: 0, phase: -1 };
   // u runs 0 to 1 through one bite; rest is the slightly open cruising mouth
+  // lower jaw: a flap in water, turned by an opener and the closing muscle
+  const A = meta.adductor, REST = rad(2.5), lf = fibreLengthFit(meta, P);
+  const dyn = { th: REST, om: 0, aO: 0, aC: 0, tOpen: null, tClose: null, t0: null, t1: null, force: 0 };
+  const inertia = TL => (8.15e-5 + 2.1e-4) * TL ** 5, dragK = TL => 1.57e-4 * TL ** 5;
+  const closer = (TL, om) => { const F0 = 2 * (A.volume / lf) * P.muscleStress * 1000 * TL * TL, v = -om * A.armIn * TL, vmax = P.fibreSpeed * lf * TL, x = v / vmax;
+    return F0 * (x >= 0 ? Math.max(0, (1 - x) / (1 + 4 * x)) : Math.min(1.4, 1 - 1.6 * x)) * A.armIn * TL; };
+  // one step of jaw dynamics; open and close are the commands to the two muscles (0 or 1), floor is how far prey props the jaw open
+  const stepJaw = (d, dt, TL, open, close, tOpenMax, floor = 0) => {
+    d.aO += (open - d.aO) * dt / (open > d.aO ? 0.03 : 0.05); d.aC += (close - d.aC) * dt / (close > d.aC ? 0.03 : 0.05);
+    const I = inertia(TL), top = REST + rad(P.gapeMax), lo = REST * (1 - close) + floor;
+    let tq = tOpenMax * d.aO - closer(TL, d.om) * d.aC - dragK(TL) * d.om * Math.abs(d.om) - 0.02 * I * 900 * (d.th - REST) * (1 - Math.max(d.aO, d.aC));
+    if (d.th > top) tq -= I * 4e5 * (d.th - top) + I * 900 * Math.max(d.om, 0);
+    if (d.th < lo) { const kc = I * 4e5 * (lo - d.th); tq += kc - I * 900 * Math.min(d.om, 0); d.force = kc / (A.armBack * TL); } else d.force = 0;
+    d.om += tq / I * dt; d.th += d.om * dt;
+  };
+  // opener strength: fitted so a 3.5 m shark reaches 90% of full gape in 0.14 s
+  const openTime = (TL, tq) => { const d = { th: REST, om: 0, aO: 0, aC: 0 }; for (let t = 0; t < 1; t += 2.5e-4) { stepJaw(d, 2.5e-4, TL, 1, 0, tq); if (d.th >= REST + 0.9 * rad(P.gapeMax)) return t; } return 1; };
+  const fitOpener = () => { let lo = 0.1, hi = 5e4; for (let i = 0; i < 40; i++) { const m = Math.sqrt(lo * hi); if (openTime(3.5, m) > 0.14) lo = m; else hi = m; } return Math.sqrt(lo * hi) / 3.5 ** 3; };
+  let openK = fitOpener(), keyFit = '';
+  out.closeTime = TL => { const d = { th: REST + rad(P.gapeMax), om: 0, aO: 0, aC: 0 }; for (let t = 0; t < 2; t += 2.5e-4) { stepJaw(d, 2.5e-4, TL, 0, 1, 0); if (d.th <= REST * 0.5) return t; } return 2; };
+  out.openTime = TL => openTime(TL, openK * TL ** 3);
+  out.fibre = () => fibreLengthFit(meta, P);
+  out.dyn = dyn;
+  // advance the jaw muscles by dt at bite fraction u; prey is true while a seal is held
+  out.step = (u, dt, TL, prey) => {
+    const key = [P.gapeMax, P.muscleStress, P.fibreSpeed].join(); if (key !== keyFit) { keyFit = key; openK = fitOpener(); }
+    const open = u > 0.05 && u < 0.42 ? 1 : 0, close = u >= 0.42 && u < 1 ? 1 : 0;
+    if (open && dyn.t0 === null) { dyn.t0 = 0; dyn.tOpen = null; dyn.tClose = null; dyn.t1 = null; }
+    if (!open && !close) { dyn.t0 = null; }
+    const nsub = Math.max(1, Math.ceil(dt / 2.5e-4)), h = dt / nsub;
+    for (let i = 0; i < nsub; i++) { stepJaw(dyn, h, TL, open, close, openK * TL ** 3, prey ? rad(11) : 0);
+      if (dyn.t0 !== null) { dyn.t0 += h; if (dyn.tOpen === null && dyn.th >= REST + 0.9 * rad(P.gapeMax)) dyn.tOpen = dyn.t0;
+        if (close) { if (dyn.t1 === null) dyn.t1 = 0; dyn.t1 += h; if (dyn.tClose === null && (dyn.th <= REST * 0.5 + (prey ? rad(11) : 0) + 0.01)) dyn.tClose = dyn.t1; } } }
+    return out.set(u);
+  };
   out.set = u => {
-    const lift = rad(P.snoutLift) * (ss(0.0, 0.30, u) - ss(0.76, 1.0, u));
-    const drop = rad(2.5) + rad(P.gapeMax) * (ss(0.05, 0.40, u) - ss(0.52, 0.80, u));
-    const pro = ss(0.32, 0.58, u) - ss(0.80, 1.0, u);
+    const lift = rad(P.snoutLift) * (ss(0.0, 0.25, u) - ss(0.70, 1.0, u));
+    const drop = dyn.th;
+    const pro = ss(0.30, 0.55, u) - ss(0.80, 1.0, u);
     // swing the suspension forward and tip the upper jaw, as far as the ligament allows
     const Lmax = L0 * P.ligSlack, at = k => { const J = rot(J0, H0, rad(18) * k), S = rot(S0, J0, -rad(16) * k); return [J, [S[0] + J[0] - J0[0], S[1] + J[1] - J0[1]]]; };
     let k = pro; { const [, S] = at(k); if (Math.hypot(S[0] - E[0], S[1] - E[1]) > Lmax) { let lo = 0, hi = k; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2, [, Sm] = at(m); if (Math.hypot(Sm[0] - E[0], Sm[1] - E[1]) > Lmax) hi = m; else lo = m; } k = lo; } }
@@ -28,7 +69,7 @@ export function makeJaws(meta, P) {
     out.H = about(lift, O, O); out.ang = [-drop, -ap, lift];
     out.gape = (drop + ap) * 180 / Math.PI; out.lift = lift * 180 / Math.PI; out.protrude = Math.hypot(S[0] - S0[0], S[1] - S0[1]);
     out.strain = Math.hypot(S[0] - E[0], S[1] - E[1]) / L0; out.limited = k < pro - 1e-4;
-    out.phase = u <= 0 || u >= 1 ? -1 : u < 0.18 ? 0 : u < 0.36 ? 1 : u < 0.58 ? 2 : u < 0.80 ? 3 : 4;
+    out.phase = u <= 0 || u >= 1 ? -1 : u < 0.06 ? 0 : u < 0.30 ? 1 : u < 0.44 ? 2 : u < 0.72 ? 3 : 4;
     return out;
   };
   return out.set(0);

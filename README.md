@@ -28,7 +28,8 @@ tailbeat gives the tagged stride length. Breaching is then a prediction.
 - `test.mjs` headless checks against field numbers (`npm test`)
 - `src/world.js` the sea: surface, light, haze, seabed, rock, kelp, sky, spray
 - `src/creatures.js` the sculpted shark, its skeleton and the seal, and how the model moves them
-- `src/jaws.js` the head linkage and bite sequence
+- `src/jaws.js` the head linkage, the jaw muscles and the bite
+- `src/column.js` the body as an elastic column bent by muscle
 - `assets/` meshes and textures; `tools/` the scripts that make them; `blender/` the meshes as a .blend
 - `vendor/` three.js and its loaders, vendored so the page has no CDN dependency
 
@@ -102,12 +103,62 @@ The body bends on a vertebral column of fixed length (177 centra; the species
 has 170 to 187): the swimming model gives the bend at each station and positions
 are built by stepping along the column, so nothing stretches.
 
-Still schematic: no fin skeletons, gill arches or shoulder girdle, and no
-muscle. The bite follows a schedule and the body wave is prescribed; neither is
-yet driven by muscle force.
+Still schematic: no fin skeletons, gill arches or shoulder girdle.
+
+## Muscle (v0.6)
+
+![Engine step, body bent by muscle, jaw open, jaw closing](muscle.jpg)
+
+Two movements now come from force instead of a schedule. In both, a small
+number of values are fitted to a published measurement and the rest are outputs.
+
+**Lower jaw.** The closing muscle's volume and lever arms are measured from the
+sculpt (519 cm3 a side at 2.5 m). Force is volume / fibre length x muscle
+stress (250 kPa), with a Hill force-velocity curve. The jaw is a flap with its
+own inertia, the water it carries, and drag.
+
+| | Fitted to | Value |
+|---|---|---|
+| Closing-muscle fibre length | 0.3 t at the back teeth of a 2.5 m shark (Wroe 2008) | 24% of jaw length |
+| Opening torque | 0.14 s to open at 3.5 m (Tricas & McCosker 1984, via a secondary summary) | |
+
+| Output | Model | Published |
+|---|---|---|
+| Bite force at the back teeth, 6.4 m | 1.97 t | about 1.8 t (Wroe 2008) |
+| Closing time, 2.5 to 6.4 m | 0.14 to 0.16 s | none found |
+| Opening time, 2.5 to 6.4 m | 0.11 to 0.24 s | 0.14 s at 3.5 m (fitted) |
+
+The 6.4 m figure is close to a check of geometric scaling against another model
+that also scales geometrically, so it is weak evidence. Snout lift (now 35
+degrees) and upper-jaw protrusion still follow a schedule.
+
+**Body wave.** `src/column.js` treats the body as an elastic beam in water
+(reactive loading along the body, the tail fin as a lifting foil on a springy
+stalk) bent by one muscle-tendon unit, solved in the frequency domain. The
+"Bend the body from muscle" button swaps the drawn wave for this one.
+
+| | Fitted to | Value |
+|---|---|---|
+| Muscle bending moment | tail-tip sway | 197 N m |
+| Where the tendons insert | body wavelength | 0.82 of length |
+
+| Output at cruise (1.08 m/s, 0.36 Hz) | Model | Compare |
+|---|---|---|
+| Sway at 0.38 of length | 1.51% of length | mako 1.34% |
+| Muscle power | 115 W | swimming core's tail power 112 W |
+| Thrust | 28 N | swimming core needs 60 N |
+| Nose sway | 6.4% of length | no data; looks too large |
+
+Two results to distrust. Thrust is about half what the swimming core needs:
+either the real tail controls its own pitch (this one pitches passively), or
+the core's fitted 4.1x drag is too high. And the head swings more than a real
+shark's appears to, which points at the guessed stiffness of the front of the
+body. Body stiffness (300 kPa), loss (0.2), lever arms and cross-sections are
+guesses. The swimming physics still runs on the prescribed wave; the muscle
+wave is drawn, compared and reported, not yet fed back into speed.
 
 ## Not built yet
 
-Measured seal vision and water optics, senses beyond vision, measured body depth, a spinal rhythm
+Measured seal vision and water optics, senses beyond vision, measured body depth, active tail-pitch control, muscle for the snout lift and upper jaw, a spinal rhythm
 generator with stretch feedback, physiology stores, second strikes and prey
 handling, and resolved flow simulation to replace the fitted drag multiplier.

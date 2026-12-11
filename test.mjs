@@ -40,3 +40,15 @@ if (process.argv[2] === 'fit') {
 }
 for (const light of [0, 0.25, 0.5, 0.75, 1]) console.log(row(light, defaults()));
 console.log('murkier water (c = 0.3):'); for (const light of [0, 1]) console.log(row(light, { ...defaults(), waterC: 0.3 }));
+
+// ---- muscle layers ----
+{
+  const meta = (await import('./assets/models.js')).default, { fitColumn } = await import('./src/column.js'), J = await import('./src/jaws.js');
+  const P = defaults(), sh = new Shark(P); for (let i = 0; i < 240 * 120; i++) sh.step(1 / 240);
+  const c = fitColumn(meta.shark.profile, { TL: P.TL, f: sh.f, U: sh.U, tailAmp: P.tailPP / 2, wavelength: P.lambda, E: P.bodyE * 1000, loss: P.bodyLoss, tailSpan: P.tailSpan, tailAR: P.tailAR });
+  console.log(`\nbody wave from muscle (cruise, ${sh.U.toFixed(2)} m/s, ${sh.f.toFixed(2)} Hz): tendon insertion fitted at ${c.insertAt.toFixed(2)} L (${c.matched ? 'wavelength matched' : 'wavelength NOT matched'}), muscle moment ${c.M0.toFixed(0)} N m`);
+  console.log(`  predicted: amplitude at 0.38 L ${(100 * c.mid).toFixed(2)}% L (mako ${(100 * P.env038 * P.tailPP / 2).toFixed(2)}%), nose ${(100 * c.nose).toFixed(1)}% L, thrust ${c.thrust.toFixed(0)} N (core needs ${sh.d.D.toFixed(0)} N), muscle power ${c.power.toFixed(0)} W (core tail power ${(sh.d.Pm * sh.m).toFixed(0)} W), tail pitch ${(c.pitch * 57.3).toFixed(0)} deg`);
+  const jw = J.makeJaws(meta.shark, P), lf = jw.fibre();
+  console.log(`jaw closer: muscle volume ${(meta.shark.adductor.volume * 2.5 ** 3 * 1e6).toFixed(0)} cm3 a side at 2.5 m; fibre length fitted to 0.3 t at the back teeth: ${(lf * 250).toFixed(1)} cm at 2.5 m (${(100 * lf / meta.shark.adductor.jawLength).toFixed(0)}% of jaw length)`);
+  for (const TL of [2.5, 4, 6.4]) { const b = J.biteForce(meta.shark, P, TL, lf); console.log(`  ${TL} m: back teeth ${(b.back / 9810).toFixed(2)} t, front teeth ${(b.front / 9810).toFixed(2)} t; opens in ${jw.openTime(TL).toFixed(3)} s, closes in ${jw.closeTime(TL).toFixed(3)} s`); }
+}

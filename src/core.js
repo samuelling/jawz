@@ -53,7 +53,11 @@ export const PARAMS = [
   { k: 'sealReact', label: 'Seal reaction time', v: 0.25, min: 0.05, max: 1, step: 0.05, unit: 's', src: 'G', note: 'From seeing the shark to breaking away.' },
   { k: 'dodgeSpeed', label: 'Seal dodge speed', v: 4, min: 1, max: 8, step: 0.5, unit: 'm/s', src: 'G', note: 'Sideways burst once alarmed.' },
   { k: 'biteTime', label: 'Bite duration', v: 0.985, min: 0.75, max: 1.71, step: 0.005, unit: 's', src: 'W', note: 'Filmed bites of one 3.5 m shark ran 0.75 to 1.71 s, mean 0.985. How that time divides between the five movements is a guess.' },
-  { k: 'snoutLift', label: 'Snout lift', v: 20, min: 0, max: 40, step: 1, unit: 'deg', src: 'G', note: 'How far the braincase tips up at the start of a bite.' },
+  { k: 'snoutLift', label: 'Snout lift', v: 35, min: 0, max: 45, step: 1, unit: 'deg', src: 'W', note: 'Reported as 30 to 40 degrees above the body axis, from a summary of the 1984 film study; the paper itself was not read.' },
+  { k: 'muscleStress', label: 'Muscle stress at full effort', v: 250, min: 100, max: 400, step: 10, unit: 'kPa', src: 'M', note: 'Force per cross-section of active muscle. Typical of vertebrate muscle; not measured in white sharks.' },
+  { k: 'fibreSpeed', label: 'Fastest fibre shortening', v: 6, min: 2, max: 12, step: 0.5, unit: 'L/s', src: 'G', note: 'Fibre lengths per second, unloaded. Sets how fast the jaw can close.' },
+  { k: 'bodyE', label: 'Body stiffness', v: 300, min: 50, max: 3000, step: 50, unit: 'kPa', src: 'G', note: 'Effective stiffness of the whole body in sideways bending. Unknown for sharks of this size.' },
+  { k: 'bodyLoss', label: 'Internal loss', v: 0.2, min: 0.02, max: 1, step: 0.02, unit: '', src: 'G', note: 'Fraction of bending energy lost inside the body each cycle.' },
   { k: 'gapeMax', label: 'Lower jaw drop', v: 40, min: 10, max: 60, step: 1, unit: 'deg', src: 'G', note: 'Rotation of the lower jaw about the jaw joint.' },
   { k: 'ligSlack', label: 'Ligament slack', v: 2.2, min: 1, max: 4, step: 0.05, unit: 'x', src: 'G', note: 'How far the midline ligament lets the upper jaw travel, as a multiple of its resting span. The ligament is described for lamnids; its slack is not measured.' },
 ];

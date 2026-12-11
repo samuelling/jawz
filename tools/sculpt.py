@@ -418,6 +418,26 @@ def shark():
     sphere(g, (es, ey - 0.0036, ez), 0.0066)
     log('details')
 
+    # numbers the muscle models need, read off the sculpt
+    st = np.linspace(0, 1, 101); ix = np.clip(np.searchsorted(g.xs, st), 0, len(g.xs) - 1)
+    solid = (g.D[ix, 0, :] < 0).sum(1) * g.h                       # depth of body plus fins on the midline plane
+    aw = np.where(st <= 0.905, B.a(np.clip(st, 0, 0.905)), 0.004); bd = np.where(st <= 0.905, B.zt(np.clip(st, 0, 0.905)) - B.zb(np.clip(st, 0, 0.905)), 0.0)
+    prof = dict(s=[round(float(v), 3) for v in st], halfWidth=[round(float(v), 5) for v in aw], bodyDepth=[round(float(v), 5) for v in bd], solidDepth=[round(float(v), 5) for v in solid])
+    sl, X, Y, Z = g.box((0.07, 0.0, -0.0145), (0.14, 0.08, -0.0128))
+    bfm = bones(X.astype(np.float64), Y.astype(np.float64), Z.astype(np.float64))
+    cart = np.minimum(np.minimum(bfm['upper'], bfm['lower']), np.minimum(bfm['hyomandibula'], bfm['cranium']))
+    musc = (ellipsoid(X, Y, Z, (0.109, 0.047, -0.014), (0.024, 0.0165, 0.021)) < -0.002) & (g.D[sl] < -0.003) & (cart > 0.001)
+    k0 = musc[:, :, 0]; pcsa = float(k0.sum() * g.h * g.h); xs_m = np.broadcast_to(X[:, :, 0], k0.shape)[k0]
+    arm_in = float(JOINT[0] - xs_m.mean()) if k0.any() else 0.0
+    pl, cl = arc(LO, 0); wts = [0.0088 * z * 0.62 for z in LOWER_T]; cc = np.cumsum([w * 1.06 for w in wts]) - np.array(wts) * 0.53 + 0.0008
+    tooth_s = [float(np.interp(c, cl, pl[:, 0])) for c in cc]
+    sl3, X3, Y3, Z3 = g.box((0.078, 0.0, -0.046), (0.142, 0.08, 0.006))
+    b3 = bones(X3.astype(np.float64), Y3.astype(np.float64), Z3.astype(np.float64))
+    c3 = np.minimum(np.minimum(b3['upper'], b3['lower']), np.minimum(b3['hyomandibula'], np.minimum(b3['cranium'], b3['hyoid'])))
+    zone = (ellipsoid(X3, Y3, Z3, (0.108, 0.047, -0.016), (0.030, 0.024, 0.026)) < 0) & (g.D[sl3] < -0.002) & (c3 > 0.0008)
+    lever = dict(volume=float(zone.sum() * g.h ** 3), armIn=arm_in, armFront=float(JOINT[0] - tooth_s[0]), armBack=float(JOINT[0] - tooth_s[7]), jawLength=float(JOINT[0] - LO[0][0]))
+    log('adductor', lever)
+
     P, F, N, cav, vol = mesh_from(g, 160000)
     s = P[:, 0]; dJv = lips.jaw(P[:, 0], P[:, 1], P[:, 2]); bv = bones(P[:, 0], P[:, 1], P[:, 2])
     back = smooth(S1 + 0.034, S1 - 0.002, s)
@@ -438,7 +458,7 @@ def shark():
     return dict(volume=vol, eye=[es, ey, ez], width=2 * float(B.a(0.35)), depth=float(B.zt(0.36) - B.zb(0.36)),
                 joint=xy(JOINT), hyoTop=xy(HYO_TOP), ligSkull=xy(LIG_SKULL), ligJaw=xy(LIG_JAW), occiput=xy(OCCIPUT),
                 mouth=[S0, S1], vertebrae=N_VERT, columnLength=col_len, centrum=col_d, upperTeeth=2 * len(UPPER_T), lowerTeeth=2 * len(LOWER_T),
-                gills=[0.176, 0.192, 0.208, 0.224, 0.239])
+                gills=[0.176, 0.192, 0.208, 0.224, 0.239], profile=prof, adductor=lever)
 
 
 def bf_upper_guard(X, Y, Z):
@@ -490,6 +510,6 @@ if __name__ == '__main__':
     except Exception: pass
     if which in ('both', 'shark'): meta['shark'] = shark()
     if which in ('both', 'seal'): meta['seal'] = seal()
-    json.dump(meta, open(f'{OUT}/models.json', 'w'), indent=1)
-    open(f'{OUT}/models.js', 'w').write('// written by tools/sculpt.py\nexport default ' + json.dumps(meta, indent=1) + ';\n')
+    json.dump(meta, open(f'{OUT}/models.json', 'w'))
+    open(f'{OUT}/models.js', 'w').write('// written by tools/sculpt.py\nexport default ' + json.dumps(meta) + ';\n')
     log(json.dumps(meta))

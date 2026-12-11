@@ -20,7 +20,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 <canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;display:block"></canvas>
 
 <style>
-#guide{position:fixed;left:12px;top:12px;width:340px;max-height:calc(100% - 150px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(6px)}
+#guide{position:fixed;left:12px;top:12px;width:340px;max-height:calc(100% - 200px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(6px)}
 #guide h1{font-size:16px;margin:0 0 2px}#guide .sub{color:var(--dim);font-size:12px;margin-bottom:10px}
 #dots{display:flex;gap:6px;margin:8px 0 10px}#dots b{flex:1;height:4px;border-radius:2px;background:rgba(160,205,225,.2);cursor:pointer}#dots b.on{background:#58c6dd}
 #stepT{font-size:15px;font-weight:600;margin:0 0 6px}#stepB p{margin:0 0 8px}#stepB .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 </style>
 <section id="guide">
   <h1>Jawz · white shark swimming model</h1>
-  <div class="sub">v0.5 · reduced-order physics · every number tagged by source</div>
+  <div class="sub">v0.6 · reduced-order physics · every number tagged by source</div>
   <div id="dots"></div>
   <div id="stepT"></div>
   <div id="stepB"></div>
@@ -82,7 +82,8 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { Shark, Hunt, manyHunts, PARAMS, defaults, MUSCLE } from './src/core.js';
 import { createWorld, waveY } from './src/world.js';
 import { loadCreatures, setSpine, X0 } from './src/creatures.js';
-import { makeJaws, PHASES } from './src/jaws.js';
+import { makeJaws, PHASES, biteForce } from './src/jaws.js';
+import { fitColumn, runColumn } from './src/column.js';
 
 const SRC = { W: 'measured in white sharks', R: 'borrowed from a relative', F: 'fitted to white shark tags', M: 'modelling assumption', G: 'guess, no data' };
 const $ = id => document.getElementById(id);
@@ -105,6 +106,7 @@ controls.target.set(0, -P.holdDepth, 0);
 const world = createWorld(renderer, scene, camera, P);
 let C = null, jaws = null, trueHaze = false, eyeView = false, wake = 0, focusCur = 0;
 const bite = { u: 0, playing: false, loop: false };
+let col = null, colLive = null, muscleWave = false, colAt = 0;
 
 const G = new THREE.Group(); scene.add(G);                       // the shark, at unit length, scaled by TL
 const sealG = new THREE.Group(); sealG.visible = false; scene.add(sealG);
@@ -118,18 +120,31 @@ const rm = [1, -1].map(sg => {
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 28), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }));
 ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 20; scene.add(ring);
 
-const hN = (s, ph) => shark.lateral(s, ph) / P.TL;                     // lateral offset in body lengths
+// lateral offset in body lengths: the measured wave the physics uses, or the wave the muscle model produces
+const hN = (s, ph) => {
+  if (muscleWave && colLive) { const x = Math.min(1, Math.max(0, s)) * 100, i = Math.min(99, Math.floor(x)), t = x - i, a = ph - 2 * Math.PI / P.lambda, g = Math.min(1, shark.f / 0.05);
+    return g * ((colLive.Hr[i] + t * (colLive.Hr[i + 1] - colLive.Hr[i])) * Math.cos(a) - (colLive.Hi[i] + t * (colLive.Hi[i + 1] - colLive.Hi[i])) * Math.sin(a)); }
+  return shark.lateral(s, ph) / P.TL;
+};
+const colOpts = (f, U) => ({ TL: P.TL, f, U, tailAmp: P.tailPP / 2, wavelength: P.lambda, E: P.bodyE * 1000, loss: P.bodyLoss, tailSpan: P.tailSpan, tailAR: P.tailAR });
+let cruiseRef = null;
+function fitCol() {                                                 // settle a copy of the shark at cruise, then fit the column to it
+  const ref = new Shark({ ...P }); for (let i = 0; i < 120 * 120; i++) ref.step(1 / 120);
+  cruiseRef = { U: ref.U, f: ref.f, D: ref.d.D, W: ref.d.Pm * ref.m };
+  col = fitColumn(C.meta.shark.profile, colOpts(ref.f, ref.U)); colLive = null;
+}
 const yaw = (s, ph) => Math.atan((hN(s + 0.004, ph) - hN(s - 0.004, ph)) / 0.008);
 function pose(dt) {
   const ph = shark.phase, lit = world.unit || 1;
-  setSpine(C.su, s => hN(s, ph), s => yaw(s, ph), shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0));
+  if (muscleWave && col && shark.f > 0.05 && (!colLive || world.t - colAt > 0.6)) { colAt = world.t; colLive = runColumn(C.meta.shark.profile, colOpts(shark.f, Math.max(shark.U, 0.2)), col.insertAt); }
+  setSpine(C.su, s => hN(s, ph), s => yaw(s, ph), muscleWave && colLive ? yaw(0.93, ph) : shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0));
   // the bite: open on the way up, close as the mouth breaks the surface; in the jaws step it plays on demand
   const sl = hunt.seal, striking = shark.air || (shark.gam > 0.7 && shark.Z < 4.5 && shark.U > 2.5), mouthOut = shark.air || -shark.Z + Math.sin(shark.gam) * 0.37 * P.TL > -0.2;
   if (steps[cur].id === 'jaws') { if (bite.playing) { bite.u += dt / (P.biteTime * 4); if (bite.u >= 1) { bite.u = 0; bite.playing = bite.loop; } } }
   else { const r = dt / P.biteTime;
-    if (striking && !mouthOut) bite.u = Math.min(0.5, bite.u + r);
-    else if (bite.u > 0) { bite.u = Math.min(sl && sl.caught ? 0.70 : 1, bite.u + r); if (bite.u >= 1) bite.u = 0; } }
-  jaws.set(bite.u);
+    if (striking && !mouthOut) bite.u = Math.min(0.30, bite.u + r);
+    else if (bite.u > 0) { bite.u = Math.min(sl && sl.caught ? 0.68 : 1, bite.u + r); if (bite.u >= 1) bite.u = 0; } }
+  jaws.step(bite.u, Math.min(dt, 0.1), P.TL, !!(sl && sl.caught));
   C.su.uJawL.value.set(...jaws.L); C.su.uJawU.value.set(...jaws.U); C.su.uHead.value.set(...jaws.H); C.su.uHyo.value.set(...jaws.hyo); C.su.uHyd.value.set(...jaws.hyd);
   C.su.uAng.value.set(...jaws.ang); C.su.uTailK.value = P.tailSpan / 0.24; C.su.uXray.value = xray ? 1 : 0;
   const cyc = ((ph - 2 * Math.PI * 0.5 / P.lambda) / (2 * Math.PI) - MUSCLE.rmLag) * 360;
@@ -165,12 +180,15 @@ const steps = [
     <p>The upper jaw is not part of the skull. It hangs from the jaw joint at the back, and one midline ligament under the nose ties its front to the braincase. That is why it can swing out, and the ligament is what stops it.</p>
     <div class="row"><button id="bite">Bite, slowed 4x</button><button id="biteLoop" class="${bite.loop ? 'on' : ''}">Loop</button></div>
     <div id="res">${biteHTML()}</div>
-    <p class="small">The five movements and the total time (0.75 to 1.71 s) come from film of a 3.5 m white shark. The angles, the split of time between movements, and the ligament's slack are guesses, and sit in the Workshop.</p>` },
-  { id: 'engine', t: '3 · The engine', x: true, mode: 'cruise', html: () => `
+    <p class="small">Snout lift, upper jaw and the order of movements follow the 1984 film of a 3.5 m shark. The lower jaw is now moved by muscle: an opener fitted to the filmed opening time, and a closer whose fibre length is fitted to the published bite of a 2.5 m shark. Closing time is then a prediction.</p>` },
+  { id: 'engine', t: '3 · The engine', x: true, mode: 'cruise', html: () => { if (C && !col) fitCol(); return `
     <p>The column has ${C.meta.shark.vertebrae} vertebrae (the species has 170 to 187) and a fixed length, so the body bends without stretching.</p>
-    <p>The red muscle sits deep and forward, near the first dorsal fin. Tendons carry its force back to the tail, like an inboard engine turning a propeller through a shaft.</p>
-    <p>Each side lights up while it is active: from ${MUSCLE.emgOn} to ${MUSCLE.emgOff} degrees of its strain cycle, about a third of each beat. Watch the body: the muscle fires up front while the bending happens at the tail.</p>
-    <p class="small">Timing and strain are from shortfin makos about a metre long. Nobody has recorded muscle activity in a white shark.</p>` },
+    <p>The wave can also come from the muscle: an elastic column in water, bent by one muscle-tendon unit, with the tail fin as a wing on a springy stalk. Two numbers are fitted; the rest are outputs.</p>
+    <div class="row"><button id="mwave" class="${muscleWave ? 'on' : ''}">Bend the body from muscle</button></div>
+    <div id="res">${columnHTML()}</div>
+    <p class="small">The muscle-made wave has the right shape and costs about the right power, but a tail that pitches passively gives about half the thrust the swimming core needs. Either the shark sets tail pitch actively, or the core's fitted drag is too high. Body stiffness is a guess (Workshop).</p>
+    <p>The red muscle sits deep and forward. Tendons carry its force back to the tail, like an inboard engine turning a propeller through a shaft. Each side lights up while active, about a third of each beat.</p>
+    <p class="small">Timing and strain are from shortfin makos about a metre long. Nobody has recorded muscle activity in a white shark.</p>`; } },
   { id: 'cruise', t: '4 · Cruising', x: false, mode: 'cruise', html: () => `
     <p>The tail is a pitching, heaving foil. Speed is not set anywhere: it falls out of thrust against drag. Move the tailbeat and watch the readouts against the tag data.</p>
     <div class="small">Tailbeat <output id="fv">${shark.fCmd.toFixed(2)}</output> Hz</div><input id="fc" type="range" min="0.15" max="1.2" step="0.01" value="${shark.fCmd}">
@@ -194,7 +212,7 @@ const steps = [
     <p class="small">One number is fitted: how often the seal glances down, set so that 55% of attacks succeed at first light. Success in brighter light is then a prediction. Seal Island sharks stop hunting when it falls to about 40%. Both eyes are generic: only the shark's acuity is a white shark measurement.</p>` },
   { id: 'todo', t: '8 · Not built yet', x: false, mode: 'cruise', html: () => `
     <p>This version covers the body, the drive and the reduced flow model. Still to come:</p>
-    <p>· Senses beyond vision: odour timing, and the electric sense mapped from the white shark's own canal layout.<br>· Measured seal vision and water optics in place of the generic eyes.<br>· Muscle that bends the column and closes the jaws, in place of the prescribed wave and scheduled bite; then a spinal rhythm generator with stretch feedback.<br>· Fin skeletons, gill arches and the shoulder girdle.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
+    <p>· Senses beyond vision: odour timing, and the electric sense mapped from the white shark's own canal layout.<br>· Measured seal vision and water optics in place of the generic eyes.<br>· Active control of tail pitch, and muscle for the upper jaw and snout lift; then a spinal rhythm generator with stretch feedback. The swimming physics still uses the measured wave, not the muscle-made one.<br>· Fin skeletons, gill arches and the shoulder girdle.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
     <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>
     <p class="small">Scenery: the shark and seal are sculpted for this page. Boulders and sand are free assets from Poly Haven; the sea-surface ripple map is from three.js.</p>` },
 ];
@@ -207,9 +225,31 @@ function resHTML() {
 }
 function biteHTML() {
   if (!jaws) return '';
-  const j = jaws, ph = j.phase < 0 ? 'At rest, mouth slightly open' : PHASES[j.phase];
+  const j = jaws, d = j.dyn, ph = j.phase < 0 ? 'At rest, mouth slightly open' : PHASES[j.phase], lf = j.fibre(), bf = biteForce(C.meta.shark, P, P.TL, lf), big = biteForce(C.meta.shark, P, 6.4, lf);
   return `<b>${ph}</b><table><tr><td>Gape between the jaws</td><td><b>${j.gape.toFixed(0)}°</b></td></tr><tr><td>Snout lift</td><td><b>${j.lift.toFixed(0)}°</b></td></tr>
-  <tr><td>Upper jaw travel</td><td><b>${(j.protrude * P.TL * 100).toFixed(1)} cm</b></td></tr><tr><td>Ligament</td><td><b>${(100 * j.strain / P.ligSlack).toFixed(0)}%</b> of its limit${j.limited ? ' · <span class="G">taut</span>' : ''}</td></tr></table>`;
+  <tr><td>Upper jaw travel</td><td><b>${(j.protrude * P.TL * 100).toFixed(1)} cm</b>${j.limited ? ' · <span class="G">ligament taut</span>' : ''}</td></tr>
+  <tr><td>Jaw opened in</td><td><b>${d.tOpen ? d.tOpen.toFixed(2) + ' s' : '–'}</b> <span class="small">film, 3.5 m: about 0.14 s</span></td></tr>
+  <tr><td>Jaw closed in</td><td><b>${d.tClose ? d.tClose.toFixed(2) + ' s' : '–'}</b> <span class="small">predicted</span></td></tr>
+  <tr><td>Bite force, back teeth</td><td><b>${(bf.back / 9810).toFixed(2)} t</b> <span class="small">front ${(bf.front / 9810).toFixed(2)} t</span></td></tr></table>
+  <div class="small">Closing-muscle fibres come out ${(lf * P.TL * 100).toFixed(1)} cm long, a quarter of the jaw: short, angled fibres, strong but slow. At 6.4 m the same build gives ${(big.back / 9810).toFixed(1)} t against 1.8 t published.</div>`;
+}
+function columnHTML() {
+  if (!col) return '';
+  const W = 300, H = 118, X = s => 6 + s * (W - 12), Y = a => H - 16 - a * 100 / 14 * (H - 34), env = s => (P.tailPP / 2) * (0.02 + 0.98 * Math.pow(s, shark.envN));
+  const line = f => Array.from({ length: 101 }, (_, i) => `${X(i / 100).toFixed(1)},${Y(f(i)).toFixed(1)}`).join(' ');
+  const need = cruiseRef.D, red = col.M0 / (0.03 * P.TL) / (Math.PI * 0.034 * 0.02 * P.TL * P.TL) / (P.muscleStress * 1000);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block" role="img" aria-label="Side-to-side amplitude along the body, measured and from muscle">
+    <line x1="6" y1="${H - 16}" x2="${W - 6}" y2="${H - 16}" stroke="rgba(160,205,225,.35)"/>
+    <polyline points="${line(i => env(i / 100))}" fill="none" stroke="#9db6c2" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <polyline points="${line(i => col.amp[i])}" fill="none" stroke="#58c6dd" stroke-width="2"/>
+    <circle cx="${X(0.38)}" cy="${Y(P.env038 * P.tailPP / 2)}" r="3.2" fill="#f0b24a"/><circle cx="${X(1)}" cy="${Y(P.tailPP / 2)}" r="3.2" fill="#f0b24a"/>
+    <text x="6" y="${H - 3}" fill="#9db6c2" font-size="12">nose</text><text x="${W - 6}" y="${H - 3}" fill="#9db6c2" font-size="12" text-anchor="end">tail tip</text>
+    <text x="6" y="12" fill="#58c6dd" font-size="12">from muscle</text><text x="84" y="12" fill="#9db6c2" font-size="12">measured (dashed)</text><text x="${W - 6}" y="12" fill="#f0b24a" font-size="12" text-anchor="end">mako data</text></svg>
+  <table><tr><td>Sway at 0.38 of length</td><td><b>${(100 * col.mid).toFixed(2)}%</b></td><td class="small">mako ${(100 * P.env038 * P.tailPP / 2).toFixed(2)}%</td></tr>
+  <tr><td>Thrust</td><td><b>${col.thrust.toFixed(0)} N</b></td><td class="small">swimming core needs ${need.toFixed(0)} N</td></tr>
+  <tr><td>Muscle power</td><td><b>${col.power.toFixed(0)} W</b></td><td class="small">core's tail power ${cruiseRef.W.toFixed(0)} W</td></tr>
+  <tr><td>Nose sway</td><td><b>${(100 * col.nose).toFixed(1)}%</b></td><td class="small">of length; no data to hand</td></tr></table>
+  <div class="small">Fitted: muscle moment ${col.M0.toFixed(0)} N m (to the tail-tip sway) and tendon insertion at ${col.insertAt.toFixed(2)} of length (to the wavelength${col.matched ? '' : ', not reached'}). The red muscle would be working at about ${(100 * red).toFixed(0)}% of full stress, if its lever arm and cross-section are as drawn.</div>`;
 }
 function huntHTML() {
   const h = hunt, w = { patrol: 'Dropping to launch depth and watching the surface…', stalk: 'Seal sighted. Tracking and rehearsing the launch…', attack: 'Committed.' }[h.state];
@@ -223,6 +263,7 @@ let cur = 0, huntShown = '';
 function show(i) {
   cur = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[cur];
   xray = st.x; $('stepT').textContent = st.t; $('stepB').innerHTML = st.html();
+  if (st.id === 'engine' && C && !col) fitCol();
   if (st.id !== 'jaws') { if (bite.playing) bite.u = 0; bite.playing = false; }
   else if (C) { const off = camera.position.clone().sub(controls.target); off.setLength(Math.min(off.length(), 0.6 * P.TL)); camera.position.copy(controls.target).add(off); }
   $('dots').innerHTML = steps.map((_, k) => `<b class="${k === cur ? 'on' : ''}" data-k="${k}"></b>`).join('');
@@ -235,6 +276,7 @@ function show(i) {
   on('fitOff', 'click', () => { setP('dragAug', 1); show(cur); });
   on('glide', 'click', () => shark.setMode('glide'));
   on('bite', 'click', () => { bite.u = 0.001; bite.playing = true; });
+  on('mwave', 'click', e => { muscleWave = !muscleWave; e.target.classList.toggle('on', muscleWave); colLive = null; });
   on('biteLoop', 'click', e => { bite.loop = !bite.loop; e.target.classList.toggle('on', bite.loop); if (bite.loop && !bite.playing) { bite.u = 0.001; bite.playing = true; } });
   on('light', 'input', e => { hunt.light = +e.target.value; $('sun').value = hunt.light; });
   on('seal', 'click', () => { if (shark.air) return; hunt.start(); });
@@ -248,7 +290,7 @@ $('ws').onclick = () => { $('shop').classList.toggle('open'); $('ws').classList.
 $('ts').oninput = e => { timeScale = +e.target.value; $('tsv').textContent = timeScale.toFixed(1); };
 
 // ---------- workshop ----------
-function setP(k, v) { P[k] = v; shark.derive(); if (k === 'fCruise') shark.fCmd = v; const o = $('o_' + k), r = $('r_' + k); if (o) o.textContent = fmt(k, v); if (r) r.value = v; }
+function setP(k, v) { P[k] = v; shark.derive(); col = null; colLive = null; if (C && steps[cur].id === 'engine') { fitCol(); if ($('res')) $('res').innerHTML = columnHTML(); } if (k === 'fCruise') shark.fCmd = v; const o = $('o_' + k), r = $('r_' + k); if (o) o.textContent = fmt(k, v); if (r) r.value = v; }
 const fmt = (k, v) => { const p = PARAMS.find(q => q.k === k); return (+v).toFixed(p.step < 0.01 ? 3 : p.step < 1 ? 2 : 0) + (p.unit ? ' ' + p.unit : ''); };
 $('legend').innerHTML = Object.entries(SRC).map(([k, v]) => `<span class="chip ${k}">${PARAMS.filter(p => p.src === k).length} ${v}</span>`).join('');
 $('plist').innerHTML = PARAMS.map(p => `<div class="p"><div class="h"><span>${p.label}</span><output id="o_${p.k}">${fmt(p.k, p.v)}</output></div>
@@ -305,7 +347,7 @@ function tick(now) {
   } else { camera.position.x += dx; camera.position.y += dy; controls.update(); }
   world.update(sdt, controls.target.x, hunt.light, trueHaze || eyeView);
   ema += (real - ema) * 0.03; if (!lowQ && frame > 150 && ema > 0.034 && !window.__manual) { lowQ = true; world.lowQuality(); size(); }
-  if (frame++ % 6 === 0) { hud(); if (steps[cur].id === 'jaws' && $('res')) $('res').innerHTML = biteHTML(); if (steps[cur].id === 'hunt') { const hh = hunt.state + hunt.n + (hunt.last && hunt.last.aborted ? 'a' : ''); if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
+  if (frame++ % 6 === 0) { hud(); if (steps[cur].id === 'jaws' && $('res')) $('res').innerHTML = biteHTML(); if (steps[cur].id === 'engine' && $('res') && frame % 60 === 0) $('res').innerHTML = columnHTML(); if (steps[cur].id === 'hunt') { const hh = hunt.state + hunt.n + (hunt.last && hunt.last.aborted ? 'a' : ''); if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
   renderer.render(scene, camera);
   if (!window.__manual) requestAnimationFrame(tick);
 }
