@@ -14,28 +14,38 @@ float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
              mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm(vec3 p){ return 0.5*vnoise(p) + 0.25*vnoise(p*2.03 + 7.1) + 0.125*vnoise(p*4.01 + 3.3) + 0.0625*vnoise(p*8.05 + 1.7); }`;
 
+const RIG = `
+uniform vec4 uJawL, uJawU, uHead, uHyo, uHyd; uniform vec3 uAng; uniform float uTailK;
+vec2 aff(vec4 b, vec2 p){ return vec2(b.x*p.x - b.y*p.y + b.z, b.y*p.x + b.x*p.y + b.w); }
+vec2 turn(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(c*v.x - s*v.y, s*v.x + c*v.y); }`;
+const SPINE = `float ss_ = clamp(${X0.toFixed(2)} - position.x, 0.0, 1.0) * ${(NSPINE - 1).toFixed(1)}; int i0_ = int(floor(ss_)); int i1_ = min(i0_ + 1, ${NSPINE - 1});
+        vec3 sp_ = mix(uSpine[i0_], uSpine[i1_], ss_ - float(i0_)); float cps_ = cos(sp_.z), sps_ = sin(sp_.z);`;
 const pick = g => { let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); return m; };
 
 export async function loadCreatures(world) {
   const loader = new GLTFLoader();
-  const [sg, lg] = await Promise.all([loadGLB(loader, 'shark'), loadGLB(loader, 'seal')]);
+  const [sg, lg, kg] = await Promise.all([loadGLB(loader, 'shark'), loadGLB(loader, 'seal'), loadGLB(loader, 'skeleton')]);
 
   // ---------------- shark ----------------
-  const su = { uSpine: { value: Array.from({ length: NSPINE }, (_, i) => new THREE.Vector3(X0 - i / (NSPINE - 1), 0, 0)) }, uGape: { value: 0 }, uHinge: { value: new THREE.Vector2(...meta.shark.hinge) } };
+  const v4 = () => ({ value: new THREE.Vector4(1, 0, 0, 0) });
+  const su = { uSpine: { value: Array.from({ length: NSPINE }, (_, i) => new THREE.Vector3(X0 - i / (NSPINE - 1), 0, 0)) },
+    uJawL: v4(), uJawU: v4(), uHead: v4(), uHyo: v4(), uHyd: v4(), uAng: { value: new THREE.Vector3() }, uTailK: { value: 1 }, uXray: { value: 0 } };
   const smat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0, envMapIntensity: 0.55, transparent: false });
   smat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, su);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 color; uniform vec3 uSpine[${NSPINE}]; uniform float uGape; uniform vec2 uHinge;
+      attribute vec4 color; uniform vec3 uSpine[${NSPINE}];${RIG}
       varying vec3 vRest; varying vec3 vRestN; varying vec4 vAttr;`)
-      .replace('#include <beginnormal_vertex>', `float ss_ = clamp(${X0.toFixed(2)} - position.x, 0.0, 1.0) * ${(NSPINE - 1).toFixed(1)}; int i0_ = int(floor(ss_)); int i1_ = min(i0_ + 1, ${NSPINE - 1});
-        vec3 sp_ = mix(uSpine[i0_], uSpine[i1_], ss_ - float(i0_)); float cps_ = cos(sp_.z), sps_ = sin(sp_.z);
-        vec3 objectNormal = vec3(normal.x * cps_ + normal.z * sps_, normal.y, -normal.x * sps_ + normal.z * cps_);
+      .replace('#include <beginnormal_vertex>', `${SPINE}
+        float wH_ = 1.0 - smoothstep(0.125, 0.21, ${X0.toFixed(2)} - position.x), isEye_ = step(0.75, color.g);
+        float wL_ = color.r * (1.0 - isEye_), wU_ = color.a * (1.0 - isEye_);
+        vec3 n0_ = normal; n0_.xy = turn(n0_.xy, wL_ * uAng.x + wU_ * uAng.y + wH_ * uAng.z);
+        vec3 objectNormal = vec3(n0_.x * cps_ + n0_.z * sps_, n0_.y, -n0_.x * sps_ + n0_.z * cps_);
         vRest = position; vRestN = normal; vAttr = color;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position;
-        { float ja = -uGape * color.r; vec2 pj = transformed.xy - uHinge; float cj = cos(ja), sj = sin(ja);
-          transformed.xy = uHinge + vec2(cj * pj.x - sj * pj.y, sj * pj.x + cj * pj.y);
-          float lat = transformed.z; transformed.x = sp_.x + (transformed.x - position.x) + lat * sps_; transformed.z = sp_.y + lat * cps_; }`);
+        { vec2 p = position.xy, q = p + wL_ * (aff(uJawL, p) - p) + wU_ * (aff(uJawU, p) - p);
+          q = mix(q, aff(uHead, q), wH_); q.y *= mix(1.0, uTailK, smoothstep(0.80, 0.86, ${X0.toFixed(2)} - position.x));
+          float lat = position.z; transformed.x = sp_.x + (q.x - position.x) + lat * sps_; transformed.y = q.y; transformed.z = sp_.y + lat * cps_; }`);
     world.inject(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying vec4 vAttr;' + NOISE)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -60,19 +70,50 @@ export async function loadCreatures(world) {
         vec3 skin = mix(dark, pale, white);
         // sensory pores on the snout
         skin *= 1.0 - 0.55 * smoothstep(0.78, 0.86, vnoise(vRest * 520.0)) * smoothstep(0.085, 0.03, s);
+        // nostrils: dark slits under the snout
+        { vec2 nq = vec2((s - 0.0345) / 0.0030, (az - 0.0200) / 0.0062); nq = vec2(nq.x + 0.5 * nq.y, nq.y); skin *= 1.0 - 0.9 * smoothstep(1.0, 0.55, length(nq)) * step(vRestN.y, 0.0); }
         float cav = smoothstep(0.15, 0.95, vAttr.b);
         skin *= mix(0.28, 1.0, cav);
-        float inMouth = (1.0 - smoothstep(0.35, 0.8, vAttr.b)) * step(0.045, s) * step(s, 0.15) * step(az, 0.056) * step(y, -0.012) * step(-0.07, y);
-        skin = mix(skin, vec3(0.26, 0.055, 0.06), inMouth);
+        float lining = smoothstep(0.06, 0.20, vAttr.g) * (1.0 - step(0.75, vAttr.g)) * (1.0 - smoothstep(0.40, 0.78, vAttr.b));
+        skin = mix(skin, mix(vec3(0.20, 0.045, 0.05), vec3(0.62, 0.40, 0.38), smoothstep(0.25, 0.9, vAttr.b)), lining);
         if (vAttr.g > 0.75) { skin = vec3(0.006, 0.007, 0.010); skinRough = 0.06; }
-        else if (vAttr.g > 0.25) { skin = vec3(0.86, 0.83, 0.74); skinRough = 0.22; }
-        else skinRough = mix(0.50, 0.26, step(0.0, vWPos.y)) + 0.10 * fine;
+        else skinRough = mix(0.50, 0.26, step(0.0, vWPos.y)) + 0.10 * fine - 0.2 * lining;
         diffuseColor.rgb = skin; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = skinRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vAttr.g < 0.25) normal = normalize(normal + 0.07 * (vec3(vnoise(vRest * 340.0), vnoise(vRest * 340.0 + 7.3), vnoise(vRest * 340.0 + 13.1)) - 0.5) + 0.05 * (vec3(vnoise(vRest * 60.0), vnoise(vRest * 60.0 + 5.1), vnoise(vRest * 60.0 + 9.7)) - 0.5));');
   };
   smat.customProgramCacheKey = () => 'shark';
   const shark = pick(sg); shark.geometry.deleteAttribute('uv'); shark.material = smat; shark.frustumCulled = false;
+
+  // ---------------- skeleton: braincase, jaws, hyoid arch, teeth, vertebral column ----------------
+  const kmat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, envMapIntensity: 0.3 });
+  kmat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, su);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 color; uniform vec3 uSpine[${NSPINE}];${RIG}
+      varying vec4 vAttr; varying vec3 vRest;`)
+      .replace('#include <beginnormal_vertex>', `${SPINE}
+        int id_ = int(color.r * 5.0 + 0.5); float a_ = id_ == 1 ? uAng.y : id_ == 2 ? uAng.x : 0.0; if (id_ < 5) a_ += uAng.z;
+        vec3 n0_ = normal; n0_.xy = turn(n0_.xy, a_);
+        vec3 objectNormal = vec3(n0_.x * cps_ + n0_.z * sps_, n0_.y, -n0_.x * sps_ + n0_.z * cps_);
+        vAttr = color; vRest = position;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position;
+        { vec2 p = position.xy, q = id_ == 1 ? aff(uJawU, p) : id_ == 2 ? aff(uJawL, p) : id_ == 3 ? aff(uHyo, p) : id_ == 4 ? aff(uHyd, p) : p;
+          if (id_ < 5) q = aff(uHead, q);
+          float lat = position.z; transformed.x = sp_.x + (q.x - position.x) + lat * sps_; transformed.y = q.y; transformed.z = sp_.y + lat * cps_; }`);
+    world.inject(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vAttr; varying vec3 vRest; uniform float uXray, uUnit;' + NOISE)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float boneRough = 0.6;
+      { float tooth = step(0.5, vAttr.g), n = fbm(vRest * 180.0);
+        vec3 cart = vec3(0.66, 0.63, 0.52) * (0.80 + 0.35 * n) * mix(0.45, 1.0, smoothstep(0.2, 0.95, vAttr.b));
+        diffuseColor.rgb = mix(cart, vec3(0.90, 0.88, 0.80), tooth); boneRough = mix(0.62, 0.18, tooth); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = boneRough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.55 * uXray * uUnit;');
+    sh.uniforms.uUnit = world.U.uUnit;
+  };
+  kmat.customProgramCacheKey = () => 'skeleton';
+  const skeleton = pick(kg); skeleton.geometry.deleteAttribute('uv'); skeleton.material = kmat; skeleton.frustumCulled = false;
 
   // ---------------- seal ----------------
   const lu = { uFlap: { value: 0 }, uWet: { value: 1 } };
@@ -100,16 +141,17 @@ export async function loadCreatures(world) {
   };
   lmat.customProgramCacheKey = () => 'seal';
   const seal = pick(lg); seal.geometry.deleteAttribute('uv'); seal.material = lmat; seal.frustumCulled = false;
-  return { shark, seal, su, lu, meta };
+  return { shark, seal, skeleton, su, lu, meta };
 }
 
-// Centreline for the shader: body wave from the swimming model, then a stiff tail fin at the foil's own angle.
+// Centreline for the shader. The column has a fixed length: the swimming model supplies the bend at each
+// station, and positions are built by stepping along the column from the centre of mass, so nothing stretches.
+// Past the peduncle the tail fin is stiff and sits at the foil's own angle.
+const psi = new Float64Array(NSPINE);
 export function setSpine(su, hN, yaw, tailAngle) {
-  const a = su.uSpine.value, SJ = 0.88, B0 = 0.80, ds = 1 / (NSPINE - 1);
-  const xj = X0 - SJ, cj = hN(SJ);
-  for (let i = 0; i < NSPINE; i++) {
-    const s = i * ds;
-    if (s <= SJ) { let t = Math.min(1, Math.max(0, (s - B0) / (SJ - B0))); t = t * t * (3 - 2 * t); a[i].set(X0 - s, hN(s), yaw(s) * (1 - t) + tailAngle * t); }
-    else a[i].set(xj - Math.cos(tailAngle) * (s - SJ), cj + Math.sin(tailAngle) * (s - SJ), tailAngle);
-  }
+  const a = su.uSpine.value, SJ = 0.88, B0 = 0.80, ds = 1 / (NSPINE - 1), i0 = Math.round(X0 / ds);
+  for (let i = 0; i < NSPINE; i++) { const s = i * ds; let t = Math.min(1, Math.max(0, (s - B0) / (SJ - B0))); t = t * t * (3 - 2 * t); psi[i] = yaw(Math.min(s, SJ)) * (1 - t) + tailAngle * t; }
+  a[i0].set(X0 - i0 * ds, hN(i0 * ds), psi[i0]);
+  for (let i = i0 + 1; i < NSPINE; i++) { const m = 0.5 * (psi[i] + psi[i - 1]); a[i].set(a[i - 1].x - Math.cos(m) * ds, a[i - 1].y + Math.sin(m) * ds, psi[i]); }
+  for (let i = i0 - 1; i >= 0; i--) { const m = 0.5 * (psi[i] + psi[i + 1]); a[i].set(a[i + 1].x + Math.cos(m) * ds, a[i + 1].y - Math.sin(m) * ds, psi[i]); }
 }

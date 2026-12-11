@@ -27,7 +27,8 @@ tailbeat gives the tagged stride length. Breaching is then a prediction.
 - `src/core.js` the physics core, no DOM, runs in Node
 - `test.mjs` headless checks against field numbers (`npm test`)
 - `src/world.js` the sea: surface, light, haze, seabed, rock, kelp, sky, spray
-- `src/creatures.js` the sculpted shark and seal, their skin, and how the model bends them
+- `src/creatures.js` the sculpted shark, its skeleton and the seal, and how the model moves them
+- `src/jaws.js` the head linkage and bite sequence
 - `assets/` meshes and textures; `tools/` the scripts that make them; `blender/` the meshes as a .blend
 - `vendor/` three.js and its loaders, vendored so the page has no CDN dependency
 
@@ -78,6 +79,32 @@ the model's true haze.
 
 Credits: boulders (Namaqualand boulder 03, 04, 05) and sand (Coast Sand 01)
 from Poly Haven, CC0. Sea-surface normal map from the three.js examples (MIT).
+
+## Skeleton (v0.5)
+
+![Closed, open, x-ray of the head, x-ray of the body](skeleton.jpg)
+
+The head is now built cartilage-first. `tools/sculpt.py` makes the braincase,
+upper jaw, lower jaw, hyomandibula and hyoid as separate rigid parts, lays the
+skin over them, and cuts the mouth along the surface where the tooth rows meet.
+The layout follows published descriptions of mackerel sharks; it is not a scan.
+
+`src/jaws.js` is the linkage. The braincase lifts about the occiput. The
+hyomandibula swings from the otic capsule and carries the jaw joint. The lower
+jaw turns about that joint. The upper jaw also hangs from it, and its front is
+tied to the braincase by one midline ligament under the nasal capsules (the
+lamnid arrangement in Wilga 2005), which is what limits protrusion. A bite runs
+snout lift, lower jaw drop, upper jaw protrusion, lower jaw closure, snout drop
+(Tricas & McCosker 1984), in 0.985 s by default. Angles, the split of time
+between movements and the ligament's slack are guesses, tagged as such.
+
+The body bends on a vertebral column of fixed length (177 centra; the species
+has 170 to 187): the swimming model gives the bend at each station and positions
+are built by stepping along the column, so nothing stretches.
+
+Still schematic: no fin skeletons, gill arches or shoulder girdle, and no
+muscle. The bite follows a schedule and the body wave is prescribed; neither is
+yet driven by muscle force.
 
 ## Not built yet
 

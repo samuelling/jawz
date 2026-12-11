@@ -52,6 +52,10 @@ export const PARAMS = [
   { k: 'sealVigil', label: 'Seal downward glances', v: 0.7, min: 0.05, max: 10, step: 0.05, unit: '/s', src: 'F', note: 'How often the seal checks below. Fitted once, so that success at first light is 55% (Martin 2005).' },
   { k: 'sealReact', label: 'Seal reaction time', v: 0.25, min: 0.05, max: 1, step: 0.05, unit: 's', src: 'G', note: 'From seeing the shark to breaking away.' },
   { k: 'dodgeSpeed', label: 'Seal dodge speed', v: 4, min: 1, max: 8, step: 0.5, unit: 'm/s', src: 'G', note: 'Sideways burst once alarmed.' },
+  { k: 'biteTime', label: 'Bite duration', v: 0.985, min: 0.75, max: 1.71, step: 0.005, unit: 's', src: 'W', note: 'Filmed bites of one 3.5 m shark ran 0.75 to 1.71 s, mean 0.985. How that time divides between the five movements is a guess.' },
+  { k: 'snoutLift', label: 'Snout lift', v: 20, min: 0, max: 40, step: 1, unit: 'deg', src: 'G', note: 'How far the braincase tips up at the start of a bite.' },
+  { k: 'gapeMax', label: 'Lower jaw drop', v: 40, min: 10, max: 60, step: 1, unit: 'deg', src: 'G', note: 'Rotation of the lower jaw about the jaw joint.' },
+  { k: 'ligSlack', label: 'Ligament slack', v: 2.2, min: 1, max: 4, step: 0.05, unit: 'x', src: 'G', note: 'How far the midline ligament lets the upper jaw travel, as a multiple of its resting span. The ligament is described for lamnids; its slack is not measured.' },
 ];
 export const defaults = () => Object.fromEntries(PARAMS.map(p => [p.k, p.v]));
 
