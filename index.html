@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jawz: white shark swimming model</title>
-<meta name="claude:search" content="An interactive 3D model of a great white shark swimming, driven by a reduced-order physics core. Step through the body, the muscle and tendon drive, cruising, gliding and breaching, and compare the model's speed with field measurements from tagged sharks. Dark ocean scene with a guided panel and a workshop of tunable parameters, each tagged by where its number comes from. A shark swimming simulator.">
+<meta name="claude:search" content="An interactive 3D model of a great white shark swimming, driven by a reduced-order physics core. Step through the body, the muscle and tendon drive, cruising, gliding, breaching and a seal hunt, and compare the model's speed with field measurements from tagged sharks. Dark ocean scene with a guided panel and a workshop of tunable parameters, each tagged by where its number comes from. A shark swimming simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--ink:#e9f3f7;--dim:#9db6c2;--panel:rgba(8,26,36,.86);--line:rgba(160,205,225,.18);--W:#35c9b1;--R:#f0b24a;--F:#b08cf5;--M:#6fa8ff;--G:#f07a93}
@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 </style>
 <section id="guide">
   <h1>Jawz · white shark swimming model</h1>
-  <div class="sub">v0.1 · reduced-order physics · every number tagged by source</div>
+  <div class="sub">v0.2 · reduced-order physics · every number tagged by source</div>
   <div id="dots"></div>
   <div id="stepT"></div>
   <div id="stepB"></div>
@@ -73,12 +73,13 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { Shark, PARAMS, defaults, profile, MUSCLE } from './src/core.js';
+import { Shark, Hunt, manyHunts, PARAMS, defaults, profile, MUSCLE } from './src/core.js';
 
 const SRC = { W: 'measured in white sharks', R: 'borrowed from a relative', F: 'fitted to white shark tags', M: 'modelling assumption', G: 'guess, no data' };
 const $ = id => document.getElementById(id);
 const P = defaults();
 const shark = new Shark(P);
+const hunt = new Hunt(shark);
 let xray = false, timeScale = 1, lastBreach = null;
 
 // ---------- scene ----------
@@ -145,6 +146,9 @@ const rm = [1, -1].map(sg => {
   const l = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffd9a0 })); l.visible = false; G.add(l); m.userData.line = l; return m;
 });
 
+const sealMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.85 }));
+sealMesh.scale.set(0.5, 0.15, 0.17); sealMesh.visible = false; scene.add(sealMesh);
+
 const hN = (s, ph) => shark.lateral(s, ph) / P.TL;                     // lateral offset in body lengths
 const yaw = (s, ph) => Math.atan((hN(s + 0.004, ph) - hN(s - 0.004, ph)) / 0.008);
 const X0 = 0.42;                                                        // centre of mass, roughly, from the nose
@@ -174,6 +178,11 @@ function pose() {
   }
   bodyMat.opacity = finMat.opacity = xray ? 0.2 : 1; bodyMat.depthWrite = !xray;
   G.scale.setScalar(P.TL); G.position.set(shark.X, -shark.Z, 0); G.rotation.z = shark.gam;
+  const sl = hunt.seal; sealMesh.visible = !!sl && !sl.gone;
+  if (sealMesh.visible) {
+    if (sl.caught) { const r = 0.36 * P.TL; sealMesh.position.set(shark.X + Math.cos(shark.gam) * r, -shark.Z + Math.sin(shark.gam) * r, 0); sealMesh.rotation.z = shark.gam + 1.2; }
+    else { sealMesh.position.set(sl.x, -0.12 + 0.05 * Math.sin(shark.t * 3), 0); sealMesh.rotation.z = 0.08 * Math.sin(shark.t * 3); }
+  }
 }
 
 // ---------- guided steps ----------
@@ -200,9 +209,16 @@ const steps = [
     <div class="row"><button id="breach">Launch</button></div>
     <div id="res">${resHTML()}</div>
     <p class="small">The centre of mass is treated as a point leaving the water, so the tail stops pushing the moment it exits. Real sharks keep driving with the tail still submerged.</p>` },
-  { t: '6 · Not built yet', x: false, mode: 'cruise', html: () => `
+  { t: '6 · The hunt', x: false, mode: 'cruise', html: () => `
+    <p>A young seal crosses the surface at ${P.sealSpeed.toFixed(1)} m/s. The shark waits at ${P.breachDepth} m, rehearses its own launch with the physics above to learn how long the climb takes and how far forward it carries, and commits when the two paths will meet.</p>
+    <div class="small">Light: first light <input id="light" type="range" min="0" max="1" step="0.05" value="${hunt.light}" style="width:110px;vertical-align:middle"> full day</div>
+    <div class="row"><button id="seal">Send a seal</button><button id="mc">Run 200 attacks</button></div>
+    <div id="res">${huntHTML()}</div><div id="mcres" class="small"></div>
+    <p>Whether an alert seal breaks away in time is a weighted coin taken from Seal Island: about 55% of attacks succeed at first light and 40% in full day. A dodge a second before impact beats the shark's turn rate.</p>
+    <p class="small">The aim is too good. The model shark knows the seal's speed exactly and has no sensory noise, because the visual layer is not built.</p>` },
+  { t: '7 · Not built yet', x: false, mode: 'cruise', html: () => `
     <p>This version covers the body, the drive and the reduced flow model. Still to come:</p>
-    <p>· Senses: the retina filter, odour timing, the electric sense mapped from the white shark's own canal layout.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· Hunting behaviour fitted to the Seal Island ethogram.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
+    <p>· Senses: the retina filter, odour timing, the electric sense mapped from the white shark's own canal layout.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
     <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>` },
 ];
 function resHTML() {
@@ -212,7 +228,14 @@ function resHTML() {
   <tr><td>Ascent</td><td><b>${b.t.toFixed(1)} s</b></td><td>tags 7 to 16 s · ${ok(b.t, 7, 16)}</td></tr>
   <tr><td>Rise above surface</td><td><b>${b.h.toFixed(1)} m</b></td><td>seen up to about 3 m · ${ok(b.h, 0, 3)}</td></tr></table>`;
 }
-let cur = 0;
+function huntHTML() {
+  const h = hunt, w = { patrol: 'Dropping to launch depth and waiting…', stalk: 'Seal overhead. Rehearsing the launch…', attack: 'Committed.' }[h.state];
+  if (w) return `<span class="small">${w}</span>`;
+  if (!h.last) return '<span class="small">Send a seal across the surface.</span>';
+  const l = h.last;
+  return `<b class="${l.hit ? 'W' : 'G'}">${l.hit ? 'Caught' : 'Missed by ' + l.miss.toFixed(1) + ' m' + (l.alert ? ' after a late dodge' : '')}</b><br>Exit ${l.exitU.toFixed(1)} m/s after ${l.time.toFixed(1)} s · ${l.kJ.toFixed(0)} kJ of tail work<br><span class="small">Tally ${h.hits} of ${h.n} · Seal Island mean 47%</span>`;
+}
+let cur = 0, huntShown = '';
 function show(i) {
   cur = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[cur];
   xray = st.x; $('stepT').textContent = st.t; $('stepB').innerHTML = st.html();
@@ -225,7 +248,11 @@ function show(i) {
   on('fitOn', 'click', () => { setP('dragAug', PARAMS.find(p => p.k === 'dragAug').v); show(cur); });
   on('fitOff', 'click', () => { setP('dragAug', 1); show(cur); });
   on('glide', 'click', () => shark.setMode('glide'));
-  on('breach', 'click', () => { lastBreach = null; shark.fCmd = P.fCruise; shark.setMode('breach'); $('res').innerHTML = '<span class="small">Dropping to launch depth…</span>'; });
+  on('light', 'input', e => { hunt.light = +e.target.value; });
+  on('seal', 'click', () => { if (shark.air) return; hunt.start(); });
+  on('mc', 'click', () => { $('mcres').textContent = 'Running 200 attacks…'; setTimeout(() => { const r = manyHunts(P, hunt.light, 200, (Math.random() * 1e9) | 0);
+    $('mcres').innerHTML = `200 attacks: <b>${(100 * r.success).toFixed(0)}% caught</b>. Mean exit ${r.exitU.toFixed(1)} m/s after ${r.time.toFixed(1)} s, ${r.kJ.toFixed(0)} kJ of tail work each. Seal Island: 55% at first light, falling toward 40%.`; }, 30); });
+  on('breach', 'click', () => { hunt.state = 'idle'; shark.aim = null; shark.holdZ = null; lastBreach = null; shark.fCmd = P.fCruise; shark.setMode('breach'); $('res').innerHTML = '<span class="small">Dropping to launch depth…</span>'; });
 }
 $('dots').addEventListener('click', e => { if (e.target.dataset.k) show(+e.target.dataset.k); });
 $('prev').onclick = () => show(cur - 1); $('next').onclick = () => show(cur + 1);
@@ -263,8 +290,8 @@ function tick(now) {
   const real = Math.min(0.05, (now - last) / 1000); last = now; acc += real * timeScale;
   const px = shark.X, pz = shark.Z;
   while (acc >= DT) {
-    shark.step(DT); acc -= DT;
-    if (wasAir && !shark.air) { lastBreach = { u: shark.log.exitU, t: shark.log.tExit - shark.log.tLaunch, h: shark.log.apex }; shark.fCmd = P.fCruise; if ($('res')) $('res').innerHTML = resHTML(); }
+    shark.step(DT); hunt.step(DT); acc -= DT;
+    if (wasAir && !shark.air) { lastBreach = { u: shark.log.exitU, t: shark.log.tExit - shark.log.tLaunch, h: shark.log.apex }; shark.fCmd = P.fCruise; if ($('res') && cur === 4) $('res').innerHTML = resHTML(); }
     wasAir = shark.air;
   }
   pose();
@@ -277,11 +304,11 @@ function tick(now) {
   for (let i = 0; i < NSNOW; i++) for (let a = 0; a < 3; a++) { const c = a === 0 ? controls.target.x : a === 1 ? controls.target.y : 0, v = snowBase[i * 3 + a] - c; snowPos[i * 3 + a] = c + (((v % BOX) + BOX) % BOX) - BOX / 2; }
   for (let i = 0; i < NSNOW; i++) if (snowPos[i * 3 + 1] > -0.05) snowPos[i * 3 + 1] = -200;
   snowGeo.attributes.position.needsUpdate = true;
-  if (frame++ % 6 === 0) hud();
+  if (frame++ % 6 === 0) { hud(); if (cur === 5) { const hh = hunt.state + hunt.n; if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
-show(0); window.__shark = shark; requestAnimationFrame(tick);
+show(0); window.__shark = shark; window.__hunt = hunt; requestAnimationFrame(tick);
 </script>
 </body>
 </html>

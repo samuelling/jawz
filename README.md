@@ -28,7 +28,16 @@ tailbeat gives the tagged stride length. Breaching is then a prediction.
 - `test.mjs` headless checks against field numbers (`npm test`)
 - `vendor/` three.js and OrbitControls, vendored so the page has no CDN dependency
 
+## Hunting layer
+
+A seal crosses the surface; the shark waits at depth, rehearses its own launch
+with the swimming physics to get the climb time and forward carry, commits when
+the paths will meet, and steers its mouth at the predicted meeting point.
+Whether an alert seal dodges in time is a weighted coin set from Seal Island
+success rates (55% at first light, 40% in full day).
+
 ## Not built yet
 
-Senses, a spinal rhythm generator with stretch feedback, physiology stores,
-and resolved flow simulation to replace the fitted drag multiplier.
+Senses (the aim is currently noise-free), a spinal rhythm generator with
+stretch feedback, physiology stores, second strikes and prey handling, and
+resolved flow simulation to replace the fitted drag multiplier.

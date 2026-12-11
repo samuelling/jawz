@@ -38,6 +38,12 @@ export const PARAMS = [
   { k: 'exitAngle', label: 'Breach exit angle', v: 75, min: 30, max: 88, step: 1, unit: 'deg', src: 'W', note: 'About 75 deg from video (Johnston 2018).' },
   { k: 'holdDepth', label: 'Cruising depth', v: 8, min: 1, max: 60, step: 1, unit: 'm', src: 'W', note: 'Mean swimming depth 29 m near seal colonies (Watanabe 2019).' },
   { k: 'waveDrag', label: 'Near-surface drag penalty', v: 0.4, min: 0, max: 2, step: 0.05, unit: 'x at surface', src: 'G', note: 'Wave drag acts above about 2.5 body diameters (Watanabe 2019, citing Alexander). Size is a guess.' },
+  { k: 'sealSpeed', label: 'Seal travel speed', v: 2.0, min: 0.5, max: 4, step: 0.1, unit: 'm/s', src: 'G', note: 'A young fur seal returning at the surface. No value retrieved yet.' },
+  { k: 'detectRange', label: 'Detection range', v: 40, min: 10, max: 80, step: 1, unit: 'm', src: 'G', note: 'Distance at which the shark commits to a seal overhead. Stands in for the unbuilt visual layer.' },
+  { k: 'captureRadius', label: 'Capture radius', v: 0.7, min: 0.2, max: 1.5, step: 0.05, unit: 'm', src: 'G', note: 'How close the snout must pass to the seal. Seals are seized with a lateral snap (Martin 2005); reach is a guess.' },
+  { k: 'successDawn', label: 'Seal fails to dodge, dawn', v: 0.55, min: 0, max: 1, step: 0.01, unit: '', src: 'F', note: 'Success is about 55% within an hour of sunrise at Seal Island (Martin 2005). Used as the chance the seal reacts too late.' },
+  { k: 'successDay', label: 'Seal fails to dodge, full light', v: 0.40, min: 0, max: 1, step: 0.01, unit: '', src: 'F', note: 'Sharks stop hunting when success falls to about 40% (Martin 2005).' },
+  { k: 'dodgeTime', label: 'Dodge lead time', v: 1.0, min: 0.2, max: 3, step: 0.1, unit: 's', src: 'G', note: 'How long before impact an alert seal breaks away.' },
 ];
 export const defaults = () => Object.fromEntries(PARAMS.map(p => [p.k, p.v]));
 
@@ -88,11 +94,12 @@ export class Shark {
     this.derive();
     const P = this.P;
     Object.assign(this, { t: 0, U: 0.9, X: 0, Z: P.holdDepth, gam: 0, f: P.fCruise, phase: 0, mode: 'cruise', sub: '', air: false, vx: 0, vz: 0, fCmd: P.fCruise });
-    this.avg = { T: 0, D: 0, P: 0 }; this.d = {}; this.log = { exitU: null, exitAng: null, apex: 0, tLaunch: null, tExit: null, zLaunch: null };
+    this.avg = { T: 0, D: 0, P: 0 }; this.d = {}; this.holdZ = null; this.aim = null; this.work = 0; this.log = { exitU: null, exitAng: null, apex: 0, tLaunch: null, tExit: null, zLaunch: null };
   }
+  clone() { const c = new Shark(this.P); for (const k of ['t', 'U', 'X', 'Z', 'gam', 'f', 'phase', 'mode', 'sub', 'fCmd', 'holdZ']) c[k] = this[k]; c.avg = { ...this.avg }; return c; }
   setMode(m) {
     this.mode = m; this.sub = '';
-    if (m === 'breach') { this.sub = this.Z < this.P.breachDepth - 0.5 ? 'descend' : 'launch'; this.log = { exitU: null, exitAng: null, apex: 0, tLaunch: null, tExit: null, zLaunch: null }; }
+    if (m === 'breach') { this.sub = this.Z < (this.holdZ ?? this.P.breachDepth) - 0.5 && this.aim == null ? 'descend' : 'launch'; this.log = { exitU: null, exitAng: null, apex: 0, tLaunch: null, tExit: null, zLaunch: null }; }
     if (m === 'glide') this.sub = 'down';
   }
   lateral(s, phase) {
@@ -113,13 +120,13 @@ export class Shark {
     }
     // behaviour layer: what rhythm and heading are being asked for
     let fT = this.fCmd, gT = 0;
-    if (this.mode === 'cruise') gT = Math.max(-0.35, Math.min(0.35, (this.Z - P.holdDepth) * 0.06));
+    if (this.mode === 'cruise') gT = Math.max(-0.35, Math.min(0.35, (this.Z - (this.holdZ ?? P.holdDepth)) * 0.06));
     else if (this.mode === 'glide') {
       if (this.sub === 'down') { fT = 0; gT = -14 * D2R; if (this.Z > Math.max(P.holdDepth + 35, 50)) this.sub = 'up'; }
       else { fT = P.fCruise; gT = 14 * D2R; if (this.Z < P.holdDepth + 1) this.mode = 'cruise'; }
     } else if (this.mode === 'breach') {
       if (this.sub === 'descend') { fT = P.fCruise; gT = -25 * D2R; if (this.Z >= P.breachDepth) this.sub = 'launch'; }
-      else { if (this.log.tLaunch === null) { this.log.tLaunch = this.t; this.log.zLaunch = this.Z; } fT = P.fBreach; gT = P.exitAngle * D2R; }
+      else { if (this.log.tLaunch === null) { this.log.tLaunch = this.t; this.log.zLaunch = this.Z; } fT = P.fBreach; gT = this.aim ?? P.exitAngle * D2R; }
     }
     this.f += (fT - this.f) * Math.min(1, dt / P.tauF);
     const dg = gT - this.gam, lim = P.pitchRate * D2R * dt;
@@ -137,7 +144,7 @@ export class Shark {
     const Ck = theo(w * this.chord / (2 * U));
     const N = q * this.CLa * Ck * Math.sin(alpha);
     const T = N * Math.sin(th) - q * P.cd0 * Math.cos(beta);
-    const Pin = N * Math.cos(th) * hd;
+    const Pin = N * Math.cos(th) * hd; this.work += Math.max(0, Pin) * dt;
 
     // body: friction and form drag, a near-surface wave penalty, and lift-induced drag
     const surf = 1 + P.waveDrag * Math.exp(-Math.max(this.Z, 0) / (0.5 * 2.5 * this.diam));
@@ -171,3 +178,67 @@ export const TARGETS = {
   breachTime: { lo: 7, hi: 16, unit: 's', ref: 'Semmens 2019, ascent duration' },
   apex: { lo: 0, hi: 3, unit: 'm', ref: 'Martin 2005, breaches clear the surface by up to about 3 m' },
 };
+
+// ---------- hunting layer (v0.2) ----------
+// A seal travels at the surface; the shark patrols below, launches when a steep
+// intercept becomes possible, and steers toward the predicted meeting point.
+// Timing and aim come from the swimming physics. Whether an alert seal dodges
+// in time is a coin weighted by the Seal Island success rates.
+export const rng32 = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export class Hunt {
+  constructor(shark, rng = Math.random) { this.s = shark; this.rng = rng; this.light = 0.2; this.state = 'idle'; this.seal = null; this.n = 0; this.hits = 0; this.last = null; }
+  pSuccess() { const P = this.s.P; return P.successDawn + (P.successDay - P.successDawn) * this.light; }
+  start() {
+    const s = this.s, P = s.P;
+    s.holdZ = P.breachDepth; s.aim = null; s.fCmd = P.fCruise; if (s.mode !== 'cruise') s.setMode('cruise');
+    this.seal = { x: s.X - P.detectRange - 25, v: P.sealSpeed, dodge: 0, caught: false, gone: false };
+    this.state = 'patrol'; this.last = null; this.w0 = s.work;
+  }
+  mouth(s = this.s) { const r = 0.35 * s.P.TL; return { x: s.X + r * Math.cos(s.gam), z: s.Z - r * Math.sin(s.gam) }; }
+  predict() {                                           // rehearse the launch: how long until the mouth reaches the surface, and where
+    const c = this.s.clone(), dt = 1 / 120; c.aim = c.P.exitAngle * Math.PI / 180; c.setMode('breach'); let g = 0;
+    while (this.mouth(c).z > 0 && !c.air && g++ < 40 / dt) c.step(dt);
+    return { T: c.t - this.s.t, dX: this.mouth(c).x - this.s.X };
+  }
+  step(dt) {
+    const s = this.s, P = s.P, sl = this.seal, D2R = Math.PI / 180; if (!sl || this.state === 'idle') return;
+    if (!sl.caught) sl.x += (sl.v + sl.dodge) * dt;
+    if (this.state === 'patrol') {
+      if (Math.abs(s.Z - P.breachDepth) < 1.5 && s.X - sl.x < P.detectRange) { this.state = 'stalk'; this.plan = null; this.tPlan = -1e9; }
+    } else if (this.state === 'stalk') {
+      if (s.t - this.tPlan > 1.5) { this.plan = this.predict(); this.tPlan = s.t; }
+      if (sl.x + sl.v * this.plan.T >= s.X + this.plan.dX) {
+        this.alert = this.rng() > this.pSuccess(); this.w0 = s.work; this.strike = null; s.aim = P.exitAngle * D2R; s.setMode('breach'); this.state = 'attack';
+      }
+    } else if (this.state === 'attack') {
+      const m = this.mouth();
+      if (!this.strike && (m.z <= 0 || s.air)) {          // the mouth reaches the surface
+        const miss = Math.abs(m.x - sl.x), hit = miss < P.captureRadius;
+        this.strike = { hit, miss, alert: this.alert, kJ: (s.work - this.w0) / 1000 }; if (hit) sl.caught = true;
+      }
+      if (s.air) {
+        this.n++; if (this.strike.hit) this.hits++;
+        this.last = { ...this.strike, exitU: s.log.exitU, time: s.log.tExit - s.log.tLaunch };
+        s.aim = null; s.holdZ = null; this.state = 'done';
+      } else if (!this.strike && s.gam > 30 * D2R) {      // late in the climb: steer the mouth at where the seal will be
+        const tRem = m.z / Math.max(0.5, s.U * Math.sin(s.gam));
+        if (this.alert && !sl.dodge && tRem < P.dodgeTime) sl.dodge = (this.rng() < 0.5 ? -1 : 1) * 4;
+        const dx = sl.x + (sl.v + sl.dodge) * tRem - m.x;
+        s.aim = Math.max(0.6, Math.min(1.54, Math.atan2(m.z, Math.max(dx, 0.01))));
+      }
+    } else if (this.state === 'done' && !s.air && s.Z > 2) { if (sl.caught) sl.gone = true; this.state = 'idle'; }
+  }
+}
+// Run many hunts without drawing them
+export function manyHunts(P, light, n, seed = 1) {
+  const s = new Shark({ ...P }), h = new Hunt(s, rng32(seed)); h.light = light; const dt = 1 / 120, out = [];
+  s.Z = P.breachDepth; s.holdZ = P.breachDepth;
+  for (let i = 0; i < n; i++) {
+    h.start(); let g = 0;
+    while (h.state !== 'idle' && g++ < 240 / dt) { s.step(dt); h.step(dt); }
+    if (h.last) out.push(h.last);
+  }
+  const m = f => out.reduce((a, o) => a + f(o), 0) / Math.max(1, out.length);
+  const calm = out.filter(o => !o.alert);
+  return { n: out.length, success: m(o => +o.hit), exitU: m(o => o.exitU), time: m(o => o.time), kJ: m(o => o.kJ), aimHit: calm.length ? calm.filter(o => o.hit).length / calm.length : NaN, calmMiss: calm.length ? calm.reduce((a, o) => a + o.miss, 0) / calm.length : NaN };
+}

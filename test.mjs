@@ -1,4 +1,4 @@
-import { Shark, defaults, massFromTL, LMFIT, TARGETS } from './src/core.js';
+import { Shark, defaults, massFromTL, LMFIT, TARGETS, manyHunts } from './src/core.js';
 const dt = 1 / 240;
 function steady(over, f, T = 150) {
   const s = new Shark({ ...defaults(), ...over }); s.fCmd = f; s.P.holdDepth = 30; s.Z = 30;
@@ -32,3 +32,8 @@ let gu = 0, n = 0; for (let i = 0; i < 25 / dt; i++) { g.step(dt); if (g.sub ===
 console.log('depth/width', f2(g.Rd / g.Rw), 'half-width', f2(g.Rw), 'half-depth', f2(g.Rd));
 console.log('\nglide descent speed', f2(gu / Math.max(n, 1)), 'm/s at 14 deg; body diameter', f2(g.diam), 'm; mass', g.m.toFixed(0), 'kg');
 console.log('targets', JSON.stringify(TARGETS));
+
+for (const light of [0, 0.5, 1]) {
+  const r = manyHunts(defaults(), light, 300, 7);
+  console.log(`hunts at light ${light}: n=${r.n} success=${(100 * r.success).toFixed(0)}%  aim-only hit rate=${(100 * r.aimHit).toFixed(0)}%  mean miss when seal is unaware=${f2(r.calmMiss)} m  exit=${f2(r.exitU)} m/s  ascent=${f2(r.time)} s  tail work=${f2(r.kJ)} kJ`);
+}
