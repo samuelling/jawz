@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 </style>
 <section id="guide">
   <h1>Jawz · white shark swimming model</h1>
-  <div class="sub">v0.6 · reduced-order physics · every number tagged by source</div>
+  <div class="sub">v0.6.1 · reduced-order physics · every number tagged by source</div>
   <div id="dots"></div>
   <div id="stepT"></div>
   <div id="stepB"></div>
@@ -79,10 +79,10 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { Shark, Hunt, manyHunts, PARAMS, defaults, MUSCLE } from './src/core.js';
+import { Shark, Hunt, manyHunts, PARAMS, defaults, MUSCLE, massTricas } from './src/core.js';
 import { createWorld, waveY } from './src/world.js';
 import { loadCreatures, setSpine, X0 } from './src/creatures.js';
-import { makeJaws, PHASES, biteForce } from './src/jaws.js';
+import { makeJaws, PHASES, biteForce, FILM, BITE_U } from './src/jaws.js';
 import { fitColumn, runColumn } from './src/column.js';
 
 const SRC = { W: 'measured in white sharks', R: 'borrowed from a relative', F: 'fitted to white shark tags', M: 'modelling assumption', G: 'guess, no data' };
@@ -138,13 +138,15 @@ function pose(dt) {
   const ph = shark.phase, lit = world.unit || 1;
   if (muscleWave && col && shark.f > 0.05 && (!colLive || world.t - colAt > 0.6)) { colAt = world.t; colLive = runColumn(C.meta.shark.profile, colOpts(shark.f, Math.max(shark.U, 0.2)), col.insertAt); }
   setSpine(C.su, s => hN(s, ph), s => yaw(s, ph), muscleWave && colLive ? yaw(0.93, ph) : shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0));
-  // the bite: open on the way up, close as the mouth breaks the surface; in the jaws step it plays on demand
-  const sl = hunt.seal, striking = shark.air || (shark.gam > 0.7 && shark.Z < 4.5 && shark.U > 2.5), mouthOut = shark.air || -shark.Z + Math.sin(shark.gam) * 0.37 * P.TL > -0.2;
+  // the bite: started so that full gape arrives as the mouth reaches the surface (the film saw bites begin about 1 m from the bait),
+  // held at full gape if early, then run through; in the jaws step it plays on demand
+  const sl = hunt.seal, mouthDepth = shark.Z - Math.sin(shark.gam) * 0.37 * P.TL, rise = shark.U * Math.sin(shark.gam), kT = P.biteTime / FILM.total;
+  const striking = shark.air || (shark.gam > 0.7 && shark.U > 2.5 && mouthDepth < 0.2 + rise * FILM.lift[1] * kT), mouthOut = shark.air || mouthDepth < 0.2;
   if (steps[cur].id === 'jaws') { if (bite.playing) { bite.u += dt / (P.biteTime * 4); if (bite.u >= 1) { bite.u = 0; bite.playing = bite.loop; } } }
   else { const r = dt / P.biteTime;
-    if (striking && !mouthOut) bite.u = Math.min(0.30, bite.u + r);
-    else if (bite.u > 0) { bite.u = Math.min(sl && sl.caught ? 0.68 : 1, bite.u + r); if (bite.u >= 1) bite.u = 0; } }
-  jaws.step(bite.u, Math.min(dt, 0.1), P.TL, !!(sl && sl.caught));
+    if (striking && !mouthOut) bite.u = Math.min(BITE_U.elevate[0] - 0.02, bite.u + r);
+    else if (bite.u > 0) { bite.u = Math.min(sl && sl.caught ? (BITE_U.elevate[1] + BITE_U.snoutDrop[0]) / 2 : 1, bite.u + r); if (bite.u >= 1) bite.u = 0; } }
+  jaws.step(bite.u, Math.min(dt, 0.1) / (steps[cur].id === 'jaws' ? 4 : 1), P.TL, !!(sl && sl.caught));     // the jaws step plays muscle and schedule alike at quarter speed
   C.su.uJawL.value.set(...jaws.L); C.su.uJawU.value.set(...jaws.U); C.su.uHead.value.set(...jaws.H); C.su.uHyo.value.set(...jaws.hyo); C.su.uHyd.value.set(...jaws.hyd);
   C.su.uAng.value.set(...jaws.ang); C.su.uTailK.value = P.tailSpan / 0.24; C.su.uXray.value = xray ? 1 : 0;
   const cyc = ((ph - 2 * Math.PI * 0.5 / P.lambda) / (2 * Math.PI) - MUSCLE.rmLag) * 360;
@@ -174,13 +176,14 @@ const steps = [
   { id: 'body', t: '1 · The body', x: false, mode: 'cruise', html: () => { const kz = P.bodyWidth / C.meta.shark.width, vol = C.meta.shark.volume * P.TL ** 3 * kz * kz, ms = vol * 1040; return `
     <p>The body is sculpted from measurements, not scanned. Width follows drone photographs of 163 sharks: widest at 35% of length, ${P.bodyWidth.toFixed(3)} body lengths across. Fins, gill slits, jaw and teeth sit where they do on the species.</p>
     <p>At this length the sculpt displaces ${vol.toFixed(2)} m³, about <b>${ms.toFixed(0)} kg</b>. The length-mass relation from tag studies, which the physics uses, gives <b>${shark.m.toFixed(0)} kg</b>. The sculpt is ${(100 * (ms / shark.m - 1)).toFixed(0)}% heavier. Its width is measured, but its depth and taper were judged by eye from photographs, so some of that gap belongs to the sculpt.</p>
+    <p class="small">A second, independent length-mass relation from 127 sharks (Tricas &amp; McCosker 1984) gives <b>${massTricas(P.TL).toFixed(0)} kg</b> at this length.</p>
     <div class="small">Total length <output id="tlv">${P.TL.toFixed(1)}</output> m</div><input id="tl" type="range" min="2.5" max="6" step="0.1" value="${P.TL}">`; } },
   { id: 'jaws', t: '2 · Skull and jaws', x: true, focus: 0.31, mode: 'cruise', html: () => `
     <p>Under the skin is a skeleton of cartilage: braincase, upper jaw, lower jaw, and the hyoid arch that slings them. It is built from published descriptions of mackerel sharks, not from a scan.</p>
     <p>The upper jaw is not part of the skull. It hangs from the jaw joint at the back, and one midline ligament under the nose ties its front to the braincase. That is why it can swing out, and the ligament is what stops it.</p>
     <div class="row"><button id="bite">Bite, slowed 4x</button><button id="biteLoop" class="${bite.loop ? 'on' : ''}">Loop</button></div>
     <div id="res">${biteHTML()}</div>
-    <p class="small">Snout lift, upper jaw and the order of movements follow the 1984 film of a 3.5 m shark. The lower jaw is now moved by muscle: an opener fitted to the filmed opening time, and a closer whose fibre length is fitted to the published bite of a 2.5 m shark. Closing time is then a prediction.</p>` },
+    <p class="small">The start and end of each movement follow the 1984 film of eleven bites by a 3.5 m shark. The lower jaw is moved by muscle: an opener fitted to the filmed opening time, and a closer whose fibre length is fitted to the published bite of a 2.5 m shark. Closing time is a prediction, and the film gives 0.22 s to compare it with.</p>` },
   { id: 'engine', t: '3 · The engine', x: true, mode: 'cruise', html: () => { if (C && !col) fitCol(); return `
     <p>The column has ${C.meta.shark.vertebrae} vertebrae (the species has 170 to 187) and a fixed length, so the body bends without stretching.</p>
     <p>The wave can also come from the muscle: an elastic column in water, bent by one muscle-tendon unit, with the tail fin as a wing on a springy stalk. Two numbers are fitted; the rest are outputs.</p>
@@ -229,7 +232,7 @@ function biteHTML() {
   return `<b>${ph}</b><table><tr><td>Gape between the jaws</td><td><b>${j.gape.toFixed(0)}°</b></td></tr><tr><td>Snout lift</td><td><b>${j.lift.toFixed(0)}°</b></td></tr>
   <tr><td>Upper jaw travel</td><td><b>${(j.protrude * P.TL * 100).toFixed(1)} cm</b>${j.limited ? ' · <span class="G">ligament taut</span>' : ''}</td></tr>
   <tr><td>Jaw opened in</td><td><b>${d.tOpen ? d.tOpen.toFixed(2) + ' s' : '–'}</b> <span class="small">film, 3.5 m: about 0.14 s</span></td></tr>
-  <tr><td>Jaw closed in</td><td><b>${d.tClose ? d.tClose.toFixed(2) + ' s' : '–'}</b> <span class="small">predicted</span></td></tr>
+  <tr><td>Jaw closed in</td><td><b>${d.tClose ? d.tClose.toFixed(2) + ' s' : '–'}</b> <span class="small">predicted; film, 3.5 m: about 0.22 s</span></td></tr>
   <tr><td>Bite force, back teeth</td><td><b>${(bf.back / 9810).toFixed(2)} t</b> <span class="small">front ${(bf.front / 9810).toFixed(2)} t</span></td></tr></table>
   <div class="small">Closing-muscle fibres come out ${(lf * P.TL * 100).toFixed(1)} cm long, a quarter of the jaw: short, angled fibres, strong but slow. At 6.4 m the same build gives ${(big.back / 9810).toFixed(1)} t against 1.8 t published.</div>`;
 }

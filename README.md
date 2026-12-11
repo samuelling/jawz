@@ -96,8 +96,9 @@ jaw turns about that joint. The upper jaw also hangs from it, and its front is
 tied to the braincase by one midline ligament under the nasal capsules (the
 lamnid arrangement in Wilga 2005), which is what limits protrusion. A bite runs
 snout lift, lower jaw drop, upper jaw protrusion, lower jaw closure, snout drop
-(Tricas & McCosker 1984), in 0.985 s by default. Angles, the split of time
-between movements and the ligament's slack are guesses, tagged as such.
+(Tricas & McCosker 1984), in 0.985 s by default. The start and end of each
+movement now follow that film (see below). The ligament's slack and the size
+of the jaw rotations are guesses, tagged as such.
 
 The body bends on a vertebral column of fixed length (177 centra; the species
 has 170 to 187): the swimming model gives the bend at each station and positions
@@ -120,17 +121,42 @@ own inertia, the water it carries, and drag.
 | | Fitted to | Value |
 |---|---|---|
 | Closing-muscle fibre length | 0.3 t at the back teeth of a 2.5 m shark (Wroe 2008) | 24% of jaw length |
-| Opening torque | 0.14 s to open at 3.5 m (Tricas & McCosker 1984, via a secondary summary) | |
+| Opening torque | 0.140 s to open at 3.5 m (Tricas & McCosker 1984) | |
 
 | Output | Model | Published |
 |---|---|---|
 | Bite force at the back teeth, 6.4 m | 1.97 t | about 1.8 t (Wroe 2008) |
-| Closing time, 2.5 to 6.4 m | 0.14 to 0.16 s | none found |
+| Closing time, 3.5 m | 0.15 s | 0.22 s on bait (Tricas & McCosker 1984) |
 | Opening time, 2.5 to 6.4 m | 0.11 to 0.24 s | 0.14 s at 3.5 m (fitted) |
 
 The 6.4 m figure is close to a check of geometric scaling against another model
-that also scales geometrically, so it is weak evidence. Snout lift (now 35
+that also scales geometrically, so it is weak evidence. Snout lift (35
 degrees) and upper-jaw protrusion still follow a schedule.
+
+The jaw closes about a third faster than the film. The filmed bites were on
+tethered bait, so 0.22 s is a ceiling on the fastest closure, not a measure of
+it; a fibre speed of 3.75 lengths/s instead of the guessed 6 would match it.
+
+**Bite timing from the film (v0.6.1).** Tricas & McCosker 1984 analysed 36
+feeding bouts and timed eleven consecutive bites by one 3.5 m shark. The
+schedule now uses their means (durations from the text, start times read off
+their Fig. 6 to about 0.01 s):
+
+| Movement | Starts | Ends |
+|---|---|---|
+| Snout lift | 0.02 s | 0.19 s |
+| Lower jaw drop | 0.02 s | 0.16 s |
+| Upper jaw protrusion | 0.225 s | 0.31 s |
+| Lower jaw closure | 0.225 s | 0.44 s |
+| Snout drop, upper jaw retracts | 0.58 s | 0.985 s |
+
+Before this the upper jaw took 0.24 s to swing out and closure began at 0.41 s;
+both were guesses and both were wrong. In a strike the bite now starts so that
+full gape arrives as the mouth reaches the surface, which at breach speed is
+about 1 m out, the distance the paper reports for bait.
+
+The same paper gives a length-mass relation from 127 sharks, independent of
+the one the physics uses. The two agree to 2% at 2.5 to 3.5 m and 8% at 6 m.
 
 **Body wave.** `src/column.js` treats the body as an elastic beam in water
 (reactive loading along the body, the tail fin as a lifting foil on a springy

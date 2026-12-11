@@ -3,10 +3,15 @@
 // Braincase: lifts about the occiput. Hyomandibula: swings from the otic capsule and carries the jaw joint.
 // Lower jaw: turns about the jaw joint. Upper jaw: also hangs from the jaw joint, and its front end is tied to
 // the braincase by one midline ligament under the nasal capsules, which is what stops the protrusion.
-// Order of events from Tricas & McCosker 1984; the split of time between them is a guess.
+// Order and timing of events from Tricas & McCosker 1984 (text and Fig. 6): eleven bites by one 3.5 m shark.
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rad = d => d * Math.PI / 180;
-export const PHASES = ['Snout lifts', 'Lower jaw drops', 'Upper jaw swings out', 'Lower jaw closes', 'Snout drops'];
+export const PHASES = ['Snout lifts, lower jaw drops', 'Full gape', 'Upper jaw swings out, lower jaw rises', 'Lower jaw closes', 'Jaws shut, snout still raised', 'Snout drops, upper jaw retracts'];
+// Mean begin and end of each movement, seconds from the start of a 0.985 s bite. The text gives the durations
+// (lower jaw drop 0.140, upper jaw 0.083, snout drop 0.405, first four movements 0.443); begin times are read off Fig. 6, to about 0.01 s.
+export const FILM = { TL: 3.5, total: 0.985, lift: [0.02, 0.19], drop: [0.02, 0.16], protrude: [0.225, 0.308], elevate: [0.225, 0.443], snoutDrop: [0.58, 0.985] };
+const U = k => FILM[k].map(t => t / FILM.total);
+export const BITE_U = { lift: U('lift'), drop: U('drop'), protrude: U('protrude'), elevate: U('elevate'), snoutDrop: U('snoutDrop') };
 
 // Jaw-closing muscle. Its volume is read off the sculpt; fibre length sets how that volume trades force for speed
 // (cross-section = volume / fibre length). Fibre length is fitted to the published bite force of a 2.5 m shark.
@@ -47,7 +52,7 @@ export function makeJaws(meta, P) {
   // advance the jaw muscles by dt at bite fraction u; prey is true while a seal is held
   out.step = (u, dt, TL, prey) => {
     const key = [P.gapeMax, P.muscleStress, P.fibreSpeed].join(); if (key !== keyFit) { keyFit = key; openK = fitOpener(); }
-    const open = u > 0.05 && u < 0.42 ? 1 : 0, close = u >= 0.42 && u < 1 ? 1 : 0;
+    const open = u > BITE_U.drop[0] && u < BITE_U.elevate[0] ? 1 : 0, close = u >= BITE_U.elevate[0] && u < 1 ? 1 : 0;
     if (open && dyn.t0 === null) { dyn.t0 = 0; dyn.tOpen = null; dyn.tClose = null; dyn.t1 = null; }
     if (!open && !close) { dyn.t0 = null; }
     const nsub = Math.max(1, Math.ceil(dt / 2.5e-4)), h = dt / nsub;
@@ -57,9 +62,9 @@ export function makeJaws(meta, P) {
     return out.set(u);
   };
   out.set = u => {
-    const lift = rad(P.snoutLift) * (ss(0.0, 0.25, u) - ss(0.70, 1.0, u));
+    const B = BITE_U, lift = rad(P.snoutLift) * (ss(B.lift[0], B.lift[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u));
     const drop = dyn.th;
-    const pro = ss(0.30, 0.55, u) - ss(0.80, 1.0, u);
+    const pro = ss(B.protrude[0], B.protrude[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u);       // retracts as the snout drops
     // swing the suspension forward and tip the upper jaw, as far as the ligament allows
     const Lmax = L0 * P.ligSlack, at = k => { const J = rot(J0, H0, rad(18) * k), S = rot(S0, J0, -rad(16) * k); return [J, [S[0] + J[0] - J0[0], S[1] + J[1] - J0[1]]]; };
     let k = pro; { const [, S] = at(k); if (Math.hypot(S[0] - E[0], S[1] - E[1]) > Lmax) { let lo = 0, hi = k; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2, [, Sm] = at(m); if (Math.hypot(Sm[0] - E[0], Sm[1] - E[1]) > Lmax) hi = m; else lo = m; } k = lo; } }
@@ -67,9 +72,9 @@ export function makeJaws(meta, P) {
     out.L = about(-drop, J0, J); out.U = about(-ap, J0, J); out.hyo = about(rad(18) * k, H0, H0);
     out.hyd = about(-0.55 * drop, J0, [J[0], J[1] - 0.006 * Math.sin(drop) / Math.sin(rad(40))]);
     out.H = about(lift, O, O); out.ang = [-drop, -ap, lift];
-    out.gape = (drop + ap) * 180 / Math.PI; out.lift = lift * 180 / Math.PI; out.protrude = Math.hypot(S[0] - S0[0], S[1] - S0[1]);
+    out.gape = Math.max(0, drop - ap) * 180 / Math.PI; out.lift = lift * 180 / Math.PI; out.protrude = Math.hypot(S[0] - S0[0], S[1] - S0[1]);
     out.strain = Math.hypot(S[0] - E[0], S[1] - E[1]) / L0; out.limited = k < pro - 1e-4;
-    out.phase = u <= 0 || u >= 1 ? -1 : u < 0.06 ? 0 : u < 0.30 ? 1 : u < 0.44 ? 2 : u < 0.72 ? 3 : 4;
+    out.phase = u <= 0 || u >= 1 ? -1 : u < B.drop[1] ? 0 : u < B.elevate[0] ? 1 : u < B.protrude[1] ? 2 : u < B.elevate[1] ? 3 : u < B.snoutDrop[0] ? 4 : 5;
     return out;
   };
   return out.set(0);

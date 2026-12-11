@@ -50,5 +50,9 @@ console.log('murkier water (c = 0.3):'); for (const light of [0, 1]) console.log
   console.log(`  predicted: amplitude at 0.38 L ${(100 * c.mid).toFixed(2)}% L (mako ${(100 * P.env038 * P.tailPP / 2).toFixed(2)}%), nose ${(100 * c.nose).toFixed(1)}% L, thrust ${c.thrust.toFixed(0)} N (core needs ${sh.d.D.toFixed(0)} N), muscle power ${c.power.toFixed(0)} W (core tail power ${(sh.d.Pm * sh.m).toFixed(0)} W), tail pitch ${(c.pitch * 57.3).toFixed(0)} deg`);
   const jw = J.makeJaws(meta.shark, P), lf = jw.fibre();
   console.log(`jaw closer: muscle volume ${(meta.shark.adductor.volume * 2.5 ** 3 * 1e6).toFixed(0)} cm3 a side at 2.5 m; fibre length fitted to 0.3 t at the back teeth: ${(lf * 250).toFixed(1)} cm at 2.5 m (${(100 * lf / meta.shark.adductor.jawLength).toFixed(0)}% of jaw length)`);
+  { const C2 = await import('./src/core.js'); console.log('length-mass check against Tricas & McCosker 1984 (127 sharks): ' + [2.5, 3.5, 4, 5, 6].map(L => `${L} m ${C2.massFromTL(L).toFixed(0)} vs ${C2.massTricas(L).toFixed(0)} kg`).join('; '));
+    const film = J.FILM.elevate[1] - J.FILM.elevate[0], P2 = { ...P }; let best = null;
+    for (let v = 2; v <= 8; v += 0.25) { P2.fibreSpeed = v; const t = J.makeJaws(meta.shark, P2).closeTime(3.5); if (!best || Math.abs(t - film) < Math.abs(best.t - film)) best = { v, t }; }
+    console.log(`closing at 3.5 m: model ${jw.closeTime(3.5).toFixed(3)} s at ${P.fibreSpeed} L/s, film ${film.toFixed(3)} s (bait bites); a fibre speed of ${best.v} L/s would close in ${best.t.toFixed(3)} s; opening at 3.5 m ${jw.openTime(3.5).toFixed(3)} s (fitted to 0.140)`); }
   for (const TL of [2.5, 4, 6.4]) { const b = J.biteForce(meta.shark, P, TL, lf); console.log(`  ${TL} m: back teeth ${(b.back / 9810).toFixed(2)} t, front teeth ${(b.front / 9810).toFixed(2)} t; opens in ${jw.openTime(TL).toFixed(3)} s, closes in ${jw.closeTime(TL).toFixed(3)} s`); }
 }

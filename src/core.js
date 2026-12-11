@@ -7,6 +7,8 @@ export const RHO = 1025, G0 = 9.81, NU = 1.05e-6;
 
 // Length-mass: log-log fit to the (TL, mass) pairs tabulated by Watanabe 2019,
 // whose masses come from the Mollet & Cailliet 1996 allometry.
+// Independent check: Tricas & McCosker 1984, 127 sharks, W(kg) = 3.8e-6 L(cm)^3.15.
+export const massTricas = TL => 3.8e-6 * Math.pow(TL * 100, 3.15);
 const LM = [[3.3, 323], [3.2, 294], [4.2, 671], [4.3, 721], [3.8, 496], [3.7, 457], [2.9, 218], [3.5, 386]];
 export const LMFIT = (() => {
   let n = LM.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -52,10 +54,10 @@ export const PARAMS = [
   { k: 'sealVigil', label: 'Seal downward glances', v: 0.7, min: 0.05, max: 10, step: 0.05, unit: '/s', src: 'F', note: 'How often the seal checks below. Fitted once, so that success at first light is 55% (Martin 2005).' },
   { k: 'sealReact', label: 'Seal reaction time', v: 0.25, min: 0.05, max: 1, step: 0.05, unit: 's', src: 'G', note: 'From seeing the shark to breaking away.' },
   { k: 'dodgeSpeed', label: 'Seal dodge speed', v: 4, min: 1, max: 8, step: 0.5, unit: 'm/s', src: 'G', note: 'Sideways burst once alarmed.' },
-  { k: 'biteTime', label: 'Bite duration', v: 0.985, min: 0.75, max: 1.71, step: 0.005, unit: 's', src: 'W', note: 'Filmed bites of one 3.5 m shark ran 0.75 to 1.71 s, mean 0.985. How that time divides between the five movements is a guess.' },
-  { k: 'snoutLift', label: 'Snout lift', v: 35, min: 0, max: 45, step: 1, unit: 'deg', src: 'W', note: 'Reported as 30 to 40 degrees above the body axis, from a summary of the 1984 film study; the paper itself was not read.' },
+  { k: 'biteTime', label: 'Bite duration', v: 0.985, min: 0.75, max: 1.71, step: 0.005, unit: 's', src: 'W', note: 'Eleven filmed bites by one 3.5 m shark ran 0.75 to 1.71 s, mean 0.985 (Tricas & McCosker 1984). The start and end of each movement follow that film.' },
+  { k: 'snoutLift', label: 'Snout lift', v: 35, min: 0, max: 45, step: 1, unit: 'deg', src: 'W', note: 'Pronounced lifts reached 30 to 40 degrees above the body axis; on small baits the lift was slight (Tricas & McCosker 1984).' },
   { k: 'muscleStress', label: 'Muscle stress at full effort', v: 250, min: 100, max: 400, step: 10, unit: 'kPa', src: 'M', note: 'Force per cross-section of active muscle. Typical of vertebrate muscle; not measured in white sharks.' },
-  { k: 'fibreSpeed', label: 'Fastest fibre shortening', v: 6, min: 2, max: 12, step: 0.5, unit: 'L/s', src: 'G', note: 'Fibre lengths per second, unloaded. Sets how fast the jaw can close.' },
+  { k: 'fibreSpeed', label: 'Fastest fibre shortening', v: 6, min: 2, max: 12, step: 0.5, unit: 'L/s', src: 'G', note: 'Fibre lengths per second, unloaded. Sets how fast the jaw can close. Filmed bites on bait closed in about 0.22 s at 3.5 m, which is a ceiling on the fastest closure, not a measure of it.' },
   { k: 'bodyE', label: 'Body stiffness', v: 300, min: 50, max: 3000, step: 50, unit: 'kPa', src: 'G', note: 'Effective stiffness of the whole body in sideways bending. Unknown for sharks of this size.' },
   { k: 'bodyLoss', label: 'Internal loss', v: 0.2, min: 0.02, max: 1, step: 0.02, unit: '', src: 'G', note: 'Fraction of bending energy lost inside the body each cycle.' },
   { k: 'gapeMax', label: 'Lower jaw drop', v: 40, min: 10, max: 60, step: 1, unit: 'deg', src: 'G', note: 'Rotation of the lower jaw about the jaw joint.' },
