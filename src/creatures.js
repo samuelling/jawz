@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import meta from '../assets/models.js';
+import { loadGLB } from './loadglb.js';
 
 export const X0 = 0.42;                 // centre of mass from the nose, in body lengths
 export const NSPINE = 49;
@@ -17,7 +18,7 @@ const pick = g => { let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); retu
 
 export async function loadCreatures(world) {
   const loader = new GLTFLoader();
-  const [sg, lg] = await Promise.all([loader.loadAsync('./assets/shark.glb'), loader.loadAsync('./assets/seal.glb')]);
+  const [sg, lg] = await Promise.all([loadGLB(loader, 'shark'), loadGLB(loader, 'seal')]);
 
   // ---------------- shark ----------------
   const su = { uSpine: { value: Array.from({ length: NSPINE }, (_, i) => new THREE.Vector3(X0 - i / (NSPINE - 1), 0, 0)) }, uGape: { value: 0 }, uHinge: { value: new THREE.Vector2(...meta.shark.hinge) } };

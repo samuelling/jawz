@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Sky } from '../vendor/Sky.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { loadGLB } from './loadglb.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (i, j, k = 0) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -299,7 +300,7 @@ export function createWorld(renderer, scene, camera, P) {
     rockSets.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; });
   }
   const island = new THREE.Group(); scene.add(island);
-  const ready = Promise.all([1, 2, 3].map(i => loader.loadAsync(`./assets/boulder${i}.glb`))).then(gl => {
+  const ready = Promise.all([1, 2, 3].map(i => loadGLB(loader, `boulder${i}`))).then(gl => {
     const mats = [];
     gl.forEach((g, t) => {
       let src; g.scene.traverse(o => { if (o.isMesh) src = o; });
