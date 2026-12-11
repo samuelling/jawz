@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jawz: white shark swimming model</title>
+<meta name="claude:search" content="An interactive 3D model of a great white shark swimming, driven by a reduced-order physics core. Step through the body, the muscle and tendon drive, cruising, gliding and breaching, and compare the model's speed with field measurements from tagged sharks. Dark ocean scene with a guided panel and a workshop of tunable parameters, each tagged by where its number comes from. A shark swimming simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#e9f3f7;--dim:#9db6c2;--panel:rgba(8,26,36,.86);--line:rgba(160,205,225,.18);--W:#35c9b1;--R:#f0b24a;--F:#b08cf5;--M:#6fa8ff;--G:#f07a93}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#06202f;color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:var(--ink);background:rgba(120,190,220,.14);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{background:rgba(120,190,220,.26)}button.on{background:#1f7f95;border-color:#58c6dd}
+input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
+.chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.W{color:var(--W)}.R{color:var(--R)}.F{color:var(--F)}.M{color:var(--M)}.G{color:var(--G)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;display:block"></canvas>
+
+<style>
+#guide{position:fixed;left:12px;top:12px;width:340px;max-height:calc(100% - 150px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(6px)}
+#guide h1{font-size:16px;margin:0 0 2px}#guide .sub{color:var(--dim);font-size:12px;margin-bottom:10px}
+#dots{display:flex;gap:6px;margin:8px 0 10px}#dots b{flex:1;height:4px;border-radius:2px;background:rgba(160,205,225,.2);cursor:pointer}#dots b.on{background:#58c6dd}
+#stepT{font-size:15px;font-weight:600;margin:0 0 6px}#stepB p{margin:0 0 8px}#stepB .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#nav{display:flex;justify-content:space-between;margin-top:10px}.small{font-size:12px;color:var(--dim)}
+#res{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}#res td{padding:1px 8px 1px 0}
+@media (max-width:760px){#guide{width:auto;right:12px;max-height:42%}}
+</style>
+<section id="guide">
+  <h1>Jawz · white shark swimming model</h1>
+  <div class="sub">v0.1 · reduced-order physics · every number tagged by source</div>
+  <div id="dots"></div>
+  <div id="stepT"></div>
+  <div id="stepB"></div>
+  <div id="nav"><button id="prev">Back</button><button id="ws">Workshop</button><button id="next">Next</button></div>
+</section>
+
+<style>
+#hud{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;pointer-events:none}
+#hud .m{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:96px;pointer-events:auto}
+#hud .m span{display:block;font-size:11px;color:var(--dim)}#hud .m b{font-size:17px;font-variant-numeric:tabular-nums}
+#hud .m i{display:block;font-style:normal;font-size:11px;color:var(--dim)}#hud .m.ok{border-color:var(--W)}#hud .m.ok i{color:var(--W)}#hud .m.no{border-color:var(--G)}#hud .m.no i{color:var(--G)}
+</style>
+<section id="hud">
+  <div class="m" id="mU"><span>Speed</span><b>0</b><i>tags 0.80 to 1.37 m/s</i></div>
+  <div class="m" id="mF"><span>Tailbeat</span><b>0</b><i>tags 0.27 to 0.47 Hz</i></div>
+  <div class="m" id="mS"><span>Stride per beat</span><b>0</b><i>tags 2.1 to 3.4 m</i></div>
+  <div class="m" id="mSt"><span>Strouhal</span><b>0</b><i>efficient 0.2 to 0.4</i></div>
+  <div class="m" id="mT"><span>Thrust / drag</span><b>0</b><i>newtons, beat average</i></div>
+  <div class="m" id="mP"><span>Tail power</span><b>0</b><i>W per kg body</i></div>
+  <div class="m" id="mZ"><span>Depth · pitch</span><b>0</b><i>&nbsp;</i></div>
+  <div class="m" style="min-width:150px"><span>Playback speed <output id="tsv">1.0</output>x</span><input id="ts" type="range" min="0.2" max="2" step="0.1" value="1"></div>
+</section>
+
+<style>
+#shop{position:fixed;right:12px;top:12px;width:360px;max-height:calc(100% - 150px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:none;backdrop-filter:blur(6px)}
+#shop.open{display:block}#shop h2{font-size:15px;margin:0 0 4px}.p{border-top:1px solid var(--line);padding:8px 0}.p .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.p .n{font-size:12px;color:var(--dim);margin-top:2px}.p output{font-variant-numeric:tabular-nums}
+#legend{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media (max-width:760px){#shop{left:12px;width:auto;top:auto;bottom:150px;max-height:50%}}
+</style>
+<section id="shop">
+  <h2>Workshop</h2>
+  <div class="small">Every parameter in the model. The tag says where its value comes from.</div>
+  <div id="legend"></div>
+  <div class="row"><button id="reset">Reset all</button></div>
+  <div id="plist"></div>
+</section>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { Shark, PARAMS, defaults, profile, MUSCLE } from './src/core.js';
+
+const SRC = { W: 'measured in white sharks', R: 'borrowed from a relative', F: 'fitted to white shark tags', M: 'modelling assumption', G: 'guess, no data' };
+const $ = id => document.getElementById(id);
+const P = defaults();
+const shark = new Shark(P);
+let xray = false, timeScale = 1, lastBreach = null;
+
+// ---------- scene ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0b3a52, 0.03);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+camera.position.set(1.5, -P.holdDepth + 1.2, 9.5);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 40; controls.enablePan = false;
+controls.target.set(0, -P.holdDepth, 0);
+scene.add(new THREE.HemisphereLight(0xcfefff, 0x0a2836, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 10, 3); scene.add(sun);
+const surface = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0x8fd8ee, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
+surface.rotation.x = -Math.PI / 2; scene.add(surface);
+const bed = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0x0c2b38 }));
+bed.rotation.x = -Math.PI / 2; bed.position.y = -70; scene.add(bed);
+const NSNOW = 1400, BOX = 44, snowBase = new Float32Array(NSNOW * 3), snowPos = new Float32Array(NSNOW * 3);
+for (let i = 0; i < NSNOW * 3; i++) snowBase[i] = Math.random() * BOX;
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xbfe6f2, size: 0.05, transparent: true, opacity: 0.7 })));
+
+// ---------- shark mesh, built at unit length and scaled by TL ----------
+const G = new THREE.Group(); scene.add(G);
+const NS = 64, NR = 24, SEND = 0.9;
+const bodyGeo = new THREE.BufferGeometry();
+const bpos = new Float32Array((NS + 1) * NR * 3), bcol = new Float32Array((NS + 1) * NR * 3), idx = [];
+const dark = new THREE.Color(0x46525c), pale = new THREE.Color(0xeef2f3);
+for (let i = 0; i <= NS; i++) for (let j = 0; j < NR; j++) {
+  const th = j / NR * Math.PI * 2, t = Math.sin(th) + 0.06 * Math.sin(i * 0.9);
+  const k = Math.min(1, Math.max(0, (t + 0.32) / 0.22)), c = pale.clone().lerp(dark, k * k * (3 - 2 * k));
+  bcol.set([c.r, c.g, c.b], (i * NR + j) * 3);
+  if (i < NS) { const a = i * NR + j, b = i * NR + (j + 1) % NR, d = a + NR, e = b + NR; idx.push(a, d, b, b, d, e); }
+}
+bodyGeo.setAttribute('position', new THREE.BufferAttribute(bpos, 3));
+bodyGeo.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
+bodyGeo.setIndex(idx);
+const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, transparent: true });
+G.add(new THREE.Mesh(bodyGeo, bodyMat));
+const finMat = new THREE.MeshStandardMaterial({ color: 0x4a5660, roughness: 0.6, side: THREE.DoubleSide, transparent: true });
+function fin(pts, s, yFrac, zFrac, rotX, sc = 1) {
+  const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0] * sc, p[1] * sc) : sh.moveTo(p[0] * sc, p[1] * sc));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), finMat); m.rotation.x = rotX;
+  const g = new THREE.Group(); g.add(m); g.userData = { s, yFrac, zFrac }; G.add(g); return g;
+}
+const PEC = [[0, 0], [-0.055, 0.17], [-0.095, 0.168], [-0.085, 0.05], [-0.105, 0]];
+const fins = [
+  fin([[0, 0], [-0.05, 0.1], [-0.078, 0.098], [-0.072, 0.02], [-0.1, 0]], 0.36, 0.9, 0, 0),
+  fin([[0, 0], [-0.012, 0.02], [-0.024, 0.018], [-0.022, 0]], 0.71, 0.9, 0, 0),
+  fin([[0, 0], [-0.012, -0.02], [-0.024, -0.018], [-0.022, 0]], 0.75, -0.9, 0, 0),
+  fin(PEC, 0.255, -0.4, 0.82, Math.PI / 2 + 0.38), fin(PEC, 0.255, -0.4, -0.82, -(Math.PI / 2 + 0.38)),
+  fin(PEC, 0.57, -0.75, 0.5, Math.PI / 2 + 0.6, 0.3), fin(PEC, 0.57, -0.75, -0.5, -(Math.PI / 2 + 0.6), 0.3),
+];
+const caudal = fin([[0.01, 0.012], [-0.03, 0.05], [-0.086, 0.135], [-0.097, 0.132], [-0.075, 0.06], [-0.062, 0], [-0.07, -0.06], [-0.076, -0.105], [-0.066, -0.105], [-0.02, -0.04], [0.01, -0.012]], 0.89, 0, 0, 0);
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x05080a });
+const eyes = [1, -1].map(sg => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), eyeMat); e.userData = { sg }; G.add(e); return e; });
+// red muscle and tendons, shown in x-ray view
+const rm = [1, -1].map(sg => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x7c1d1d, emissive: 0xff3b2f, emissiveIntensity: 0.1 }));
+  m.scale.set(0.16, 0.034, 0.02); m.userData = { sg }; m.visible = false; G.add(m);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(14 * 3), 3));
+  const l = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffd9a0 })); l.visible = false; G.add(l); m.userData.line = l; return m;
+});
+
+const hN = (s, ph) => shark.lateral(s, ph) / P.TL;                     // lateral offset in body lengths
+const yaw = (s, ph) => Math.atan((hN(s + 0.004, ph) - hN(s - 0.004, ph)) / 0.008);
+const X0 = 0.42;                                                        // centre of mass, roughly, from the nose
+function pose() {
+  const ph = shark.phase, rw = shark.Rw / P.TL, rd = shark.Rd / P.TL;
+  for (let i = 0; i <= NS; i++) {
+    const s = i / NS * SEND, pr = profile(s), z0 = hN(s, ph), ps = yaw(s, ph), cz = Math.cos(ps), sz = Math.sin(ps);
+    const tip = i === NS ? 0.55 : 1;
+    for (let j = 0; j < NR; j++) {
+      const th = j / NR * Math.PI * 2, lat = rw * pr.w * Math.cos(th) * tip, up = rd * pr.d * Math.sin(th) * (Math.sin(th) < 0 ? 0.9 : 1) * tip, o = (i * NR + j) * 3;
+      bpos[o] = X0 - s + lat * sz; bpos[o + 1] = up; bpos[o + 2] = z0 + lat * cz;
+    }
+  }
+  bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals();
+  for (const f of fins) { const { s, yFrac, zFrac } = f.userData, pr = profile(s); f.position.set(X0 - s, rd * pr.d * yFrac, hN(s, ph) + rw * pr.w * zFrac); f.rotation.y = yaw(s, ph); }
+  caudal.position.set(X0 - 0.89, 0, hN(0.89, ph)); caudal.rotation.y = shark.air ? yaw(0.89, ph) : -(shark.d.theta || 0);
+  caudal.scale.y = P.tailSpan / 0.24;
+  for (const e of eyes) { const pr = profile(0.075); e.position.set(X0 - 0.075, rd * pr.d * 0.25, e.userData.sg * rw * pr.w * 0.93); }
+  const cyc = ((ph - 2 * Math.PI * 0.5 / P.lambda) / (2 * Math.PI) - MUSCLE.rmLag) * 360;
+  for (const m of rm) {
+    const sg = m.userData.sg, c = (((cyc + (sg > 0 ? 0 : 180)) % 360) + 360) % 360, on = shark.f > 0.08 && c >= MUSCLE.emgOn && c <= MUSCLE.emgOff;
+    m.visible = m.userData.line.visible = xray; m.position.set(X0 - 0.45, 0.004, hN(0.45, ph) + sg * 0.022); m.rotation.y = yaw(0.45, ph);
+    m.material.emissiveIntensity = on ? 1.6 : 0.08; m.userData.line.material.color.set(on ? 0xfff2c4 : 0x8a7a5c);
+    const a = m.userData.line.geometry.attributes.position;
+    for (let k = 0; k < 14; k++) { const s = 0.6 + k / 13 * 0.29, w = 1 - k / 13; a.setXYZ(k, X0 - s, 0.004 * w, hN(s, ph) + sg * (0.004 + 0.018 * w)); }
+    a.needsUpdate = true;
+  }
+  bodyMat.opacity = finMat.opacity = xray ? 0.2 : 1; bodyMat.depthWrite = !xray;
+  G.scale.setScalar(P.TL); G.position.set(shark.X, -shark.Z, 0); G.rotation.z = shark.gam;
+}
+
+// ---------- guided steps ----------
+const steps = [
+  { t: '1 · The body', x: false, mode: 'cruise', html: () => `
+    <p>This outline is generated, not scanned. Width follows drone measurements of 163 sharks: widest at 35% of length, 0.187 body lengths across. Mass follows the length-mass relation used in tag studies.</p>
+    <p>Depth is then solved so volume matches mass. That gives a depth-to-width ratio of <b>${(shark.Rd / shark.Rw).toFixed(2)}</b>, flatter than a real white shark, so the drone widths and the mass relation do not quite agree under this outline.</p>
+    <div class="small">Total length <output id="tlv">${P.TL.toFixed(1)}</output> m · ${shark.m.toFixed(0)} kg</div><input id="tl" type="range" min="2.5" max="6" step="0.1" value="${P.TL}">` },
+  { t: '2 · The engine', x: true, mode: 'cruise', html: () => `
+    <p>The red muscle sits deep and forward, near the first dorsal fin. Tendons carry its force back to the tail, like an inboard engine turning a propeller through a shaft.</p>
+    <p>Each side lights up while it is active: from ${MUSCLE.emgOn} to ${MUSCLE.emgOff} degrees of its strain cycle, about a third of each beat. Watch the body: the muscle fires up front while the bending happens at the tail.</p>
+    <p class="small">Timing and strain are from shortfin makos about a metre long. Nobody has recorded muscle activity in a white shark.</p>` },
+  { t: '3 · Cruising', x: false, mode: 'cruise', html: () => `
+    <p>The tail is a pitching, heaving foil. Speed is not set anywhere: it falls out of thrust against drag. Move the tailbeat and watch the readouts against the tag data.</p>
+    <div class="small">Tailbeat <output id="fv">${shark.fCmd.toFixed(2)}</output> Hz</div><input id="fc" type="range" min="0.15" max="1.2" step="0.01" value="${shark.fCmd}">
+    <p>One number is fitted. A beating body drags more than a rigid one, and the multiplier (${P.dragAug.toFixed(1)}x) is set so the measured tailbeat gives the measured stride. Remove it and the shark runs far too fast.</p>
+    <div class="row"><button id="fitOn" class="${P.dragAug > 1.01 ? 'on' : ''}">With the fit</button><button id="fitOff" class="${P.dragAug > 1.01 ? '' : 'on'}">Without it</button></div>` },
+  { t: '4 · Gliding', x: false, mode: 'cruise', html: () => `
+    <p>White sharks are heavier than water and have no swim bladder. Tagged sharks stopped beating on about a fifth of their deep-dive time and simply sank forward.</p>
+    <div class="row"><button id="glide">Glide down, swim back up</button></div>
+    <p class="small">The weight in water is a guess (1.5% of body weight). It depends on liver oil, which drops across a migration.</p>` },
+  { t: '5 · The breach', x: false, mode: 'cruise', html: () => `
+    <p>This is the test. Nothing here was tuned to breaching. The shark drops to 20 m, raises its tailbeat to ${P.fBreach.toFixed(2)} Hz and pitches to ${P.exitAngle} degrees.</p>
+    <div class="row"><button id="breach">Launch</button></div>
+    <div id="res">${resHTML()}</div>
+    <p class="small">The centre of mass is treated as a point leaving the water, so the tail stops pushing the moment it exits. Real sharks keep driving with the tail still submerged.</p>` },
+  { t: '6 · Not built yet', x: false, mode: 'cruise', html: () => `
+    <p>This version covers the body, the drive and the reduced flow model. Still to come:</p>
+    <p>· Senses: the retina filter, odour timing, the electric sense mapped from the white shark's own canal layout.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· Hunting behaviour fitted to the Seal Island ethogram.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
+    <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>` },
+];
+function resHTML() {
+  if (!lastBreach) return '<span class="small">Launch to see exit speed, ascent time and height against the field numbers.</span>';
+  const b = lastBreach, ok = (v, lo, hi) => v >= lo && v <= hi ? '<span class="W">within</span>' : '<span class="G">outside</span>';
+  return `<table><tr><td>Exit speed</td><td><b>${b.u.toFixed(1)} m/s</b></td><td>video 4.8 ± 0.8, tag max 6.5 · ${ok(b.u, 4.0, 6.5)}</td></tr>
+  <tr><td>Ascent</td><td><b>${b.t.toFixed(1)} s</b></td><td>tags 7 to 16 s · ${ok(b.t, 7, 16)}</td></tr>
+  <tr><td>Rise above surface</td><td><b>${b.h.toFixed(1)} m</b></td><td>seen up to about 3 m · ${ok(b.h, 0, 3)}</td></tr></table>`;
+}
+let cur = 0;
+function show(i) {
+  cur = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[cur];
+  xray = st.x; $('stepT').textContent = st.t; $('stepB').innerHTML = st.html();
+  $('dots').innerHTML = steps.map((_, k) => `<b class="${k === cur ? 'on' : ''}" data-k="${k}"></b>`).join('');
+  $('prev').disabled = cur === 0; $('next').disabled = cur === steps.length - 1;
+  const on = (id, ev, fn) => { const e = $(id); if (e) e.addEventListener(ev, fn); };
+  on('tl', 'input', e => { setP('TL', +e.target.value); $('tlv').textContent = P.TL.toFixed(1); });
+  on('tl', 'change', () => show(cur));
+  on('fc', 'input', e => { shark.fCmd = +e.target.value; $('fv').textContent = shark.fCmd.toFixed(2); if (shark.mode !== 'cruise') shark.setMode('cruise'); });
+  on('fitOn', 'click', () => { setP('dragAug', PARAMS.find(p => p.k === 'dragAug').v); show(cur); });
+  on('fitOff', 'click', () => { setP('dragAug', 1); show(cur); });
+  on('glide', 'click', () => shark.setMode('glide'));
+  on('breach', 'click', () => { lastBreach = null; shark.fCmd = P.fCruise; shark.setMode('breach'); $('res').innerHTML = '<span class="small">Dropping to launch depth…</span>'; });
+}
+$('dots').addEventListener('click', e => { if (e.target.dataset.k) show(+e.target.dataset.k); });
+$('prev').onclick = () => show(cur - 1); $('next').onclick = () => show(cur + 1);
+$('ws').onclick = () => { $('shop').classList.toggle('open'); $('ws').classList.toggle('on'); };
+$('ts').oninput = e => { timeScale = +e.target.value; $('tsv').textContent = timeScale.toFixed(1); };
+
+// ---------- workshop ----------
+function setP(k, v) { P[k] = v; shark.derive(); if (k === 'fCruise') shark.fCmd = v; const o = $('o_' + k), r = $('r_' + k); if (o) o.textContent = fmt(k, v); if (r) r.value = v; }
+const fmt = (k, v) => { const p = PARAMS.find(q => q.k === k); return (+v).toFixed(p.step < 0.01 ? 3 : p.step < 1 ? 2 : 0) + (p.unit ? ' ' + p.unit : ''); };
+$('legend').innerHTML = Object.entries(SRC).map(([k, v]) => `<span class="chip ${k}">${PARAMS.filter(p => p.src === k).length} ${v}</span>`).join('');
+$('plist').innerHTML = PARAMS.map(p => `<div class="p"><div class="h"><span>${p.label}</span><output id="o_${p.k}">${fmt(p.k, p.v)}</output></div>
+  <input id="r_${p.k}" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.v}"><div class="n"><span class="chip ${p.src}">${SRC[p.src]}</span> ${p.note}</div></div>`).join('');
+$('plist').addEventListener('input', e => { if (e.target.id.startsWith('r_')) setP(e.target.id.slice(2), +e.target.value); });
+$('reset').onclick = () => { for (const p of PARAMS) setP(p.k, p.v); show(cur); };
+
+// ---------- loop ----------
+function hud() {
+  const d = shark.d, U = shark.U, set = (id, txt, ok) => { const e = $(id); e.querySelector('b').textContent = txt; e.classList.toggle('ok', ok === true); e.classList.toggle('no', ok === false); };
+  const cr = shark.mode === 'cruise' && !shark.air && Math.abs(shark.f - shark.fCmd) < 0.02, inF = shark.f >= 0.27 && shark.f <= 0.47;
+  set('mU', U.toFixed(2) + ' m/s', cr && inF ? U >= 0.8 && U <= 1.37 : null);
+  set('mF', shark.f.toFixed(2) + ' Hz', cr ? inF : null);
+  const st = shark.f > 0.05 ? U / shark.f : NaN;
+  set('mS', isFinite(st) ? st.toFixed(1) + ' m' : 'gliding', cr && inF ? st >= 2.1 && st <= 3.4 : null);
+  set('mSt', isFinite(d.St) && shark.f > 0.05 ? d.St.toFixed(2) : '–', cr ? d.St >= 0.2 && d.St <= 0.43 : null);
+  set('mT', `${(d.T || 0).toFixed(0)} / ${(d.D || 0).toFixed(0)}`, null);
+  set('mP', (d.Pm || 0).toFixed(2), null);
+  $('mZ').querySelector('b').textContent = shark.air ? 'airborne' : shark.Z.toFixed(1) + ' m';
+  $('mZ').querySelector('i').textContent = (shark.gam * 180 / Math.PI).toFixed(0) + '° · ' + (shark.air ? 'ballistic' : shark.mode + (shark.sub ? ', ' + shark.sub : ''));
+}
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+const DT = 1 / 240, bgDeep = new THREE.Color(0x06202f), bgShallow = new THREE.Color(0x1b6f8c), sky = new THREE.Color(0xa9d3e6), tmp = new THREE.Color();
+let last = performance.now(), acc = 0, wasAir = false, frame = 0;
+function tick(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now; acc += real * timeScale;
+  const px = shark.X, pz = shark.Z;
+  while (acc >= DT) {
+    shark.step(DT); acc -= DT;
+    if (wasAir && !shark.air) { lastBreach = { u: shark.log.exitU, t: shark.log.tExit - shark.log.tLaunch, h: shark.log.apex }; shark.fCmd = P.fCruise; if ($('res')) $('res').innerHTML = resHTML(); }
+    wasAir = shark.air;
+  }
+  pose();
+  const dx = shark.X - px, dy = -(shark.Z - pz);
+  controls.target.x += dx; controls.target.y += dy; camera.position.x += dx; camera.position.y += dy; controls.update();
+  const cy = camera.position.y;
+  if (cy > 0) { scene.background = sky; scene.fog.color.copy(sky); scene.fog.density = 0.004; }
+  else { tmp.copy(bgShallow).lerp(bgDeep, Math.min(1, -cy / 45)); scene.background = tmp; scene.fog.color.copy(tmp); scene.fog.density = 0.03; }
+  surface.position.x = bed.position.x = controls.target.x;
+  for (let i = 0; i < NSNOW; i++) for (let a = 0; a < 3; a++) { const c = a === 0 ? controls.target.x : a === 1 ? controls.target.y : 0, v = snowBase[i * 3 + a] - c; snowPos[i * 3 + a] = c + (((v % BOX) + BOX) % BOX) - BOX / 2; }
+  for (let i = 0; i < NSNOW; i++) if (snowPos[i * 3 + 1] > -0.05) snowPos[i * 3 + 1] = -200;
+  snowGeo.attributes.position.needsUpdate = true;
+  if (frame++ % 6 === 0) hud();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+show(0); window.__shark = shark; requestAnimationFrame(tick);
+</script>
+</body>
+</html>
