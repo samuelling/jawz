@@ -33,11 +33,17 @@ tailbeat gives the tagged stride length. Breaching is then a prediction.
 A seal crosses the surface; the shark waits at depth, rehearses its own launch
 with the swimming physics to get the climb time and forward carry, commits when
 the paths will meet, and steers its mouth at the predicted meeting point.
-Whether an alert seal dodges in time is a weighted coin set from Seal Island
-success rates (55% at first light, 40% in full day).
+
+Both animals have eyes (v0.3). The shark looks up at a silhouette and tracks it
+through noisy glimpses; the seal glances down for a dark back over dark water
+and dodges if it sees one in time. Detection uses a contrast threshold (Weber
+floor, rising in dim light), contrast that fades with distance, and faster
+fading looking down than looking up. One parameter is fitted: the seal's glance
+rate, set so 55% of attacks succeed at first light. Success in brighter light
+is then a prediction. `node test.mjs fit` refits it.
 
 ## Not built yet
 
-Senses (the aim is currently noise-free), a spinal rhythm generator with
-stretch feedback, physiology stores, second strikes and prey handling, and
-resolved flow simulation to replace the fitted drag multiplier.
+Measured seal vision and water optics, senses beyond vision, a spinal rhythm
+generator with stretch feedback, physiology stores, second strikes and prey
+handling, and resolved flow simulation to replace the fitted drag multiplier.

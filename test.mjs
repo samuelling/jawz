@@ -33,7 +33,10 @@ console.log('depth/width', f2(g.Rd / g.Rw), 'half-width', f2(g.Rw), 'half-depth'
 console.log('\nglide descent speed', f2(gu / Math.max(n, 1)), 'm/s at 14 deg; body diameter', f2(g.diam), 'm; mass', g.m.toFixed(0), 'kg');
 console.log('targets', JSON.stringify(TARGETS));
 
-for (const light of [0, 0.5, 1]) {
-  const r = manyHunts(defaults(), light, 300, 7);
-  console.log(`hunts at light ${light}: n=${r.n} success=${(100 * r.success).toFixed(0)}%  aim-only hit rate=${(100 * r.aimHit).toFixed(0)}%  mean miss when seal is unaware=${f2(r.calmMiss)} m  exit=${f2(r.exitU)} m/s  ascent=${f2(r.time)} s  tail work=${f2(r.kJ)} kJ`);
+const row = (light, P) => { const r = manyHunts(P, light, 300, 11); return `light ${light}: attacks=${r.n} (no launch ${r.aborted})  success=${(100 * r.success).toFixed(0)}%  seal saw shark=${(100 * r.sawFrac).toFixed(0)}% with ${f2(r.lead)} s warning  unaware-seal hit rate=${(100 * r.calmHit).toFixed(0)}% (miss ${f2(r.calmMiss)} m)  first sighting at ${f2(r.detD)} m  exit=${f2(r.exitU)} m/s`; };
+if (process.argv[2] === 'fit') {
+  let lo = 0.02, hi = 20; for (let i = 0; i < 9; i++) { const mid = Math.sqrt(lo * hi); (manyHunts({ ...defaults(), sealVigil: mid }, 0, 300, 11).success > 0.55 ? (lo = mid) : (hi = mid)); }
+  console.log('fitted sealVigil for 55% at first light:', Math.sqrt(lo * hi).toFixed(2));
 }
+for (const light of [0, 0.25, 0.5, 0.75, 1]) console.log(row(light, defaults()));
+console.log('murkier water (c = 0.3):'); for (const light of [0, 1]) console.log(row(light, { ...defaults(), waterC: 0.3 }));

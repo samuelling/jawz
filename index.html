@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#58c6dd}a{color:#8fdcf0}
 </style>
 <section id="guide">
   <h1>Jawz · white shark swimming model</h1>
-  <div class="sub">v0.2 · reduced-order physics · every number tagged by source</div>
+  <div class="sub">v0.3 · reduced-order physics · every number tagged by source</div>
   <div id="dots"></div>
   <div id="stepT"></div>
   <div id="stepB"></div>
@@ -148,6 +148,8 @@ const rm = [1, -1].map(sg => {
 
 const sealMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.85 }));
 sealMesh.scale.set(0.5, 0.15, 0.17); sealMesh.visible = false; scene.add(sealMesh);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 28), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
+ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
 
 const hN = (s, ph) => shark.lateral(s, ph) / P.TL;                     // lateral offset in body lengths
 const yaw = (s, ph) => Math.atan((hN(s + 0.004, ph) - hN(s - 0.004, ph)) / 0.008);
@@ -179,6 +181,7 @@ function pose() {
   bodyMat.opacity = finMat.opacity = xray ? 0.2 : 1; bodyMat.depthWrite = !xray;
   G.scale.setScalar(P.TL); G.position.set(shark.X, -shark.Z, 0); G.rotation.z = shark.gam;
   const sl = hunt.seal; sealMesh.visible = !!sl && !sl.gone;
+  ring.visible = !!hunt.est && (hunt.state === 'stalk' || hunt.state === 'attack'); if (ring.visible) ring.position.set(hunt.est.x, -0.03, 0);
   if (sealMesh.visible) {
     if (sl.caught) { const r = 0.36 * P.TL; sealMesh.position.set(shark.X + Math.cos(shark.gam) * r, -shark.Z + Math.sin(shark.gam) * r, 0); sealMesh.rotation.z = shark.gam + 1.2; }
     else { sealMesh.position.set(sl.x, -0.12 + 0.05 * Math.sin(shark.t * 3), 0); sealMesh.rotation.z = 0.08 * Math.sin(shark.t * 3); }
@@ -210,15 +213,15 @@ const steps = [
     <div id="res">${resHTML()}</div>
     <p class="small">The centre of mass is treated as a point leaving the water, so the tail stops pushing the moment it exits. Real sharks keep driving with the tail still submerged.</p>` },
   { t: '6 · The hunt', x: false, mode: 'cruise', html: () => `
-    <p>A young seal crosses the surface at ${P.sealSpeed.toFixed(1)} m/s. The shark waits at ${P.breachDepth} m, rehearses its own launch with the physics above to learn how long the climb takes and how far forward it carries, and commits when the two paths will meet.</p>
+    <p>A young seal crosses the surface. The shark waits at ${P.breachDepth} m, looking up at a dark shape against the bright surface. Each glimpse gives a noisy fix, sharper as the range closes; the ring on the surface is where the shark believes the seal is.</p>
+    <p>It rehearses its own launch to learn the climb time, commits when the paths will meet, and steers on its estimate. The seal glances down for a dark back over dark water, and breaks away if it sees one in time.</p>
     <div class="small">Light: first light <input id="light" type="range" min="0" max="1" step="0.05" value="${hunt.light}" style="width:110px;vertical-align:middle"> full day</div>
     <div class="row"><button id="seal">Send a seal</button><button id="mc">Run 200 attacks</button></div>
     <div id="res">${huntHTML()}</div><div id="mcres" class="small"></div>
-    <p>Whether an alert seal breaks away in time is a weighted coin taken from Seal Island: about 55% of attacks succeed at first light and 40% in full day. A dodge a second before impact beats the shark's turn rate.</p>
-    <p class="small">The aim is too good. The model shark knows the seal's speed exactly and has no sensory noise, because the visual layer is not built.</p>` },
+    <p class="small">One number is fitted: how often the seal glances down, set so that 55% of attacks succeed at first light. Success in brighter light is then a prediction. Seal Island sharks stop hunting when it falls to about 40%. Both eyes are generic: only the shark's acuity is a white shark measurement.</p>` },
   { t: '7 · Not built yet', x: false, mode: 'cruise', html: () => `
     <p>This version covers the body, the drive and the reduced flow model. Still to come:</p>
-    <p>· Senses: the retina filter, odour timing, the electric sense mapped from the white shark's own canal layout.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
+    <p>· Senses beyond vision: odour timing, and the electric sense mapped from the white shark's own canal layout.<br>· Measured seal vision and water optics in place of the generic eyes.<br>· A spinal rhythm generator with stretch feedback in place of the placeholder lag.<br>· Oxygen, heat and liver-oil stores.<br>· The rest of the Seal Island ethogram: second strikes, pursuit and prey handling.<br>· Resolved flow simulations to replace the fitted drag multiplier.</p>
     <p class="small"><a href="https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1">The research report</a> has the sources behind every number.</p>` },
 ];
 function resHTML() {
@@ -229,11 +232,12 @@ function resHTML() {
   <tr><td>Rise above surface</td><td><b>${b.h.toFixed(1)} m</b></td><td>seen up to about 3 m · ${ok(b.h, 0, 3)}</td></tr></table>`;
 }
 function huntHTML() {
-  const h = hunt, w = { patrol: 'Dropping to launch depth and waiting…', stalk: 'Seal overhead. Rehearsing the launch…', attack: 'Committed.' }[h.state];
+  const h = hunt, w = { patrol: 'Dropping to launch depth and watching the surface…', stalk: 'Seal sighted. Tracking and rehearsing the launch…', attack: 'Committed.' }[h.state];
   if (w) return `<span class="small">${w}</span>`;
   if (!h.last) return '<span class="small">Send a seal across the surface.</span>';
   const l = h.last;
-  return `<b class="${l.hit ? 'W' : 'G'}">${l.hit ? 'Caught' : 'Missed by ' + l.miss.toFixed(1) + ' m' + (l.alert ? ' after a late dodge' : '')}</b><br>Exit ${l.exitU.toFixed(1)} m/s after ${l.time.toFixed(1)} s · ${l.kJ.toFixed(0)} kJ of tail work<br><span class="small">Tally ${h.hits} of ${h.n} · Seal Island mean 47%</span>`;
+  if (l.aborted) return `<b class="G">No attack</b><br><span class="small">${l.fled ? 'The seal saw the shark first and fled.' : 'The shark never got a clear enough sighting. Try clearer water in the Workshop.'}</span>`;
+  return `<b class="${l.hit ? 'W' : 'G'}">${l.hit ? 'Caught' : 'Missed by ' + l.miss.toFixed(1) + ' m'}</b><br>${l.lead === null ? 'The seal never saw it coming.' : 'The seal saw the shark ' + l.lead.toFixed(1) + ' s before impact.'}<br>First sighting at ${l.detD.toFixed(0)} m · exit ${l.exitU.toFixed(1)} m/s after ${l.time.toFixed(1)} s<br><span class="small">Tally ${h.hits} of ${h.n}</span>`;
 }
 let cur = 0, huntShown = '';
 function show(i) {
@@ -251,7 +255,7 @@ function show(i) {
   on('light', 'input', e => { hunt.light = +e.target.value; });
   on('seal', 'click', () => { if (shark.air) return; hunt.start(); });
   on('mc', 'click', () => { $('mcres').textContent = 'Running 200 attacks…'; setTimeout(() => { const r = manyHunts(P, hunt.light, 200, (Math.random() * 1e9) | 0);
-    $('mcres').innerHTML = `200 attacks: <b>${(100 * r.success).toFixed(0)}% caught</b>. Mean exit ${r.exitU.toFixed(1)} m/s after ${r.time.toFixed(1)} s, ${r.kJ.toFixed(0)} kJ of tail work each. Seal Island: 55% at first light, falling toward 40%.`; }, 30); });
+    $('mcres').innerHTML = r.n ? `${r.n} attacks: <b>${(100 * r.success).toFixed(0)}% caught</b>. The seal saw the shark in ${(100 * r.sawFrac).toFixed(0)}% of them${isFinite(r.lead) ? ', with ' + r.lead.toFixed(1) + ' s of warning' : ''}. Against unaware seals the aim alone connects ${(100 * r.calmHit).toFixed(0)}% of the time.` : 'No attacks: the shark could not sight the seal from this depth in this water.'; }, 30); });
   on('breach', 'click', () => { hunt.state = 'idle'; shark.aim = null; shark.holdZ = null; lastBreach = null; shark.fCmd = P.fCruise; shark.setMode('breach'); $('res').innerHTML = '<span class="small">Dropping to launch depth…</span>'; });
 }
 $('dots').addEventListener('click', e => { if (e.target.dataset.k) show(+e.target.dataset.k); });
@@ -304,7 +308,7 @@ function tick(now) {
   for (let i = 0; i < NSNOW; i++) for (let a = 0; a < 3; a++) { const c = a === 0 ? controls.target.x : a === 1 ? controls.target.y : 0, v = snowBase[i * 3 + a] - c; snowPos[i * 3 + a] = c + (((v % BOX) + BOX) % BOX) - BOX / 2; }
   for (let i = 0; i < NSNOW; i++) if (snowPos[i * 3 + 1] > -0.05) snowPos[i * 3 + 1] = -200;
   snowGeo.attributes.position.needsUpdate = true;
-  if (frame++ % 6 === 0) { hud(); if (cur === 5) { const hh = hunt.state + hunt.n; if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
+  if (frame++ % 6 === 0) { hud(); if (cur === 5) { const hh = hunt.state + hunt.n + (hunt.last && hunt.last.aborted ? 'a' : ''); if (hh !== huntShown) { huntShown = hh; $('res').innerHTML = huntHTML(); } } }
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
