@@ -146,7 +146,7 @@ vec3 sand(vec3 X,vec3 d,float px){ vec3 R=foldP(X); vec2 q=R.xz; float n1=nz(q,.
   vec3 E=beamDown(R,0.,.055)*max(dot(n,uSunW),0.)+beamBack(R,1.)*max(dot(n,vec3(-uSunW.x,uSunW.yz)),0.)+beamSide(R)*max(dot(n,uSunS),0.)+ambient(R,n)*.95; vec2 e=A-abs(q); E*=1.-.35*exp(-min(e.x,e.y)*2.2); return al*E/PI; }
 vec4 outWall(vec3 X,vec3 d,float px){ vec3 R=foldP(X), sg=foldS(X-d*.01), dr=d*sg; vec3 n=abs(abs(R.x)-A)<abs(abs(R.z)-A)?vec3(sign(R.x),0,0):vec3(0,0,sign(R.z)); vec3 t=refract(dr,-n,NW); if(dot(t,t)<.5) return vec4(0,0,0,1); float F=wallF(X,d); vec2 lat=vec2(n.x!=0.?abs(R.z):abs(R.x),R.y); float seam=smoothstep(.10,.03,A-lat.x)+smoothstep(.10,.02,R.y+H); seam=min(seam,1.); return vec4(mix(hallT(R+n*GT,t,px)*(1.-F)*vec3(.94,.985,.975),vec3(.02,.05,.055),seam),F*(1.-seam)); }
 // the cut edges of thick glass pipe light along their length: dim teal inside, bright where the faces meet
-vec3 edgeGlass(vec3 p,vec3 d,vec3 n,float px){ float lat=abs(n.y)>.5?max(abs(p.x),abs(p.z)):abs(n.x)>.5?abs(p.z):abs(p.x), wet=smoothstep(.15,-.15,p.y), k=textureLod(tN,vec2(p.y*.035,(p.x*1.3+p.z)*.9),1.).r, u=(lat-A)/GT, w=.018+px*.6; vec3 body=(uGlow*(.75+.55*wet)+uSkyE*.018+uSunE*.0012)*vec3(.55,1.15,1.0)*(.35+1.3*k)*(.45+.8*u*u); float ln=(exp(-pow(u*GT/w,2.))+exp(-pow((1.-u)*GT/w,2.)))*.018/w; vec3 hi=(uSkyE*.10+uSunE*.006+uGlow*.7)*vec3(.8,1.,.97); vec3 r=reflect(d,n); return body+hi*ln+hallT(p,r,px)*(.045+.955*p5(1.-abs(dot(d,n)))); }
+vec3 edgeGlass(vec3 p,vec3 d,vec3 n,float px){ float lat=abs(n.y)>.5?max(abs(p.x),abs(p.z)):abs(n.x)>.5?abs(p.z):abs(p.x), wet=smoothstep(.15,-.15,p.y), k=textureLod(tN,abs(n.y)>.5?p.xz*.02:vec2(p.y*.035,(p.x*1.3+p.z)*.9),1.).r, u=(lat-A)/GT, w=.018+px*.6; vec3 body=(uGlow*(.75+.55*wet)+uSkyE*.018+uSunE*.0012)*vec3(.55,1.15,1.0)*(.35+1.3*k)*(.45+.8*u*u); float ln=(exp(-pow(u*GT/w,2.))+exp(-pow((1.-u)*GT/w,2.)))*.018/w; vec3 hi=(uSkyE*.10+uSunE*.006+uGlow*.7)*vec3(.8,1.,.97); vec3 r=reflect(d,n); return body+hi*ln+hallT(p,r,px)*(.045+.955*p5(1.-abs(dot(d,n)))); }
 // colour carried by a ray that is already in the water
 vec3 inWater(vec3 P,vec3 d,int face,float tE,float px,float cov,float dist){ vec3 col=vec3(0), T=vec3(1), c=ext(); float len; int e; seg(P,d,len,e); float s=-1.; vec4 q=vec4(0);
   vec4 q0=texelFetch(tL0,ivec2(gl_FragCoord.xy),0); if(cov==0.) col+=q0.rgb;      // specks of plankton only add light
@@ -158,11 +158,12 @@ vec3 inWater(vec3 P,vec3 d,int face,float tE,float px,float cov,float dist){ vec
   return col; }
 float outline(vec3 lo,vec3 hi,vec3 ad){ vec3 k=ad.xyz*ad.yzx/sqrt(ad.xyz*ad.xyz+ad.yzx*ad.yzx), a=(hi.xyz-lo.yzx)*k, b=(hi.yzx-lo.xyz)*k, c=min(a,b); return min(c.x,min(c.y,c.z)); }
 void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp); ivec2 fc=ivec2(gl_FragCoord.xy); vec4 a0=texelFetch(tL0,fc,0), g0=texelFetch(tG0,fc,0); float cov=clamp(g0.g,0.,1.), dist=cov>0.?g0.r/g0.g+uD0:1e6; vec3 col;
+  bool top=cov>0.&&g0.b>.5*g0.g; float cA=top?0.:cov; if(top) a0=vec4(0);      // what was drawn as seen through flat water counts only for rays that go through the surface
   if(uIn){ col=inWater(ro,rd,0,0.,uPx,cov,dist)+volume(cov>.5?dist:1000.).rgb; o=vec4(col,1); return; }
   vec3 inv=1./rd, a=(vec3(-A-GT,-H-BASE,-A-GT)-ro)*inv, b=(vec3(A+GT,RIM,A+GT)-ro)*inv, lo=min(a,b), hi=max(a,b); float t0=max(lo.x,max(lo.y,lo.z)), t1=min(hi.x,min(hi.y,hi.z)); vec3 oW=toW(ro), dW=uTR*rd;
   // how far inside the outline of the glass this ray passes, in pixels: the outline is blended rather than stepped
   vec3 ad=abs(rd)+1e-6; float sd=outline(lo,hi,ad);
-  float tm=.5*(t0+t1), ca=t1<=0.?0.:t0<=0.?1.:clamp(sd/(uPx*tm)+.5,0.,1.); vec3 bg=vec3(0); float gl=uNight*1.5; if(ca<1.){ float th; bg=hall(oW,dW,uPx,th); vec3 fp=ro+rd*th; if(oW.y+dW.y*th<.05) bg=washed(bg,fp,uPx*th,gl); if(cov>0.&&dist<th){ bg=poured(bg*(1.-cov)+a0.rgb,ro,rd,dist,gl); } else bg=poured(bg,ro,rd,th,gl)*(1.-cov)+a0.rgb; if(ca<=0.){ o=vec4(bg,1); return; } } bool graze=t1<t0; if(graze) t0=t1=tm;
+  float tm=.5*(t0+t1), ca=t1<=0.?0.:t0<=0.?1.:clamp(sd/(uPx*tm)+.5,0.,1.); vec3 bg=vec3(0); float gl=uNight*1.5; if(ca<1.){ float th; bg=hall(oW,dW,uPx,th); vec3 fp=ro+rd*th; if(oW.y+dW.y*th<.05) bg=washed(bg,fp,uPx*th,gl); if(cA>0.&&dist<th){ bg=poured(bg*(1.-cA)+a0.rgb,ro,rd,dist,gl); } else bg=poured(bg,ro,rd,th,gl)*(1.-cA)+a0.rgb; if(ca<=0.){ o=vec4(bg,1); return; } } bool graze=t1<t0; if(graze) t0=t1=tm;
   vec3 n=vec3(0,1,0), pO=ro+rd*max(t0,0.); if(t0>0.){ if(graze){ vec3 e=abs(pO)-vec3(A+GT); n=e.x>e.z?vec3(-sign(rd.x),0,0):vec3(0,0,-sign(rd.z)); } else if(t0==lo.x) n=vec3(-sign(rd.x),0,0); else if(t0==lo.z) n=vec3(0,0,-sign(rd.z)); else n=vec3(0,-sign(rd.y),0); }
   float tE=max(t0,0.), tO=-1.; bool solid=false; float Fg=0.; vec3 refl=vec3(0), tint=vec3(1), eg=vec3(0); float ek=0.;
   if(t0>0.){ float lat=abs(n.x)>.5?abs(pO.z):abs(n.z)>.5?abs(pO.x):max(abs(pO.x),abs(pO.z));
@@ -175,14 +176,14 @@ void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp
     bool wall=t0>0.&&abs(n.y)<.5; float cb=u0<=0.?1.:clamp(outline(l2,h2,ad)/(uPx*.5*(u0+u1))+.5,0.,1.); vec3 ec=vec3(0); bool he=false; if(cb<1.&&wall&&ql>A-uPx*t0*3.){ he=true; ec=edgeGlass(vec3(clamp(qi.x,-A-GT,A+GT),qi.y,clamp(qi.z,-A-GT,A+GT)),rd,n,uPx)*.8; } else if(cb<1.&&wall&&qi.y<-H+uPx*t0*3.){ he=true; ec=uGlow*.35; }
     if(he&&u1<=u0&&cb>0.){ u0=u1=.5*(u0+u1); P=ro+rd*u0; tE=u0; }
     if(he&&cb<=0.){ col=ec; if(ql>A){ tint=vec3(1); Fg*=.6; } } else
-    if(wall&&P.y<surf(P.xz).x&&u1>=u0){ vec3 d=refract(rd,n,1./NW); int f=n.x>.5?1:n.x<-.5?2:n.z>.5?3:4; bool top=g0.b>.5*g0.g&&cov>0.; col=inWater(P-n*.002,d,f,tE,uPx,top?-1.:cov,dist)+volume(cov>.5&&!top&&dist>tE?dist:1000.).rgb;
+    if(wall&&P.y<surf(P.xz).x&&u1>=u0){ vec3 d=refract(rd,n,1./NW); int f=n.x>.5?1:n.x<-.5?2:n.z>.5?3:4; col=inWater(P-n*.002,d,f,tE,uPx,top?-1.:cov,dist)+volume(cov>.5&&!top&&dist>tE?dist:1000.).rgb;
       vec4 wg=surf(P.xz); float dl=abs(P.y-wg.x); if(uNight>0.){ float gz=nz(vec2(P.x+P.z,P.y*1.3),.10,uPx*tE).r*.6+nz(vec2(P.x-P.z,P.y)+uTime*.21,.27,uPx*tE).r*.6; col+=vec3(.03,.36,1.)*uNight*smoothstep(.3,2.6,abs(wg.w))*exp(min(P.y-wg.x,0.)*.9)*smoothstep(.30,1.05,gz)*.12; } col+=(uSunE*.010+uSkyE*.06)*smoothstep(.016+uPx*tE*.9,.0,dl); }
     else { float s=u1>u0?(u0>0.&&P.y<surf(P.xz).x?0.:hitSurf(P,rd,u1-u0,1.,16)):-1.; if(s>=0.){ P+=rd*s; tE=u0+s; vec4 w=surf(P.xz); float pw=uPx*tE; vec3 q=waterN(P,w,pw); if(dot(rd,q)>-.02) q=normalize(q-rd*(dot(rd,q)+.03)); float ci=-dot(rd,q), F=.02+.98*p5(1.-ci); vec3 d=refract(rd,q,1./NW); vec3 rr=reflect(rd,q); rr.y=max(rr.y,.01); vec3 R=hallT(P,normalize(rr),uPx*2.5); vec3 V=inWater(P-vec3(0,.004,0),d,5,tE,uPx,cov,dist)+volume(-1.).rgb; col=mix(V,R,F);
         vec4 fo=textureLod(tF,(P.xz+A)/(2.*A),0.); float fz=nz(P.xz+fo.yz*1.8,.55,pw).r*.6+nz(P.xz,2.3,pw).g*.5; float fr=min(fo.r,.8), fm=smoothstep(.92-fr*.85,1.22-fr*.75,fz)*uFoam; vec3 Ef=uSunE*max(dot(q,uSunA),0.)+uSkyE*1.3+uAirE; col=mix(col,Ef*mix(.18,.52,smoothstep(.3,1.,fz))/PI,clamp(fm*1.1,0.,.88)); if(uNight>0.) col+=glowS(w,fo.r,nz(P.xz,.8,pw).g*1.4); }
       else { tO=1e5; vec3 X=ro+rd*u1; col=hallT(ro+rd*max(t1,0.),rd,uPx)*(u1>u0&&X.y<RIM-.01?vec3(.95,.99,.98):vec3(1)); vec2 c2=abs(X.xz); float fw=.05+uPx*u1; vec3 hi2=uSkyE*.22+uSunE*.012+uGlow*1.4; if(X.y<RIM-.005){ col=mix(col,hi2,.55*smoothstep(A-fw,A-fw*.2,min(c2.x,c2.y))); col=mix(col,hi2,.5*smoothstep(RIM-fw,RIM-fw*.2,X.y)); } } }
     if(he) col=mix(ec,col,cb); col=mix(mix(col*tint,refl,Fg),eg,ek); }
-  if(tO<0.) tO=tE-.02; if(cov>0.&&dist<tO) col=col*(1.-cov)+a0.rgb;
-  float k=exp(-tE*uDust*.9); col=mix(uAirE*.22+uGlow*.05,col,k)+shaft(oW,dW,tE); col=poured(col,ro,rd,cov>0.&&dist<t0?dist:max(t0,0.),gl); o=vec4(ca<1.?mix(bg,col,ca):col,1); }`;
+  if(tO<0.) tO=tE-.02; if(cA>0.&&dist<tO) col=col*(1.-cA)+a0.rgb;
+  float k=exp(-tE*uDust*.9); col=mix(uAirE*.22+uGlow*.05,col,k)+shaft(oW,dW,tE); col=poured(col,ro,rd,cA>0.&&dist<t0?dist:max(t0,0.),gl); o=vec4(ca<1.?mix(bg,col,ca):col,1); }`;
 
 // ---- things that are drawn as meshes, each seen through whichever flat face the eye looks through ----
 export const PLACE = `
@@ -199,7 +200,7 @@ void cut(){ float wl=abs(vX.x)<A&&abs(vX.z)<A?surf(vX.xz).x:-99.; if(uAir?vX.y<w
   if(uCell.y!=0.){ float t=(A*uCell.y-e.z)/(Y.z-e.z); vec3 q=e+(Y-e)*t; if(abs(q.x)>A&&uCell.x==0.) discard; if(q.y>.1) discard; vec3 d=normalize(Y-e); if(abs(d.z)>.6593) discard; } }
 void put(vec3 c,float a){ oC=vec4(c*a,a); oG=vec4((vD-uD0)*a,a,uFace==5?a:0.,0); }
 // small things seen through the top only count where the eye really looks through the top, not through wet glass in front of it
-void cutTop(){ if(uFace!=5) return; for(int k=0;k<2;k++){ float c=k==0?uCam.x:uCam.z, p=k==0?vP.x:vP.z, w=c>0.?A:-A; if(abs(c)<=A) continue; float t=(w-c)/(p-c); if(!(t>0.)) continue; vec3 q=uCam+(vP-uCam)*t; if(abs(k==0?q.z:q.x)<=A&&q.y<surf(q.xz).x+.02) discard; } }
+void cutTop(){ if(uFace!=5) return; { vec3 r=normalize(vP-uCam); vec2 q=vP.xz-r.xz*surf(clamp(vP.xz,-A,A)).x/min(r.y,-.04)*-1.; if(any(greaterThan(abs(q),vec2(A)))) discard; } for(int k=0;k<2;k++){ float c=k==0?uCam.x:uCam.z, p=k==0?vP.x:vP.z, w=c>0.?A:-A; if(abs(c)<=A) continue; float t=(w-c)/(p-c); if(!(t>0.)) continue; vec3 q=uCam+(vP-uCam)*t; if(abs(k==0?q.z:q.x)<=A&&q.y<surf(q.xz).x+.02) discard; } }
 // direction from the point back to the eye, in the real tank
 vec3 toEye(){ vec3 Y=vX; if(uCell.x!=0.) Y.x=2.*A*uCell.x-Y.x; if(uCell.y!=0.) Y.z=2.*A*uCell.y-Y.z; Y.y*=uFlip; vec3 e=uFace==0?uCam:vP; vec3 v=normalize(e-Y); if(uCell.x!=0.) v.x=-v.x; if(uCell.y!=0.) v.z=-v.z; v.y*=uFlip; return v; }
 `;
