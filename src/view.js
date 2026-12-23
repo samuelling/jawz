@@ -51,7 +51,7 @@ export class View {
     this.mark('waves');
     G.upload(this.tE, sl.pack()); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false);
     begin(this.wA); use(P.waveA, { tE: this.tE, uR: this.o.wave }); tri(); begin(this.wB); use(P.waveB, { tE: this.wA.tex[0], uR: this.o.wave }); tri(); const tH = this.wB.tex[0];
-    this.foam.reverse(); begin(this.foam[0]); use(P.foam, { tX: this.foam[1].tex[0], tH, tN: this.noise, uDt: dt, uTime: t }); tri();
+    this.foam.reverse(); begin(this.foam[0]); use(P.foam, { tX: this.foam[1].tex[0], tH, tN: this.noise, uDt: dt, uTime: t, uSrc: this.life?.src }); tri();
     // ---- light ----
     this.mark('caustics');
     const Lt = this.light(look, st.tank), C = this.o.caus; begin(this.cA, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); [1.5, 4.5, 9, 15.5].forEach((d, i) => { gl.viewport((i % 2) * C, (i >> 1) * C, C, C); gl.enable(gl.SCISSOR_TEST); gl.scissor((i % 2) * C, (i >> 1) * C, C, C); use(P.caus, Lt, { tH, uD: d, uG: this.o.cgrid, uTx: 2 * A / C }); draw(this.grid); }); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
