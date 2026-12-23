@@ -124,20 +124,23 @@ void main(){ o=vec4(0,0,0,-1.); vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uF
 export const POUR = `
 uniform sampler2D tPour; uniform vec4 uPour; uniform float uPourOn; const float QM=6.*pow(SC,1.5);
 float flowAt(int k,float l,float tau){ return textureLod(tPour,vec2((uPour.x-.5-tau*uPour.y)/192.,(float(k)+.5+clamp(l,-1.,1.)*.484375)*.25),0.).r*QM; }
-const mat2 TW=mat2(.96,.28,-.28,.96), TV=mat2(.96,-.28,.28,.96); mat2 tw(float i){ return mod(i,2.)<.5?TW:TV; }
+const mat2 TR=mat2(.8,.6,-.6,.8);
+// noise for falling water: each strip of the sheet starts at a place of its own in the pattern, so it never repeats in bands
+float h1(float i){ return fract(sin(i*12.9898)*43758.5453); }
+float nzr(vec2 q,float k,float px){ float c=q.x*k*1.7, i=floor(c), f=c-i; f=f*f*(3.-2.*f); float a=nz(q+vec2(h1(i),h1(i+57.))/k,k,px).r, b=nz(q+vec2(h1(i+1.),h1(i+58.))/k,k,px).r; return .5+(mix(a,b,f)-.5)/sqrt(f*f+(1.-f)*(1.-f)); }
 vec3 night1(float n){ return vec3(.03,.36,1.)*n; }
 vec4 sheet(vec3 ro,vec3 rd,float t,int k,float glow){ vec3 p=ro+rd*t; bool ax=k<2; float X=((k&1)==0?1.:-1.)*(ax?p.x:p.z)-A-GT, l=ax?p.z:p.x, L=A+GT+X; if(X<0.||p.y<-H-BASE||p.y>RIM+.05||abs(l)>L) return vec4(0);
   float tau=X/uPour.w, q=flowAt(k,l/L,tau); if(q<.004*QM) return vec4(0); float u=2.*uPour.z*X, d=q/(uPour.w*sqrt(1.+u*u))/SC, te=uTime-tau, px=uPx*t, fall=clamp((RIM-p.y)/(RIM+H+BASE),0.,1.);
   // the pattern rides down with the water. Falling stretches it, and where it has been drawn out too far a finer pattern takes over
   float o=.72*log2(sqrt(1.+u*u)), oi=floor(o), of=smoothstep(0.,1.,o-oi), f0=exp2(oi), f2=f0*2.; vec2 r1=vec2(l+float(k)*3.7,te*1.5), r2=vec2(l+te*.07,te*1.9); float lf=1.+.20*oi, l2=1.+.20*(oi+1.);
-  float a=mix(nz(tw(oi)*(r1*vec2(lf,f0))+3.1*oi,.10,px*.6).r,nz(tw(oi+1.)*(r1*vec2(l2,f2))+3.1*(oi+1.),.10,px*.6).r,of), b=mix(nz(tw(oi+1.)*(r2*vec2(lf,f0))+1.7*oi,.37,px).r,nz(tw(oi)*(r2*vec2(l2,f2))+1.7*(oi+1.),.37,px).r,of), n=a*.60+b*.40;
+float a=mix(nzr(r1*vec2(lf,f0)+3.1*oi,.12,px*.6),nzr(r1*vec2(l2,f2)+3.1*(oi+1.),.12,px*.6),of), b=mix(nzr(r2*vec2(lf,f0)+1.7*oi,.43,px),nzr(r2*vec2(l2,f2)+1.7*(oi+1.),.43,px),of), n=mix(.5,a*.60+b*.40,mix(1.,.42,smoothstep(50.,240.,t)));      // from far off the streaks blur into a veil
   float m=n+d*1.7-.38-.20*fall, cv=max(smoothstep(-.03,.26,m),smoothstep(-.42,.20,m)*.45*smoothstep(.05,.5,fall)), w=smoothstep(.0,.30,fall+(n-.5)*.35+.03);
   vec3 E=uSunE*skylight(uTR*p+uTP)*.30+uSkyE*1.2+uGlow*1.7*exp(-X*.20/SC)+uAirE, c=E/PI*mix(vec3(.26,.42,.46),vec3(.84,.91,.94),w)*(.30+.85*smoothstep(.02,.5,m)+.7*(b-.45))+uGlow*.35*(1.-w)+night1(glow*(.03+.34*smoothstep(.08,.75,m)*(.35+b))); return vec4(c,cv*mix(.70,.94,w)*smoothstep(.02,.12,q/QM*6.)); }
 // lay the sheets over a colour, nearest last, for whatever lies nearer than tmax
 vec3 poured(vec3 col,vec3 ro,vec3 rd,float tmax,float glow){ if(uPourOn<=0.) return col; vec4 hit[4]; float at[4]; for(int k=0;k<4;k++){ hit[k]=vec4(0); at[k]=-1.; float s=(k&1)==0?1.:-1., p=(k<2?ro.x:ro.z)*s-A-GT, q=(k<2?rd.x:rd.z)*s, c=uPour.z; float qa=c*q*q, qb=2.*c*p*q+rd.y, qc=c*p*p+ro.y-RIM, D=qb*qb-4.*qa*qc; if(D<=0.) continue; D=sqrt(D); float z=-.5*(qb+(qb<0.?-D:D)), t1=z/max(qa,1e-9), t2=qc/(abs(z)<1e-9?1e-9:z); if(qa<1e-8) t1=t2; for(int i=0;i<2;i++){ float t=i==0?max(t1,t2):min(t1,t2); if(t<=0.||t>=tmax) continue; vec4 h=sheet(ro,rd,t,k,glow); if(h.a>0.){ hit[k]=vec4(h.rgb*h.a+hit[k].rgb*(1.-h.a),1.-(1.-hit[k].a)*(1.-h.a)); at[k]=t; } } }
   for(int i=0;i<4;i++){ int b=-1; float f=-1.; for(int k=0;k<4;k++) if(at[k]>f){ f=at[k]; b=k; } if(b<0) break; col=col*(1.-hit[b].a)+hit[b].rgb; at[b]=-1.; } return col; }
 // where it lands: white water running out across the floor
-vec3 washed(vec3 col,vec3 p,float px,float glow){ if(uPourOn<=0.) return col; float xl=sqrt((RIM+H+BASE)/uPour.z), a=0.; for(int k=0;k<4;k++){ float s=(k&1)==0?1.:-1., X=(k<2?p.x:p.z)*s-A-GT, l=k<2?p.z:p.x, L=A+GT+max(X,.1); if(X<0.||abs(l)>L) continue; float r=abs(X-xl), q=flowAt(k,l/L,xl/uPour.w+r/(4.2*sqrt(SC)))/QM*6.; float n=nz(p.xz-vec2(0,uTime*.3),.17,px).r*.6+nz(p.xz*1.1+uTime*.21,.6,px).g*.4; a=max(a,smoothstep(.18,.75,q*.42*exp(-r*.30/SC)+(n-.5)*.9*step(.02,q))*smoothstep(.0,.25,q)); }
+vec3 washed(vec3 col,vec3 p,float px,float glow){ if(uPourOn<=0.) return col; float xl=sqrt((RIM+H+BASE)/uPour.z), a=0.; for(int k=0;k<4;k++){ float s=(k&1)==0?1.:-1., X=(k<2?p.x:p.z)*s-A-GT, l=k<2?p.z:p.x, L=A+GT+max(X,.1); if(X<0.||abs(l)>L) continue; float r=abs(X-xl), q=flowAt(k,l/L,xl/uPour.w+r/(4.2*sqrt(SC)))/QM*6.; float n=nz(TR*p.xz-vec2(0,uTime*.3),.0137,px).r*.40+nz(p.zx*1.1+uTime*.21,.043,px).r*.35+nz(p.xz,.17,px).r*.25; a=max(a,smoothstep(.18,.75,q*.42*exp(-r*.30/SC)+(n-.5)*.9*step(.02,q))*smoothstep(.0,.25,q)); }
   vec3 E=uSunE*skylight(uTR*p+uTP)*.6+uSkyE*1.2+uGlow*1.3+uAirE; return mix(col,E/PI*.80+night1(glow*a*.22),a*.85); }
 `;
 
