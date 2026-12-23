@@ -35,10 +35,10 @@ export class View {
   // everything the shaders need to know about the light, given the time of day (0 dark, 1 full sun) and the tank's pose
   light(look, tank) {
     const day = look.day, sR = nrm(look.sun ?? [0.30, 0.95, 0.12]), sA = nrm(mulT(tank.R, sR)), sinw = Math.hypot(sA[0], sA[2]) / NW, sW = nrm([sA[0] / NW, Math.sqrt(1 - sinw * sinw), sA[2] / NW]), sx = Math.sqrt(Math.max(0, 1 - (sA[1] ** 2 + sA[2] ** 2) / NW ** 2)), sS = nrm([Math.sign(sA[0]) * sx, sA[1] / NW, sA[2] / NW]);
-    const nt = look.night || 0, e = 0.0035 + day ** 1.6, warm = (1 - Math.min(1, day * 1.4)) * (1 - nt * 1.35), kS = look.kS ?? 11, kY = look.kY ?? 1, sun = [kS * e, kS * (0.964 - 0.2 * warm) * e, kS * (0.873 - 0.42 * warm) * e], sky = [1.25 * e * kY, 1.75 * e * kY, 2.5 * e * kY], uAbs = (look.abs ?? [0.28, 0.058, 0.021]).map(v => v * look.tint), sca = look.murk;
+    const nt = look.night || 0, e = 0.0090 + day ** 1.6, warm = (1 - Math.min(1, day * 1.4)) * (1 - nt * 1.35), kS = look.kS ?? 11, kY = look.kY ?? 1, sun = [kS * e, kS * (0.964 - 0.2 * warm) * e, kS * (0.873 - 0.42 * warm) * e], sky = [1.25 * e * kY, 1.75 * e * kY, 2.5 * e * kY], uAbs = (look.abs ?? [0.28, 0.058, 0.021]).map(v => v * look.tint), sca = look.murk;
     const top = [tank.p[0] + 0, 0, tank.p[2] + 0], t = (HC - TANK_Y) / sR[1], air = [0.085 * e + 0.0004, 0.095 * e + 0.0006, 0.115 * e + 0.0011];
     const g = [0, 1, 2].map(i => { const a = uAbs[i], b = sca, ex = Math.exp(-(a + 0.3 * b) * 6); return (sun[i] * 0.055 + sky[i] * 0.10) * b * ex / (a + 0.62 * b + 0.045) + 0.0002 + nt * (look.stirred || 0) * [0.0004, 0.0045, 0.013][i]; });
-    return { uSunR: sR, uSunA: sA, uSunW: sW, uSunS: sS, uSunE: sun, uSkyE: sky, uSideL: [0.045 * e, 0.06 * e, 0.075 * e], uAbs, uSca: sca, uDeep: [0.0002, 0.0007, 0.0012], uApC: [top[0] + sR[0] * t, top[2] + sR[2] * t], uAirE: air, uDust: look.dust, uGlow: g, uGlowC: g, uWet: look.wet ?? 0, uLamp: [0, 0, 0] };
+    return { uSunR: sR, uSunA: sA, uSunW: sW, uSunS: sS, uSunE: sun, uSkyE: sky, uSideL: [0.045 * e, 0.06 * e, 0.075 * e], uAbs, uSca: sca, uDeep: [0.0002, 0.0007, 0.0012], uApC: [top[0] + sR[0] * t, top[2] + sR[2] * t], uAirE: air, uDust: look.dust, uGlow: g, uGlowC: g, uWet: this.life?.wet ?? 0, uLampE: [1, 0.96, 0.88].map(v => v * (look.lamp ?? 0)) };
   }
   // GPU time per pass, for tuning: set view.prof = {} and read it after a second or so
   mark(name) {

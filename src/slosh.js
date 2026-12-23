@@ -20,7 +20,7 @@ export class Slosh {
   }
   // g: effective gravity in the tank frame (x, y, z); y is negative when the water wants to stay in
   step(dt, g) {
-    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = 3, d = dt / sub; if (dt <= 0) return; const extra = Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40, bz = this.breeze * Math.sqrt(d); let S = 0;
+    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = 3, d = dt / sub; if (dt <= 0) return; const extra = Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40 + Math.max(0, this.amp - 2.7) * 1.4, bz = this.breeze * Math.sqrt(d); let S = 0;
     for (let q = 0; q < sub; q++) {
       let r = (Math.random() * 16384) | 0; S = 0;
       for (let i = 1; i < M; i++) { const w = a[i]; v[i] += d * (-G * w * e[i]) + (bz ? wind[i] * bz * noise[(r + i) & 16383] : 0); v[i] *= Math.max(0, 1 - 2 * d * (dmp[i] + extra * (0.15 + 0.10 * this.k[i]))); e[i] += d * v[i]; S += this.k[i] * this.k[i] * e[i] * e[i]; }

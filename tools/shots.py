@@ -6,7 +6,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]); pg = await b.new_page(viewport={"width": W, "height": H}); errs = []
         pg.on("console", lambda e: errs.append(e.text[:1500]) if e.type in ("error", "warning") else None); pg.on("pageerror", lambda e: errs.append("PE " + str(e)[:1500]))
-        await pg.goto("http://localhost:8770/index.html?test=1")
+        await pg.goto("http://localhost:8770/index.html?test=1&plank=256")
         try: await pg.wait_for_function("window.ready===true||window.fail", timeout=120000)
         except Exception: print("not ready"); print("\n".join(errs[:8])); return
         f = await pg.evaluate("window.fail||''")
