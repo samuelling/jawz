@@ -89,7 +89,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills
 
 `?low` asks for the lighter settings used on phones. Keys: 1 to 9 and 0 for the steps, space to leap, arrows to look
-around, S for slow motion, M for sound, H to hide the controls.
+around, S for slow motion, M for sound, H to hide the controls. Sound starts with the first click, since browsers allow it no sooner.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
 

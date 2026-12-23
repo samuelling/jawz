@@ -1,4 +1,4 @@
-// Sound made on the spot from noise: water moving in the tank, spray, her tail, a tap on the glass. Off until asked for.
+// Sound made on the spot from noise: water moving in the tank, spray, her tail, a tap on the glass. The page starts it with the first click.
 export class Sound {
   constructor() { this.on = false; }
   start() {
