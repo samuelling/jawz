@@ -19,7 +19,7 @@ export class Nerve {
     // stretch feedback: sweep of the tail root about the trunk line, read out at the beat
     const k = N_JOINTS * 3, psi = 0.5 * b.phi[3] + 0.5 * b.phi[2], x = b.c[k], z = b.c[k + 2], lat = (z * Math.cos(psi) + x * Math.sin(psi)) / b.TL, w = Math.min(1, dt * Math.max(this.f, 0.15) * 1.6);
     this.I += (2 * lat * Math.sin(this.phase) - this.I) * w; this.J += (2 * lat * Math.cos(this.phase) - this.J) * w; this.amp = 2 * Math.hypot(this.I, this.J);
-    const goal = P.ampl * 0.66 * swim * (1 + (P.burstAmp - 1) * this.bst), err = (goal - this.amp) / Math.max(goal, 0.02), big = this.big; this.drive = clamp(this.drive * (1 + clamp(err, -1.2, 1.2) * dt * (0.9 + 2.2 * this.f) * (1 - big)), Math.max(0.004, 0.45 * big * e) * swim, 1); if (swim < 0.5) this.drive *= 1 - Math.min(1, dt * 3);
+    const goal = P.ampl * 0.66 * swim * (1 + (P.burstAmp - 1) * this.bst), err = (goal - this.amp) / Math.max(goal, 0.02), big = this.big; this.drive = clamp(this.drive * (1 + clamp(err, -1.2, 1.2) * dt * (0.9 + 2.2 * this.f) * (1 - big)), Math.max(0.004, 0.45 * big * e) * swim, 1 - 0.5 * big); if (swim < 0.5) this.drive *= 1 - Math.min(1, dt * 3);
     // steering, all in the animal's own frame
     const d = b.inv(this.want), yawRaw = Math.atan2(d[2], d[0]) + psi, pitErr = Math.atan2(d[1], Math.hypot(d[0], d[2])), upB = b.inv([0, 1, 0]), roll = -Math.atan2(upB[2], upB[1]), W = b.W;
     // her head sways with every beat; a copy of the motor rhythm predicts that sway and subtracts it, so she steers on the rest
@@ -38,7 +38,7 @@ export class Nerve {
     this.rollWant = clamp(yawErr * (0.08 + 0.15 * U), -0.65, 0.65) * clamp(steep * 1.6 - 0.35, 0, 1);
     const rollErr = steep > 0.15 ? Math.atan2(Math.sin(this.rollWant - roll), Math.cos(this.rollWant - roll)) * clamp(steep * 1.5 - 0.15, 0, 1) : 0, dif = clamp(P.agility * (0.85 * rollErr - 0.14 * W[0] * b.TL / U), -0.45, 0.45), lim = 0.55, c0 = clamp(col, -lim, lim), room = lim + 0.05 - Math.abs(c0) * 0.55;
     // a stalled fin is all drag: hold each one just short of the angle where the flow lets go
-    const cap = (v, i, f) => { const al = f.al || 0; return clamp(v, Math.max(-lim, b.pec[i] - 0.33 - al), Math.min(lim, b.pec[i] + 0.33 - al)); }; b.pecCmd[0] = cap(c0 + clamp(dif, -room, room), 0, b.fins.pecL); b.pecCmd[1] = cap(c0 - clamp(dif, -room, room), 1, b.fins.pecR); this.alpha = alpha;
+    const cap = (v, i, f) => { const c = clamp(b.pec[i] - (f.al || 0), -lim, lim), w = U > 0.35 ? 0.33 : 2; return clamp(clamp(v, c - w, c + w), -lim, lim); }; b.pecCmd[0] = cap(c0 + clamp(dif, -room, room), 0, b.fins.pecL); b.pecCmd[1] = cap(c0 - clamp(dif, -room, room), 1, b.fins.pecR); this.alpha = alpha;
     for (let j = 0; j < N_JOINTS; j++) { const s = JOINTS[j]; let r = this.burst(s, 1), l = this.burst(s, -1); if (j === N_JOINTS - 1) { const xx = this.phase - 2 * Math.PI * (s - 0.25) / P.waveL + P.tailLead; r = Math.max(0, Math.sin(xx)); l = Math.max(0, -Math.sin(xx)); } b.actR[j] = r * this.drive * this.g[j]; b.actL[j] = l * this.drive * this.g[j]; b.bias[j] = this.turn * this.gb[j]; }
     this.st = st; this.roll = roll; this.yawErr = yawErr; this.pitErr = pitErr; return st;
   }

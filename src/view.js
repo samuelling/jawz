@@ -84,7 +84,7 @@ export class View {
     this.mark('volume'); begin(this.vol); use(P.volume, base, eye, cps, lay, { uSteps: this.o.steps, uSeed: this.fi % 64 }); tri();
     this.mark('picture'); begin(this.hdr); use(P.comp, base, eye, cps, lay, { tV: this.vol.tex[0] }); tri();
     this.mark('post'); let src = this.hdr; this.bl.forEach((b, i) => { begin(b); use(P.down, { tX: src.tex[0], uTx: [0.5 / src.w, 0.5 / src.h], uFirst: i ? 0 : look.bloomFrom ?? 0.0001 }); tri(); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = this.bl.length - 1; i > 0; i--) { begin(this.bl[i - 1]); use(P.up, { tX: this.bl[i].tex[0], uTx: [1 / this.bl[i].w, 1 / this.bl[i].h], uK: 0.85 }); tri(); } gl.disable(gl.BLEND);
-    begin(this.ldr); use(P.final, { tX: this.hdr.tex[0], tB: this.bl[0].tex[0], uExp: look.exp * (1 + 2.6 * (look.night || 0)) * (1 + 0.45 * (cam.inK || 0)), uBloom: look.bloom, uVig: look.vig, uTime: t, uRes: [this.w, this.h] }); tri(); begin(null); use(P.aa, { tX: this.ldr.tex[0], uTx: [1 / this.w, 1 / this.h], uTime: t }); tri(); this.mark(null);
+    begin(this.ldr); use(P.final, { tX: this.hdr.tex[0], tB: this.bl[0].tex[0], uExp: look.exp * (1 + 2.6 * (look.night || 0)) * (1 + 0.12 * (cam.inK || 0)), uBloom: look.bloom, uVig: look.vig, uTime: t, uRes: [this.w, this.h] }); tri(); begin(null); use(P.aa, { tX: this.ldr.tex[0], uTx: [1 / this.w, 1 / this.h], uTime: t }); tri(); this.mark(null);
   }
 }
 

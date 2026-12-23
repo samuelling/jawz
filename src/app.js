@@ -24,7 +24,7 @@ api.run = (s, d = 1 / 60) => { for (let t = 0; t < s; t += d) frame(d); }; api.d
 // ---------------- steps ----------------
 const press = (t, on, o = {}) => el('button', { className: 'b' + (o.quiet ? ' q' : ''), textContent: t, onclick: on }), toggle = (t, get, set, o = {}) => { const b = press(t, () => { set(!get()); b.setAttribute('aria-pressed', get()); }, { quiet: true, ...o }); b.setAttribute('aria-pressed', get()); return b; };
 const dial = (min, max, step, val, fmt, on, ticks = []) => { const out = el('output', { textContent: fmt(val) }), r = el('input', { type: 'range', min, max, step, value: val }), pos = v => `calc(6px + ${(v - min) / (max - min)} * (100% - 12px))`; const go = v => { r.value = v; out.textContent = fmt(+v); on(+v); }; r.oninput = () => go(r.value); const d = el('div', { className: 'dial' }, out, r); r.setAttribute('aria-label', fmt(val)); if (ticks.length) { const t = el('div', { className: 'ticks' }); for (const [n, v] of ticks) { const b = el('button', { textContent: n, onclick: () => go(v) }); b.style.left = pos(v); t.append(b); } d.append(t); } d.go = go; return d; };
-const period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / (2 * A) * Math.tanh(Math.PI * H / (2 * A))), near = () => cam.go({ dist: sim.P.TL * 1.9, el: 0.10 }), far = () => cam.go({ dist: canvas.width < canvas.height ? 82 : 50, el: 0.07 });
+const period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / (2 * A) * Math.tanh(Math.PI * H / (2 * A))), near = () => cam.go({ dist: sim.P.TL * 1.9, el: 0.10 }), far = () => cam.go({ dist: canvas.width < canvas.height ? 86 : 56, el: 0.075 });
 const setG = g => sim.setG(g), gS = v => 0.5 * Math.pow(60, v), gI = g => Math.log(g / 0.5) / Math.log(60);
 let after = () => {};
 const STEPS = [
@@ -74,11 +74,11 @@ $('#slow').onclick = e => { const on = slowT === 1; slowT = on ? 0.22 : 1; e.tar
 $('#pic').onclick = () => { paint(0); canvas.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: 'Jawz.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
 
 // leave room for the label and the controls: shift the lens instead of shrinking the picture
-function lay() { const w = innerWidth, h = innerHeight, small = w <= 760, bare = document.body.classList.contains('bare'); cam.off = bare ? [0, 0] : small ? [0, 0.10] : [clamp(150 / w, 0, 0.16) - ($('#shop').classList.contains('open') ? 390 / w : 0), clamp(92 / h, 0, 0.16)]; } addEventListener('resize', lay);
+function lay() { const w = innerWidth, h = innerHeight, small = w <= 760, bare = document.body.classList.contains('bare'); cam.off = bare ? [0, 0] : small ? [0, 0.12] : [clamp(150 / w, 0, 0.16) - ($('#shop').classList.contains('open') ? 390 / w : 0), clamp(110 / h, 0, 0.17)]; } addEventListener('resize', lay);
 
 // ---------------- go ----------------
 try {
-  view = api.view = new View(canvas, test ? { caus: 512, cgrid: 160, steps: 10 } : low ? { caus: 512, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: 128 } : low ? { plank: 128, fish: 140, drops: 3500 } : {}); life.vis.set([-6.4, 17.4, Math.PI - 0.25, 0, -5.1, 15.9, Math.PI + 0.1, 0]);
+  view = api.view = new View(canvas, test ? { caus: 512, cgrid: 160, steps: 10 } : low ? { caus: 512, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: 128 } : low ? { plank: 128, fish: 140, drops: 3500 } : {}); life.vis.set([18.6, 1.2, -Math.PI / 2 + 0.12, 0, 16.9, 0.1, -Math.PI / 2 - 0.1, 0]);
   const W = $('#wait'); await new Promise(r => setTimeout(r, 30)); await Promise.all([view.load(base, n => W.style.setProperty('--p', n / 7)), life.load(base)]); W.style.setProperty('--p', 1); for (const k in view.P) view.G.finish(view.P[k]);
   label(); lay(); far(); cam.dist = cam.want.dist * 1.35; cam.auto = 0.035; sim.shove(0.95, 0.35, 0.08); step('look'); window.ready = true; document.body.classList.add('on'); setTimeout(() => $('#wait').remove(), 1500);
 } catch (e) { window.fail = String(e.message || e); console.error(e); $('#wt').textContent = `The tank would not start. ${window.fail.split('\n')[0]} Try a recent Chrome, Safari or Firefox on a computer with a graphics card.`; document.body.classList.remove('on'); }
