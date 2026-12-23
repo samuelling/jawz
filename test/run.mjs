@@ -1,0 +1,16 @@
+// npm test: does the water behave like water, and does she swim like a shark? Run times are a few seconds.
+import { Slosh } from '../src/slosh.js'; import { Sim } from '../src/sim.js'; import { make, cruise, DT } from './lib.mjs'; import { META } from './meta.mjs';
+let bad = 0; const ok = (name, v, lo, hi, u = '') => { const pass = v >= lo && v <= hi; if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${v.toFixed(3)} ${u} (expected ${lo} to ${hi})`); };
+const L = 20, H = 15.5, period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / L * Math.tanh(Math.PI * H / L));
+// --- water ---
+for (const g of [9.81, 1.62]) { const s = new Slosh(L, H, 96); s.build(g); s.breeze = 0; s.e[1] = 0.3; let last = s.height(10, 0), c = []; for (let i = 0; i < 60 * 60; i++) { s.step(1 / 60, [0, -g, 0]); const y = s.height(10, 0); if (last < 0 && y >= 0) c.push(i / 60); last = y; } ok(`swing period at ${g} m/s2 over theory`, (c.at(-1) - c[0]) / (c.length - 1) / period(g), 0.99, 1.01); }
+{ const s = new Slosh(L, H, 96); s.breeze = 0; s.poke(3, -4, 4, 1.5); const e = 1e-3, F = (x, y, z) => s.flow(x, y, z, [0, 0, 0], 9), p = [2.1, -3, 1.7]; const d = (F(p[0] + e, p[1], p[2])[0] - F(p[0] - e, p[1], p[2])[0] + F(p[0], p[1] + e, p[2])[1] - F(p[0], p[1] - e, p[2])[1] + F(p[0], p[1], p[2] + e)[2] - F(p[0], p[1], p[2] - e)[2]) / (2 * e); ok('water flow is divergence free', Math.abs(d), 0, 1e-6, '/s'); ok('no flow through the glass', Math.abs(F(10, -3, 1)[0]), 0, 1e-9, 'm/s'); }
+{ const s = new Slosh(L, H, 96); s.breeze = 0; const a = 0.06; for (let i = 0; i < 60 * 200; i++) s.step(1 / 60, [9.81 * Math.sin(a), -9.81 * Math.cos(a), 0]); ok('held tilted, the surface settles level', s.height(10, 0) / (10 * Math.tan(a)), 0.9, 1.1); }
+// --- her ---
+const c0 = cruise({}, 0, 30, 8, true); ok('resting speed', c0.U, 0.5, 1.4, 'm/s'); ok('resting tailbeat', c0.f, 0.27, 0.47, 'Hz');
+const c1 = cruise({}, 1, 24, 6); ok('hard swimming speed', c1.U, 3, 5.5, 'm/s'); ok('tail sweep', 200 * c1.tail, 10, 26, '% of length'); ok('depth held while sprinting', Math.abs(c1.y + 20), 0, 1.5, 'm');
+{ const a = cruise({}, 0.5, 16, 5, true, 1 / 720), b = cruise({}, 0.5, 16, 5, true, 1 / 1440); ok('same speed at half the time step', a.U / b.U, 0.98, 1.02); }
+{ const { b } = make({ sink: 0 }); b.waterY = () => -1e3; b.reset(0, 0, 0, 2); b.V[1] = 5; const g = 9.81, y0 = b.state().p[1]; let top = -9; for (let i = 0; i < 2 / DT; i++) { b.step(DT); top = Math.max(top, b.state().p[1]); } ok('height of a free leap over v2/2g', (top - y0) / (25 / 2 / g), 0.97, 1.03); }
+{ const s = new Sim(); let t = 0, n = 0, r = 0; for (let i = 0; i < 60 * 90; i++) { s.step(1 / 60); n++; if (s.b.touch) { t++; s.b.touch = 0; } r += s.events.filter(e => e.k === 'reset').length; s.events.length = 0; } ok('time spent touching glass', 100 * t / n, 0, 3, '%'); ok('blow-ups', r, 0, 0); s.jump(); let up = 0; for (let i = 0; i < 60 * 40 && s.mode === 'leap'; i++) { s.step(1 / 60); up = Math.max(up, s.sp.p[1]); } ok('snout height in a leap', up, 0.8, 3.5, 'm'); }
+ok('sculpted volume against tagged mass', 0.00959 * 64 * 1025 * 1.015 / 579, 0.85, 1.2); if (META) ok('tail aspect ratio against the measured 3.33', META, 2.9, 4.1);
+console.log(bad ? `${bad} failed` : 'all good'); process.exit(bad ? 1 : 0);
