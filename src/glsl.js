@@ -118,13 +118,13 @@ void main(){ o=vec4(0,0,0,-1.); vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uF
 export const POUR = `
 uniform sampler2D tPour; uniform vec4 uPour; uniform float uPourOn;
 float flowAt(int k,float l,float tau){ return textureLod(tPour,vec2((uPour.x-.5-tau*uPour.y)/192.,(float(k)+.5+clamp(l,-1.,1.)*.484375)*.25),0.).r*6.; }
-const mat2 TW=mat2(.96,.28,-.28,.96), TV=mat2(.96,-.28,.28,.96);
+const mat2 TW=mat2(.96,.28,-.28,.96), TV=mat2(.96,-.28,.28,.96); mat2 tw(float i){ return mod(i,2.)<.5?TW:TV; }
 vec3 night1(float n){ return vec3(.03,.36,1.)*n; }
 vec4 sheet(vec3 ro,vec3 rd,float t,int k,float glow){ vec3 p=ro+rd*t; bool ax=k<2; float X=((k&1)==0?1.:-1.)*(ax?p.x:p.z)-A-GT, l=ax?p.z:p.x, L=A+GT+X; if(X<0.||p.y<-H-BASE||p.y>RIM+.05||abs(l)>L) return vec4(0);
   float tau=X/uPour.w, q=flowAt(k,l/L,tau); if(q<.02) return vec4(0); float u=2.*uPour.z*X, d=q/(uPour.w*sqrt(1.+u*u)), te=uTime-tau, px=uPx*t, fall=clamp((RIM-p.y)/(RIM+H+BASE),0.,1.);
   // the pattern rides down with the water. Falling stretches it, and where it has been drawn out too far a finer pattern takes over
   float o=.72*log2(sqrt(1.+u*u)), oi=floor(o), of=smoothstep(0.,1.,o-oi), f0=exp2(oi), f2=f0*2.; vec2 r1=vec2(l+float(k)*3.7,te*1.5), r2=vec2(l+te*.07,te*1.9); float lf=1.+.20*oi, l2=1.+.20*(oi+1.);
-  float a=mix(nz(TW*(r1*vec2(lf,f0))+3.1*oi,.10,px*.6).r,nz(TV*(r1*vec2(l2,f2))+3.1*(oi+1.),.10,px*.6).r,of), b=mix(nz(TV*(r2*vec2(lf,f0))+1.7*oi,.37,px).r,nz(TW*(r2*vec2(l2,f2))+1.7*(oi+1.),.37,px).r,of), n=a*.60+b*.40;
+  float a=mix(nz(tw(oi)*(r1*vec2(lf,f0))+3.1*oi,.10,px*.6).r,nz(tw(oi+1.)*(r1*vec2(l2,f2))+3.1*(oi+1.),.10,px*.6).r,of), b=mix(nz(tw(oi+1.)*(r2*vec2(lf,f0))+1.7*oi,.37,px).r,nz(tw(oi)*(r2*vec2(l2,f2))+1.7*(oi+1.),.37,px).r,of), n=a*.60+b*.40;
   float m=n+d*1.7-.38-.20*fall, cv=max(smoothstep(-.03,.26,m),smoothstep(-.42,.20,m)*.45*smoothstep(.05,.5,fall)), w=smoothstep(.0,.30,fall+(n-.5)*.35+.03);
   vec3 E=uSunE*skylight(uTR*p+uTP)*.30+uSkyE*1.2+uGlow*1.7*exp(-X*.20)+uAirE, c=E/PI*mix(vec3(.26,.42,.46),vec3(.84,.91,.94),w)*(.30+.85*smoothstep(.02,.5,m)+.7*(b-.45))+uGlow*.35*(1.-w)+night1(glow*(.03+.34*smoothstep(.08,.75,m)*(.35+b))); return vec4(c,cv*mix(.70,.94,w)*smoothstep(.02,.12,q)); }
 // lay the sheets over a colour, nearest last, for whatever lies nearer than tmax
