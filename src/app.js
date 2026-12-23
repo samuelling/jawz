@@ -9,7 +9,7 @@ import { massOf } from './body.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), base = new URL('../assets', import.meta.url).href;
 const look = { day: 1, tint: 1, murk: 0.026, dust: 0.0030, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.30, 0.070, 0.019] };
-const sim = new Sim(), cam = new Camera(), snd = new Sound(); let view, life, last = 0, scale = low ? 1 : 1.25, cap = low ? 1.25 : 1.5, tool = 'look', ended = false;
+const sim = new Sim(), cam = new Camera(), snd = new Sound(); let view, life, last = 0, scale = 1, tool = 'look';
 const api = window.app = { sim, look, cam, snd };
 
 // ---------------- running ----------------
@@ -82,7 +82,17 @@ try {
   const W = $('#wait'); await new Promise(r => setTimeout(r, 30)); await Promise.all([view.load(base, n => W.style.setProperty('--p', n / 7)), life.load(base)]); W.style.setProperty('--p', 1); for (const k in view.P) view.G.finish(view.P[k]);
   label(); lay(); far(); cam.dist = cam.want.dist * 1.35; cam.auto = 0.035; sim.shove(0.95, 0.35, 0.08); step('look'); window.ready = true; document.body.classList.add('on'); setTimeout(() => $('#wait').remove(), 1500);
 } catch (e) { window.fail = String(e.message || e); console.error(e); $('#wt').textContent = `The tank would not start. ${window.fail.split('\n')[0]} Try a recent Chrome, Safari or Firefox on a computer with a graphics card.`; document.body.classList.remove('on'); }
-// keep it smooth: draw fewer pixels when frames run long, more when there is room
-let avg = 16, hold = 0, worst = 9; function tune(ms) { avg += (ms - avg) * 0.05; hold -= ms; if (hold > 0) return; if (avg > 21 && scale > 0.55) { worst = scale; scale = Math.max(0.55, scale * 0.86); hold = 1600; avg = 17; } else if (avg < 17.6 && scale < Math.min(cap, worst * 0.95)) { scale = Math.min(cap, scale * 1.08); hold = 3000; } }
-if (!test && window.ready) { const loop = t => { const ms = t - last || 16; last = t; if (ms < 400) tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
-api.glide = glide; api.scale = () => scale; if (test) api.run3 = s => { for (let t = 0; t < s; t += 1 / 30) { glide(1 / 30); frame(1 / 30); life.drift(1 / 30, sim.sl.amp, look.night); } }; if (test) api.run2 = s => { for (let t = 0; t < s; t += 1 / 60) { glide(1 / 60); frame(1 / 60); } };
+// Keep it smooth. Each rung of the ladder costs less than the one above. Frame times are judged forty at a time with the worst
+// tenth left out, so one hiccup changes nothing, and a rung that proved too much is tried again later, after longer each time.
+const LADDER = low ? [[1.25, 1], [1.05, 1], [0.9, 2], [0.75, 2], [0.62, 2]] : [[1.5, 0], [1.3, 0], [1.15, 0], [1, 1], [0.88, 1], [0.76, 2], [0.64, 2]];
+let rung = low ? 1 : 2, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45;
+const go = k => { rung = k; scale = LADDER[k][0]; view.lite = LADDER[k][1]; bin = []; good = bad = 0; rest = 12; };
+function tune(ms) {
+  if (ms > 400) { bin = []; rest = 20; return; } if (rest-- > 0) return; bin.push(ms); if (bin.length < 40) return;
+  const s = bin.sort((a, b) => a - b).slice(0, 36), m = s.reduce((a, b) => a + b, 0) / 36; bin = []; trial = Math.max(0, trial - 1);
+  if (m > 19.6) { good = 0; bad += m > 27 ? 2 : 1; if (bad > 1 && rung < LADDER.length - 1) { if (trial) need = Math.min(40, need * 2); go(rung + 1); } }
+  else { bad = 0; if (m < 17.6 && rung > 0 && ++good >= need) { go(rung - 1); trial = 6; } }
+}
+// screens faster than about 90 a second get every other frame, evenly, instead of an uneven mix
+if (!test && window.ready) { go(rung); rest = 60; const loop = t => { requestAnimationFrame(loop); const ms = t - last || 16; if (ms < 10.5) return; last = t; tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); }; requestAnimationFrame(loop); }
+api.glide = glide; api.scale = () => [scale, rung, need]; if (test) api.run3 = s => { for (let t = 0; t < s; t += 1 / 30) { glide(1 / 30); frame(1 / 30); life.drift(1 / 30, sim.sl.amp, look.night); } }; if (test) api.run2 = s => { for (let t = 0; t < s; t += 1 / 60) { glide(1 / 60); frame(1 / 60); } };

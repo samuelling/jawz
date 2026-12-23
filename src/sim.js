@@ -54,7 +54,7 @@ export class Sim {
     const g = h0 + k.s * Math.min(k.a, 1.9), c = Math.cos(el); return [Math.cos(g) * c, w[1], Math.sin(g) * c]; }
   step(real) {
     const dt = Math.min(real, 0.05) * this.rate, { b, n, sl, P } = this; if (dt <= 0) return; this.time += dt; const fr = Math.max(1, Math.round(dt / (1 / 120))), h = dt / fr;
-    for (let q = 0; q < fr; q++) { this.moveTank(h); this.think(h); this.acc += h; b.gw = this.gw; while (this.acc >= DT) { this.st = n.step(DT); b.step(DT); this.acc -= DT; if (!isFinite(b.r[0])) { b.reset(0, -7, 0, 1); n.reset(); this.events.push({ k: 'reset' }); } } sl.step(h, this.gw); this.stir(h); this.shed(h); }
+    for (let q = 0; q < fr; q++) { this.moveTank(h); this.think(h); this.acc += h; b.gw = this.gw; while (this.acc >= DT) { this.st = n.step(DT); b.step(DT); this.acc -= DT; if (!isFinite(b.r[0])) { b.reset(0, -7, 0, 1); n.reset(); this.events.push({ k: 'reset' }); } } sl.step(h, this.gw); this.spilt = (this.spilt || 0) * 0.98 + sl.spill(h, RIM); this.stir(h); this.shed(h); }
     // jaws: a slightly open cruising mouth, and one filmed bite when asked
     if (this.biteT) { this.biteT += dt / (P.biteTime * (P.TL / 3.5) ** 0.5); if (this.biteT >= 1) this.biteT = 0; } this.jaws.step(this.biteT || 0, Math.min(dt, 0.03), P.TL, false);
     b.spine(NS, this.sp); for (let k = 0; k < 17; k++) { this.fire[k] = n.level(k / 16, -1); this.fire[17 + k] = n.level(k / 16, 1); }

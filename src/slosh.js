@@ -12,7 +12,7 @@ export class Slosh {
     for (let m = 1; m < N; m += 2) this.X[m] = -4 * L / (m * m * Math.PI * Math.PI);                                                    // a level tilt, written in modes
     this.noise = new Float32Array(16384); for (let i = 0; i < 16384; i++) this.noise[i] = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.28318 * Math.random());
     this.breeze = 1; this.steep = 0; this.t = 0; this.amp = 0.2; this.G = 9.81;
-    const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.build(9.81);
+    const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.over = new Float32Array(4 * Q); this.lost = 0; this.xe = new Float32Array(Q * Q); this.xv = new Float32Array(Q * Q); this.s1 = new Float32Array(Q * K); this.s2 = new Float32Array(Q * K); this.build(9.81);
   }
   build(G) { this.G = G;
     const { N, L, h } = this; let s2 = 0; for (let n = 0; n < N; n++) for (let m = 0; m < N; m++) { const i = n * N + m, k = this.k[i] = Math.PI / L * Math.hypot(m, n); this.a[i] = k * Math.tanh(k * h); this.dmp[i] = i ? 0.011 + 0.020 * k ** 1.25 : 0; const k0 = 1.7, E = i ? Math.exp(-((k0 / k) ** 2) * 1.3) / (k ** 4 + 0.6) * Math.exp(-((k / 15) ** 4)) : 0; this.wind[i] = E; s2 += E * k * k / 4; }
@@ -35,6 +35,16 @@ export class Slosh {
     for (let n = 0; n < K; n++) for (let i = 0; i < Q; i++) { let a = 0, b = 0; const o = n * N, c = i * K; for (let m = 0; m < K; m++) { a += e[o + m] * ct[c + m]; b += v[o + m] * ct[c + m]; } g1[i * K + n] = a; g2[i * K + n] = b; }
     for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { let a = 0, b = 0; for (let n = 0; n < K; n++) { a += g1[i * K + n] * ct[j * K + n]; b += g2[i * K + n] * ct[j * K + n]; } H[j * Q + i] = a; V[j * Q + i] = b; const q = Math.abs(a); if (q > mx) mx = q; }
     for (let n = 0; n < N; n += 3) for (let m = n < K ? K : 0; m < N; m += 3) small += e[n * N + m] ** 2; this.amp = mx + 3.5 * Math.sqrt(small * 9 / 4) + 0.02;
+  }
+  // Water standing higher than the glass runs over it, at the rate of flow over a weir: q = 0.385 sqrt(2 G) head^1.5 per metre
+  // of rim. What leaves takes its height, its share of the motion and its volume with it; the tank is topped up again slowly.
+  spill(dt, rim) {
+    const { Q, K, ct, H, V, over, xe, xv, s1, s2, e, v, N, L } = this, c = 0.385 * Math.sqrt(2 * this.G), dx = L / (Q - 1); over.fill(0); if (e[0] < 0) e[0] *= 1 - dt / 25; let any = 0;
+    for (let w = 0; w < 4; w++) for (let i = 0; i < Q; i++) { const a = w < 2 ? i * Q + (w ? 0 : Q - 1) : (w > 2 ? 0 : Q - 1) * Q + i, h = H[a] - rim; if (h <= 0.02) continue; if (!any++) { xe.fill(0); xv.fill(0); } const q = c * h ** 1.5, dh = Math.min(q * dt / dx, 0.5 * h), f = dh / (h + 0.4), b = a + (w < 2 ? (w ? 1 : -1) : (w > 2 ? Q : -Q)); over[w * Q + i] = dh * dx / dt; xe[a] += dh; xe[b] += dh * 0.5; xv[a] += V[a] * f; xv[b] += V[b] * f * 0.5; }
+    if (!any) return 0; const E = i => i === 0 || i === Q - 1 ? 0.5 : 1; let vol = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const k = E(i) * E(j), a = j * Q + i; xe[a] *= k; xv[a] *= k; vol += xe[a] * dx * dx; }
+    for (let j = 0; j < Q; j++) for (let m = 0; m < K; m++) { let a = 0, b = 0; for (let i = 0; i < Q; i++) { const x = ct[i * K + m]; a += xe[j * Q + i] * x; b += xv[j * Q + i] * x; } s1[j * K + m] = a; s2[j * K + m] = b; }
+    const z = 1 / ((Q - 1) * (Q - 1)); for (let n = 0; n < K; n++) for (let m = 0; m < K; m++) { let a = 0, b = 0; for (let j = 0; j < Q; j++) { const x = ct[j * K + n]; a += s1[j * K + m] * x; b += s2[j * K + m] * x; } const g = z * (n ? 2 : 1) * (m ? 2 : 1), i = n * N + m; e[i] -= a * g; if (i) v[i] -= b * g; }
+    this.lost += vol; return vol;
   }
   cosines(x, z, K) { const { L, cm, cn } = this, tx = Math.PI * (x / L + 0.5), tz = Math.PI * (z / L + 0.5), c = Math.cos(tx), d = Math.cos(tz); cm[0] = cn[0] = 1; cm[1] = c; cn[1] = d; for (let m = 2; m < K; m++) { cm[m] = 2 * c * cm[m - 1] - cm[m - 2]; cn[m] = 2 * d * cn[m - 1] - cn[m - 2]; } }
   // a round push on the surface: dv metres per second at the middle, radius R
