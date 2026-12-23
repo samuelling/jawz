@@ -5,8 +5,8 @@ import { DIM } from './dim.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, NW = 1.333;
 export class Camera {
   constructor() { this.az = 0.72; this.el = 0.07; this.dist = 260; this.want = { az: 0.72, el: 0.07, dist: 260 }; this.tgt = [0, TANK_Y - H * 0.28, 0]; this.sh = null; this.pos = [0, 0, 0]; this.right = [1, 0, 0]; this.up = [0, 1, 0]; this.fwd = [0, 0, -1]; this.fov = 0.6; this.k = 1; this.wasIn = false; this.follow = 0; this.shake = 0; this.aspect = 1.6; this.chase = 0; this.shift = [0, 0]; this.off = [0, 0]; this.inK = 0; this.lift = 0; this.liftTo = 0; this.focus = null; }
-  spin(dx, dy) { this.want.az -= dx; this.want.el = clamp(this.want.el + dy, -1.2, 1.45); this.auto = 0; }
-  zoom(f) { this.want.dist = clamp(this.want.dist * f, 1.6, 480); this.auto = 0; }
+  spin(dx, dy) { this.want.az -= dx; this.want.el = clamp(this.want.el + dy, -1.2, 1.45); this.auto = 0; this.hand?.(); }
+  zoom(f) { this.want.dist = clamp(this.want.dist * f, 1.6, 480); this.auto = 0; this.hand?.(); }
   // jump there at once, as a film cuts from one camera to another
   cut(o) { this.go(o); for (const k of ['az', 'el', 'dist']) if (o[k] !== undefined) this[k] = o[k]; this.sh = null; }
   go(o) { Object.assign(this.want, o); if (o.az !== undefined) { const d = o.az - this.az; this.az += Math.round(d / 6.28318) * 6.28318; } }
@@ -23,6 +23,8 @@ export class Camera {
   }
   // a pixel (0..1 across, 0..1 down) as a ray in the tank's frame
   ray(u, v, sim) { const ty = Math.tan(this.fov / 2), x = (u * 2 - 1 - this.shift[0]) * ty * this.aspect, y = (1 - v * 2 - this.shift[1]) * ty, d = this.fwd.map((f, i) => f + this.right[i] * x + this.up[i] * y), l = Math.hypot(...d), R = sim.tank.R; return { o: mulT(R, this.pos.map((p, i) => p - sim.tank.p[i])), d: mulT(R, d.map(k => k / l)) }; }
+  // where a point in the tank shows up on screen, 0..1 across and down, when nothing bends the view on the way
+  where(P, sim) { const T = sim.tank, d = mulR(T.R, P).map((v, i) => v + T.p[i] - this.pos[i]), z = d[0] * this.fwd[0] + d[1] * this.fwd[1] + d[2] * this.fwd[2]; if (z < 0.5) return null; const ty = Math.tan(this.fov / 2), x = (d[0] * this.right[0] + d[1] * this.right[1] + d[2] * this.right[2]) / (z * ty * this.aspect), y = (d[0] * this.up[0] + d[1] * this.up[1] + d[2] * this.up[2]) / (z * ty); return [(x + this.shift[0] + 1) / 2, (1 - y - this.shift[1]) / 2, z]; }
   // what a pixel touches: the hall, a glass wall (and the bent ray behind it), or the water surface
   pick(u, v, sim, under) {
     const { o, d } = this.ray(u, v, sim); if (under) return { hit: 'water', P: o, d, t: 0 }; let t0 = -1e9, t1 = 1e9, ax = -1; const lo = [-A, -H, -A], hi = [A, RIM, A]; for (let i = 0; i < 3; i++) { const a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i], n = Math.min(a, b), f = Math.max(a, b); if (n > t0) { t0 = n; ax = i; } t1 = Math.min(t1, f); } if (t1 < Math.max(t0, 0)) return { hit: 'hall', o, d };

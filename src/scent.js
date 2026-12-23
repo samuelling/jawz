@@ -5,13 +5,13 @@
 // a shark's nose can register. Where parcels overlap they add up. Nothing knows where the source is, least of all the shark.
 import { DIM } from './dim.js';
 const { A, H } = DIM, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, W = Math.PI / (2 * A);
-export const BUCKET = { litres: 20, mol: 1.0, blood: 0.0065, bag: 0.0022, last: 260 };       // scent in one bucket (mol) and blood in it (m3); then what a hung bag of fish leaks each half second (mol), and for how long (s)
+export const BUCKET = { litres: 20, mol: 2.0, blood: 0.0065, bag: 0.0080, last: 280 };       // scent in one bucket (mol) and blood in it (m3); then what a hung bag of fish leaks each half second (mol), and for how long (s)
 
 // The current that keeps a big aquarium's water turning over: one slow gyre, with a few drifting eddies in it. It is built from a
 // stream function that vanishes at the glass, so it never creates water and never flows through a wall.
 export class Current {
-  constructor(r = Math.random) { this.U = 0.32; this.t = 0; this.on = 1; this.e = [[23, 0.055], [31, 0.06], [41, 0.06]].map(([L, u]) => ({ k: 2 * Math.PI / L, a: u * L / (2 * Math.PI), p: r() * 6.28, q: r() * 6.28, w: 0.012 + 0.02 * r(), s: 0.010 + 0.02 * r(), c: r() * 3 })); }
-  step(dt) { this.t += dt; }
+  constructor(r = Math.random) { this.U = 0.32; this.t = 0; this.on = 1; this.go = 1; this.e = [[23, 0.055], [31, 0.06], [41, 0.06]].map(([L, u]) => ({ k: 2 * Math.PI / L, a: u * L / (2 * Math.PI), p: r() * 6.28, q: r() * 6.28, w: 0.012 + 0.02 * r(), s: 0.010 + 0.02 * r(), c: r() * 3 })); }
+  step(dt) { this.t += dt; this.on += (this.go - this.on) * Math.min(1, dt / 4); }              // go: 1 running, 0 pumps off
   at(x, y, z, out) {
     const U = this.U * this.on; if (U < 1e-3) { out[0] = out[1] = out[2] = 0; return out; } const cx = Math.cos(W * x), sx = Math.sin(W * x), cz = Math.cos(W * z), sz = Math.sin(W * z), g = 0.62 + 0.38 * Math.exp(Math.min(y, 0) / 25); let S = 0, Sx = 0, Sz = 0;
     for (const e of this.e) { const a = Math.cos(e.c) * x + Math.sin(e.c) * z, b = -Math.sin(e.c) * x + Math.cos(e.c) * z, A1 = e.k * a + e.p + e.w * this.t, B1 = e.k * b + e.q - e.s * this.t, sa = Math.sin(A1), ca = Math.cos(A1), sb = Math.sin(B1), cb = Math.cos(B1), da = e.a * e.k * ca * sb, db = e.a * e.k * sa * cb; S += e.a * sa * sb; Sx += da * Math.cos(e.c) - db * Math.sin(e.c); Sz += da * Math.sin(e.c) + db * Math.cos(e.c); }
@@ -20,9 +20,9 @@ export class Current {
 }
 
 export class Scent {
-  constructor(N = 1000, r = Math.random) { this.N = N; this.r = r; this.p = new Float32Array(N * 3); this.s = new Float32Array(N); this.m = new Float32Array(N); this.b = new Float32Array(N); this.w = new Float32Array(N); this.age = new Float32Array(N); this.i = 0; this.live = 0; this.jobs = []; this.bits = []; this.spread = 0.020; }
+  constructor(N = 1000, r = Math.random) { this.N = N; this.r = r; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.s = new Float32Array(N); this.m = new Float32Array(N); this.b = new Float32Array(N); this.w = new Float32Array(N); this.age = new Float32Array(N); this.i = 0; this.live = 0; this.jobs = []; this.bits = []; this.spread = 0.020; }
   // one parcel: place, width, moles of scent, cubic metres of blood, sinking speed
-  add(x, y, z, s, m, b, w = 0) { let i = this.i, n = 0; while (this.m[i] > 0 && n++ < 40) i = (i + 1) % this.N; if (n >= 40) { let lo = 1e9; for (let j = 0; j < this.N; j++) { const c = this.m[j] / this.s[j] ** 3; if (c < lo) { lo = c; i = j; } } } this.i = (i + 1) % this.N; this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.s[i] = s; this.m[i] = m; this.b[i] = b; this.w[i] = w; this.age[i] = 0; }
+  add(x, y, z, s, m, b, w = 0) { let i = this.i, n = 0; while (this.m[i] > 0 && n++ < 40) i = (i + 1) % this.N; if (n >= 40) { let lo = 1e9; for (let j = 0; j < this.N; j++) { const c = this.m[j] / this.s[j] ** 3; if (c < lo) { lo = c; i = j; } } } this.i = (i + 1) % this.N; this.p[i * 3] = this.o[i * 3] = x; this.p[i * 3 + 1] = this.o[i * 3 + 1] = y; this.p[i * 3 + 2] = this.o[i * 3 + 2] = z; this.s[i] = s; this.m[i] = m; this.b[i] = b; this.w[i] = w; this.age[i] = 0; }
   // tip a bucket over the side: it goes in over two seconds, with a few loose pieces of fish. A net bag of fish is left hanging under a
   // moored float, so the current draws a real trail away from one fixed place
   pour(x, z, k = 1) { this.jobs.push({ x, z, k, t: 0, n: 0 }); this.bits.push({ bag: true, at: [x, z], p: [x, 0.4, z], v: [0, -1, 0], f: [1, 0, 0], sink: 0, L: 0.7, t: 0, left: 3, drip: 0, turn: 0 }); for (let i = 0; i < 3; i++) this.bits.push({ p: [x + (this.r() - 0.5) * 1.6, 0.6 + 0.3 * i, z + (this.r() - 0.5) * 1.6], v: [0, -1, 0], f: [this.r() - 0.5, 0, this.r() - 0.5], sink: i ? 0.035 + 0.05 * this.r() : 0, L: 0.30 + 0.12 * this.r(), t: 0, turn: this.r() * 6 }); while (this.bits.length > 24) this.bits.shift(); }

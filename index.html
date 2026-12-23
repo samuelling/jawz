@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jawz: a great white shark in a glass cube</title>
-<meta name="description" content="A physically simulated great white shark in a 20 metre glass cube of sea water. Shove the tank, change gravity, steer her, make her leap, peel her down to nerve and bone.">
+<meta name="description" content="A physically simulated great white shark in a glass cube of sea water 100 metres wide. Watch her hunt seals from below, pour chum and let her smell her way to it, shove the tank, change gravity, peel her down to nerve and bone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1114">
 <style>
@@ -32,6 +32,8 @@ body.bare .ui:not(#eye){opacity:0;pointer-events:none}
 #acts{display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center}
 .b{background:var(--paper);color:var(--ink);padding:9px 15px 8px;font-weight:600;font-size:15px;line-height:1.2;text-shadow:none;transition:background .15s}
 .b:hover{background:#fff}.b[aria-pressed=true]{background:var(--coat)}
+.lab{font-size:15px;font-weight:500}
+#acts i{flex-basis:100%;height:0}
 .b.q{background:rgba(243,245,244,.16);color:var(--paper);backdrop-filter:blur(8px)}.b.q:hover{background:rgba(243,245,244,.28)}.b.q[aria-pressed=true]{background:var(--coat);color:var(--ink)}
 .dial{display:grid;gap:4px;width:min(430px,78vw)}
 .dial output{font-size:14px;font-variant-numeric:tabular-nums}
@@ -70,8 +72,10 @@ body.bare #eye button:not(#hide){display:none}body.bare #eye{opacity:.35}
 #wait i{display:block;height:3px;width:100%;background:rgba(243,245,244,.18)}#wait i::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--coat);transition:width .3s}
 #wait p{margin:0;max-width:30em}
 body.on #wait{opacity:0}
-#note{left:50%;top:24%;transform:translate(-50%,0);font-size:clamp(24px,4.4vw,52px);font-stretch:118%;font-weight:750;line-height:1.05;text-align:center;text-shadow:0 2px 30px rgba(4,16,28,.75);opacity:0;pointer-events:none;width:min(92vw,17em)}
+#note{left:50%;top:24%;transform:translate(-50%,0);font-size:clamp(24px,4.4vw,52px);font-stretch:118%;font-weight:750;line-height:1.05;text-align:center;text-wrap:balance;text-shadow:0 2px 30px rgba(4,16,28,.75);opacity:0;pointer-events:none;width:min(92vw,17em)}
 #note.show{opacity:1}
+#mark{left:-17px;top:-17px;width:34px;height:34px;border:2px solid var(--coat);border-radius:50%;opacity:0;pointer-events:none;transition:opacity .5s}
+#mark.show{opacity:.95}
 
 @media (max-width:760px){
   #label{top:14px;left:14px;bottom:auto;width:auto;max-width:calc(100vw - 150px);padding:10px 12px 9px}#label h1{font-size:21px;margin:0}#label p:not(.live){display:none}#label .live{margin-top:4px;font-size:12.5px;min-height:0}
@@ -82,10 +86,11 @@ body.on #wait{opacity:0}
 </style>
 </head>
 <body>
-<canvas id="c" tabindex="0" aria-label="A great white shark swimming in a 20 metre glass cube of sea water inside a dark hall"></canvas>
+<canvas id="c" tabindex="0" aria-label="A great white shark swimming in a 100 metre glass cube of sea water inside a dark hall"></canvas>
 <div id="wait"><b>Jawz</b><i></i><p id="wt">Filling the tank</p></div>
+<div id="mark" class="ui"></div>
 <div id="note" class="ui" role="status"></div>
-<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br>Sea water, glass, sunlight<br>20 by 20 by 20 m</p><p class="live" id="live"></p></section>
+<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br>Sea water, glass, sunlight<br>100 by 100 m, 80 m deep</p><p class="live" id="live"></p></section>
 <section id="step" class="ui" aria-live="polite"><p id="say"></p><div id="acts"></div></section>
 <nav id="bar" class="ui" aria-label="Things to do"></nav>
 <div id="eye" class="ui"><button id="slow" aria-pressed="false">Slow motion</button><button id="snd" aria-pressed="false">Sound</button><button id="pic">Save picture</button><button id="hide">Hide</button></div>
