@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#0b1114">
 <style>
 @font-face{font-family:Archivo;src:url(./assets/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:Mega;src:url(./assets/mega.woff2) format("woff2");font-display:block}
+@font-face{font-family:Zine;src:url(./assets/zine.woff2) format("woff2");font-weight:600;font-display:block}
 :root{--paper:#f3f5f4;--ink:#0f1719;--concrete:#8b9498;--deep:#0a3f6e;--shallow:#3fb6cf;--coat:#f2b01e;--gap:clamp(14px,2.2vw,28px)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0b1114;color:var(--paper);font:400 15px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -77,15 +79,23 @@ body.on #wait{opacity:0}
 #mark{left:-17px;top:-17px;width:34px;height:34px;border:2px solid var(--coat);border-radius:50%;opacity:0;pointer-events:none;transition:opacity .5s}
 #mark.show{opacity:.95}
 
+/* on the first page only: whose production this is */
+#mega{display:none;z-index:6;right:var(--gap);bottom:calc(var(--gap) - 3px);padding:8px 0 6px;color:var(--paper);text-decoration:none;font-weight:600;font-size:14px;line-height:1;text-shadow:0 0 14px #000;white-space:nowrap}
+body[data-step=look] #mega{display:block}
+#mega b{font:400 25px/1 Mega,'Arial Black',Impact,sans-serif;letter-spacing:-.01em;margin:0 3px 0 4px;color:#ecebe5;text-shadow:1.6px 1.2px 0 #f2369b;vertical-align:-3px}
+#mega i{font:600 .6em/1 Zine,Archivo,system-ui;letter-spacing:-.04em;vertical-align:.62em;margin-left:.08em;color:#7db0ff;text-shadow:1.2px .9px 0 #f2369b}
+#mega:hover b{text-shadow:-1.6px 1.2px 0 #f2369b}
+@media (max-width:1150px){#mega{bottom:calc(var(--gap) + 42px)}body[data-step=look] #step{bottom:calc(var(--gap) + 92px)}}
+
 @media (max-width:760px){
   #label{top:14px;left:14px;bottom:auto;width:auto;max-width:calc(100vw - 150px);padding:10px 12px 9px}#label h1{font-size:21px;margin:0}#label p:not(.live){display:none}#label .live{margin-top:4px;font-size:12.5px;min-height:0}
-  #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
+  #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}#mega{right:14px;bottom:calc(52px + env(safe-area-inset-bottom))}body[data-step=look] #step{bottom:calc(98px + env(safe-area-inset-bottom))}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
 }
 @media (max-height:520px){#label .live{min-height:0}#label p:not(.live){display:none}#say{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body>
+<body data-step="look">
 <canvas id="c" tabindex="0" aria-label="A great white shark swimming in a 100 metre glass cube of sea water inside a dark hall"></canvas>
 <div id="wait"><b>Jawz</b><i></i><p id="wt">Filling the tank</p></div>
 <div id="mark" class="ui"></div>
@@ -94,6 +104,7 @@ body.on #wait{opacity:0}
 <section id="step" class="ui" aria-live="polite"><p id="say"></p><div id="acts"></div></section>
 <nav id="bar" class="ui" aria-label="Things to do"></nav>
 <div id="eye" class="ui"><button id="slow" aria-pressed="false">Slow motion</button><button id="snd" aria-pressed="false">Sound</button><button id="pic">Save picture</button><button id="hide">Hide</button></div>
+<a id="mega" class="ui" href="https://megazine.org/" target="_blank" rel="noopener" aria-label="A MEGAzine production">a <b>MEGA<i>zine</i></b> production</a>
 <aside id="shop" class="ui" aria-label="Workshop"></aside>
 <script type="module" src="./src/app.js"></script>
 </body>

@@ -93,4 +93,6 @@ around, S for slow motion, M for sound, H to hide the controls.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
 
-Typeface: Archivo, by Omnibus-Type, under the SIL Open Font License (`assets/archivo-LICENSE.txt`).
+A [MEGAzine](https://megazine.org/) production.
+
+Typefaces, all under the SIL Open Font License: Archivo by Omnibus-Type (`assets/archivo-LICENSE.txt`), and for the MEGAzine mark a few letters each of Bowlby One SC by Vernon Adams (`assets/bowlby-one-sc-LICENSE.txt`) and Spline Sans by the Spline Sans Project Authors (`assets/spline-sans-LICENSE.txt`).
