@@ -1,3 +1,95 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Jawz</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;background:#000;overflow:hidden"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas><script type="module" src="./src/app.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jawz: a great white shark in a glass cube</title>
+<meta name="description" content="A physically simulated great white shark in a 20 metre glass cube of sea water. Shove the tank, change gravity, steer her, make her leap, peel her down to nerve and bone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1114">
+<style>
+@font-face{font-family:Archivo;src:url(./assets/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--paper:#f3f5f4;--ink:#0f1719;--concrete:#8b9498;--deep:#0a3f6e;--shallow:#3fb6cf;--coat:#f2b01e;--gap:clamp(14px,2.2vw,28px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1114;color:var(--paper);font:400 15px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;opacity:0;transition:opacity 1.4s}
+body.on canvas{opacity:1}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--coat);outline-offset:3px}
+.ui{position:fixed;z-index:2;transition:opacity .35s}
+body.bare .ui:not(#eye){opacity:0;pointer-events:none}
+
+/* the wall label, as beside any large object in a gallery */
+#label{left:var(--gap);bottom:var(--gap);width:252px;background:var(--paper);color:var(--ink);padding:16px 18px 15px;box-shadow:0 1px 0 #fff inset,0 10px 30px rgba(0,0,0,.35)}
+#label h1{font-size:30px;line-height:1;font-stretch:125%;font-weight:800;margin:0 0 9px;letter-spacing:-.01em}
+#label p{margin:0;font-size:13.5px;line-height:1.42}
+#label .live{margin-top:9px;color:var(--deep);font-variant-numeric:tabular-nums;min-height:3.9em}
+
+/* one step at a time */
+#step{left:calc(var(--gap)*2 + 252px);right:var(--gap);bottom:calc(var(--gap) + 58px);display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-shadow:0 1px 10px rgba(5,14,20,.75);pointer-events:none}
+#step>*{pointer-events:auto}
+#say{margin:0;max-width:34em;font-size:17px;line-height:1.4;font-weight:450}
+#acts{display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center}
+.b{background:var(--paper);color:var(--ink);padding:9px 15px 8px;font-weight:600;font-size:15px;line-height:1.2;text-shadow:none;transition:background .15s}
+.b:hover{background:#fff}.b[aria-pressed=true]{background:var(--coat)}
+.b.q{background:rgba(243,245,244,.16);color:var(--paper);backdrop-filter:blur(8px)}.b.q:hover{background:rgba(243,245,244,.28)}.b.q[aria-pressed=true]{background:var(--coat);color:var(--ink)}
+.dial{display:grid;gap:4px;width:min(430px,78vw)}
+.dial output{font-size:14px;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:currentColor;opacity:.95}
+input[type=range]::-moz-range-track{height:3px;background:currentColor}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:26px;margin-top:-11.5px;background:var(--coat);border:0;border-radius:0}
+input[type=range]::-moz-range-thumb{width:12px;height:26px;background:var(--coat);border:0;border-radius:0}
+.ticks{position:relative;height:18px;font-size:13px}.ticks button{position:absolute;transform:translateX(-50%);opacity:.86;white-space:nowrap}.ticks button:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+
+#bar{left:calc(var(--gap)*2 + 252px);right:var(--gap);bottom:calc(var(--gap) - 4px);display:flex;align-items:baseline;gap:clamp(12px,1.7vw,24px);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#bar::-webkit-scrollbar{display:none}
+#bar button{font-size:19px;line-height:1;padding:12px 0 11px;font-stretch:75%;font-weight:500;color:rgba(243,245,244,.80);text-shadow:0 1px 8px rgba(5,14,20,.8);transition:font-stretch .28s cubic-bezier(.2,.8,.2,1),font-weight .28s,color .2s}
+#bar button:hover{color:#fff}
+#bar button[aria-current]{font-stretch:125%;font-weight:800;color:#fff;box-shadow:0 3px 0 var(--coat)}
+
+#eye{right:var(--gap);top:var(--gap);display:flex;gap:18px;font-size:15px}
+#eye button{text-shadow:0 1px 8px rgba(5,14,20,.8);opacity:.88;padding:6px 0}#eye button:hover{opacity:1}#eye button[aria-pressed=true]{box-shadow:0 2px 0 var(--coat);opacity:1}
+body.bare #eye button:not(#hide){display:none}body.bare #eye{opacity:.35}
+
+#shop{right:0;top:0;bottom:0;width:min(390px,100vw);background:var(--paper);color:var(--ink);overflow:auto;padding:22px 22px 40px;transform:translateX(102%);transition:transform .32s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain;visibility:hidden}
+#shop.open{transform:none;visibility:visible}
+#shop h2{font-size:22px;font-stretch:120%;font-weight:750;margin:0 0 6px}
+#shop h3{font-size:16px;font-stretch:112%;font-weight:700;margin:26px 0 4px;padding-top:12px;border-top:1px solid #cfd6d5}
+#shop p{margin:0 0 10px;font-size:14px}
+#shop a{color:var(--deep)}
+#shop .x{position:absolute;right:20px;top:20px;font-weight:600}
+.pr{padding:9px 0 8px;border-bottom:1px solid #e0e5e4}
+.pr label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:14px}.pr output{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr small{display:block;font-size:12.5px;line-height:1.38;color:#46545a}.pr small b{font-weight:650;color:var(--ink)}
+.pr input::-webkit-slider-runnable-track{background:#93a0a4}.pr input::-moz-range-track{background:#93a0a4}
+.ifs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ifs .b{background:var(--ink);color:var(--paper);font-size:14px;padding:8px 12px 7px}.ifs .b:hover{background:#24333a}
+
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:start;gap:10px;z-index:5;transition:opacity .9s;pointer-events:none;padding:24px}
+#wait b{font-size:clamp(44px,9vw,104px);line-height:.9;font-weight:800;font-stretch:125%;letter-spacing:-.02em}
+#wait i{display:block;height:3px;width:100%;background:rgba(243,245,244,.18)}#wait i::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--coat);transition:width .3s}
+#wait p{margin:0;max-width:30em}
+body.on #wait{opacity:0}
+#note{left:50%;top:24%;transform:translate(-50%,0);font-size:clamp(24px,4.4vw,52px);font-stretch:118%;font-weight:750;line-height:1.05;text-align:center;text-shadow:0 2px 30px rgba(4,16,28,.75);opacity:0;pointer-events:none;width:min(92vw,17em)}
+#note.show{opacity:1}
+
+@media (max-width:760px){
+  #label{top:14px;left:14px;bottom:auto;width:auto;max-width:calc(100vw - 150px);padding:10px 12px 9px}#label h1{font-size:21px;margin:0}#label p:not(.live){display:none}#label .live{margin-top:4px;font-size:12.5px;min-height:0}
+  #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
+}
+@media (max-height:520px){#label .live{min-height:0}#label p:not(.live){display:none}#say{font-size:15px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A great white shark swimming in a 20 metre glass cube of sea water inside a dark hall"></canvas>
+<div id="wait"><b>Jawz</b><i></i><p id="wt">Filling the tank</p></div>
+<div id="note" class="ui" role="status"></div>
+<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br>Sea water, glass, sunlight<br>20 by 20 by 20 m</p><p class="live" id="live"></p></section>
+<section id="step" class="ui" aria-live="polite"><p id="say"></p><div id="acts"></div></section>
+<nav id="bar" class="ui" aria-label="Things to do"></nav>
+<div id="eye" class="ui"><button id="slow" aria-pressed="false">Slow motion</button><button id="snd" aria-pressed="false">Sound</button><button id="pic">Save picture</button><button id="hide">Hide</button></div>
+<aside id="shop" class="ui" aria-label="Workshop"></aside>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>

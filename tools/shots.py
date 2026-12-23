@@ -13,8 +13,10 @@ async def main():
         if f: print("FAIL", f[:3000]); return
         ims = []
         for i, s in enumerate(shots):
-            t = time.time(); r = await pg.evaluate("async ([js,step,w,h,pr])=>{ const {sim,look,cam,view}=app; if(js) await (0,eval)('(async()=>{const {sim,look,cam,view}=app;'+js+'})()'); for(let t=0;t<step;t+=1/60) sim.step(1/60); const u=app.draw(w,h); return [u, pr?String((0,eval)('(()=>{const {sim,look,cam,view}=app;return '+pr+'})()')):'']; }", [s.get("js", ""), s.get("step", 0), W, H, s.get("print", "")])
-            ims.append(cv2.imdecode(np.frombuffer(base64.b64decode(r[0].split(",")[1]), np.uint8), 1)); print(i, f"{time.time()-t:.1f}s", r[1])
+            t = time.time(); r = await pg.evaluate("async ([js,step,w,h,pr,ui])=>{ const {sim,look,cam,view,life}=app; if(js) await (0,eval)('(async()=>{const {sim,look,cam,view,life}=app;'+js+'})()'); if(step) (app.run2||app.run)(step); const u=app.draw(w,h); if(ui){ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); } return [u, pr?String((0,eval)('(()=>{const {sim,look,cam,view,life}=app;return '+pr+'})()')):'']; }", [s.get("js", ""), s.get("step", 0), W, H, s.get("print", ""), bool(s.get("ui"))])
+            if s.get('ui'): await pg.wait_for_timeout(400); im = cv2.imdecode(np.frombuffer(await pg.screenshot(type='jpeg', quality=92), np.uint8), 1)
+            else: im = cv2.imdecode(np.frombuffer(base64.b64decode(r[0].split(",")[1]), np.uint8), 1)
+            ims.append(im); print(i, f"{time.time()-t:.1f}s", r[1])
         c = min(cols, len(ims))
         while len(ims) % c: ims.append(np.zeros_like(ims[0]))
         big = np.vstack([np.hstack(ims[i:i + c]) for i in range(0, len(ims), c)]); f = min(1.0, 1960 / big.shape[1]); cv2.imwrite(out, cv2.resize(big, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) if f < 1 else big, [cv2.IMWRITE_JPEG_QUALITY, 90]); print("log:", errs[:6]); await b.close()
