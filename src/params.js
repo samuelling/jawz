@@ -51,7 +51,7 @@ export const PARAMS = [
   { g: 'Hunt', k: 'sealSpeed', label: 'Seal travelling speed', v: 2.0, min: 0.5, max: 4, step: 0.1, unit: 'm/s', src: 'G', note: 'A young fur seal crossing at the surface.' },
   { g: 'Hunt', k: 'sealVigil', label: 'Seal glances down', v: 0.03, min: 0, max: 3, step: 0.01, unit: '/s', src: 'F', note: 'How often a seal checks below. Fitted once, with the distance above, to the 47% of strikes that succeeded at Seal Island (Martin 2005).' },
   { g: 'Hunt', k: 'sealReact', label: 'Seal reaction time', v: 0.25, min: 0.05, max: 1, step: 0.05, unit: 's', src: 'G', note: 'From seeing her to breaking away.' },
-  { g: 'Hunt', k: 'sealFeel', label: 'Seal feels her coming', v: 2.2, min: 0, max: 15, step: 0.1, unit: 'm', src: 'F', note: 'Seals sense moving water with their whiskers, and she pushes a wave ahead of her. Fitted once, with the glances below, so that about half of her strikes succeed.' },
+  { g: 'Hunt', k: 'sealFeel', label: 'Seal feels her coming', v: 2.6, min: 0, max: 15, step: 0.1, unit: 'm', src: 'F', note: 'Seals sense moving water with their whiskers, and she pushes a wave ahead of her. Fitted once, with the glances below, so that about half of her strikes succeed.' },
   { g: 'Hunt', k: 'sealAcuity', label: 'Seal sharpest sight', v: 6, min: 1, max: 15, step: 0.5, unit: 'cyc/deg', src: 'G', note: 'No value found yet.' },
   { g: 'Hunt', k: 'sealWeber', label: 'Faintest contrast a seal sees', v: 0.03, min: 0.005, max: 0.2, step: 0.005, unit: '', src: 'G', note: 'No value found yet.' },
   { g: 'Hunt', k: 'sealKnee', label: 'Seal dim-light limit', v: -3.0, min: -6, max: -1, step: 0.1, unit: 'log daylight', src: 'G', note: 'As for the shark.' },

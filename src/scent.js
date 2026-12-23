@@ -22,7 +22,7 @@ export class Current {
 export class Scent {
   constructor(N = 1000, r = Math.random) { this.N = N; this.r = r; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.s = new Float32Array(N); this.m = new Float32Array(N); this.b = new Float32Array(N); this.w = new Float32Array(N); this.age = new Float32Array(N); this.i = 0; this.live = 0; this.jobs = []; this.bits = []; this.spread = 0.020; }
   // one parcel: place, width, moles of scent, cubic metres of blood, sinking speed
-  add(x, y, z, s, m, b, w = 0) { let i = this.i, n = 0; while (this.m[i] > 0 && n++ < 40) i = (i + 1) % this.N; if (n >= 40) { let lo = 1e9; for (let j = 0; j < this.N; j++) { const c = this.m[j] / this.s[j] ** 3; if (c < lo) { lo = c; i = j; } } } this.i = (i + 1) % this.N; this.p[i * 3] = this.o[i * 3] = x; this.p[i * 3 + 1] = this.o[i * 3 + 1] = y; this.p[i * 3 + 2] = this.o[i * 3 + 2] = z; this.s[i] = s; this.m[i] = m; this.b[i] = b; this.w[i] = w; this.age[i] = 0; }
+  add(x, y, z, s, m, b, w = 0) { let i = this.i, n = 0; while (this.m[i] > 0 && n++ < 40) i = (i + 1) % this.N; if (n >= 40) { let lo = 1e9; for (let j = 0; j < this.N; j++) { const c = this.m[j] / this.s[j] ** 3; if (c < lo) { lo = c; i = j; } } } this.i = (i + 1) % this.N; this.p[i * 3] = this.o[i * 3] = x; this.p[i * 3 + 1] = this.o[i * 3 + 1] = y; this.p[i * 3 + 2] = this.o[i * 3 + 2] = z; this.s[i] = s; this.m[i] = m; this.b[i] = b; this.w[i] = w; this.age[i] = 0; this.live ||= 1; }
   // tip a bucket over the side: it goes in over two seconds, with a few loose pieces of fish. A net bag of fish is left hanging under a
   // moored float, so the current draws a real trail away from one fixed place
   pour(x, z, k = 1) { this.jobs.push({ x, z, k, t: 0, n: 0 }); this.bits.push({ bag: true, at: [x, z], p: [x, 0.4, z], v: [0, -1, 0], f: [1, 0, 0], sink: 0, L: 0.7, t: 0, left: 3, drip: 0, turn: 0 }); for (let i = 0; i < 3; i++) this.bits.push({ p: [x + (this.r() - 0.5) * 1.6, 0.6 + 0.3 * i, z + (this.r() - 0.5) * 1.6], v: [0, -1, 0], f: [this.r() - 0.5, 0, this.r() - 0.5], sink: i ? 0.035 + 0.05 * this.r() : 0, L: 0.30 + 0.12 * this.r(), t: 0, turn: this.r() * 6 }); while (this.bits.length > 24) this.bits.shift(); }
@@ -45,8 +45,8 @@ export class Nose {
   // thr: faintest concentration, mol per litre. Returns the side to turn to when a decision falls (-1 left, 1 right), otherwise 0
   step(dt, now, cL, cR, thr) {
     let out = 0; const c = [this.block[0] ? 0 : cL, this.block[1] ? 0 : cR]; for (let i = 0; i < 2; i++) { this.c[i] = c[i]; this.bg[i] += (c[i] - this.bg[i]) * Math.min(1, dt / 3.5); const r = this.r[i] = c[i] / (c[i] + thr + 1.6 * this.bg[i]), was = this.on[i]; this.on[i] = r > (was ? 0.27 : 0.42); if (this.on[i]) this.last = now; if (this.on[i] && !was) { this.t[i] = now; if (!this.wait) { this.wait = now; this.first = i; } } }
-    // The first side to smell it wins, if the other follows within about half a second, or not at all. Together, or a second apart, says nothing
-    if (this.wait) { const o = 1 - this.first, gap = this.t[o] >= this.wait ? this.t[o] - this.wait : null; if (gap !== null) { this.lag = gap; out = gap >= 0.05 && gap <= 0.75 ? (this.first ? 1 : -1) : 0; this.wait = 0; } else if (now - this.wait > 0.75) { this.lag = null; out = this.first ? 1 : -1; this.wait = 0; } } if (out) this.side = out; return out;
+    // The first side to smell it wins if the other follows within about half a second. Together, or a second apart, says nothing. If the other never does, she turns to the side that did
+    if (this.wait) { const o = 1 - this.first, gap = this.t[o] >= this.wait ? this.t[o] - this.wait : null; if (gap !== null) { this.lag = gap; out = gap >= 0.05 && gap <= 0.75 ? (this.first ? 1 : -1) : 0; this.wait = 0; } else if (now - this.wait > 1.25) { this.lag = null; out = this.first ? 1 : -1; this.wait = 0; } } if (out) this.side = out; return out;
   }
   get any() { return this.on[0] || this.on[1]; }
 }

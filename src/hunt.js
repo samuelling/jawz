@@ -146,10 +146,10 @@ export class Hunt {
   // shake, then swallow in gulps. True once it is gone
   feed(dt) {
     const h = this.held, S = this.sim; if (!h) return true; this.shk = (this.shk || 0) + dt; S.n.shake = !h.bit && this.shk < 2.6 ? ss(0, 0.3, this.shk) * ss(2.6, 2.2, this.shk) : 0; if (h.bit) { if (this.shk > 0.8) this.drop(); return false; } if (this.shk < 3.0) return false; const g = this.shk - 3.0;
-    if (!S.biteT && h.eaten < 1 && g > (this.gulp ?? 0) * 1.35) { S.biteT = 0.02; this.gulp = (this.gulp ?? 0) + 1; } h.eaten = clamp(h.eaten + (S.biteT > 0.12 && S.biteT < 0.6 ? dt * 0.62 : 0), 0, 1); if (h.eaten < 1) return false; h.st = 'gone'; this.seals.splice(this.seals.indexOf(h), 1); this.held = null; this.gulp = 0; this.shk = 0; S.events.push({ k: 'ate' }); this.later = 14; return true;
+    if (!S.biteT && h.eaten < 1 && g > (this.gulp ?? 0) * 1.35) { S.biteT = 0.02; this.gulp = (this.gulp ?? 0) + 1; } h.eaten = clamp(h.eaten + (S.biteT > 0.12 && S.biteT < 0.6 ? dt * 0.62 : 0), 0, 1); if (h.eaten < 1) return false; h.st = 'gone'; this.seals.splice(this.seals.indexOf(h), 1); this.held = null; this.gulp = 0; this.shk = 0; S.events.push({ k: 'ate' }); this.later = 14; this.keen = Math.min(this.keen, 0.05); return true;       // her own spill does not send her round in circles
   }
   // ---------------- following her nose ----------------
-  chum(x, z) { this.scent.pour(x, z); this.poured = this.sim.time; this.hear(x, z); }
+  chum(x, z) { this.scent.pour(x, z); this.keen = 1; this.poured = this.sim.time; this.hear(x, z); }
   // a run of low splashes carries: she comes over for a look, and does not pin down exactly where it was
   hear(x, z) { const S = this.sim, p = S.st.p, d = hyp(x - p[0], z - p[2]); if (d > S.P.hear || S.mode !== 'roam' || this.state !== 'idle') return; const a = this.r() * 6.283, q = 3 + 5 * this.r() + d * 0.08; this.around = { p: [x, z], t: S.time }; S.way = [clamp(x + Math.cos(a) * q, -A + 6, A - 6), -4 - 2 * this.r(), clamp(z + Math.sin(a) * q, -A + 6, A - 6)]; S.wayT = 60; S.pace = 0.46; S.events.push({ k: 'heard', d }); }
   smell(dt) {
@@ -174,7 +174,7 @@ export class Hunt {
   carry(dt) {
     const s = this.held; if (!s) return; const S = this.sim, R = S.b.Rm, L = S.P.TL, F = [R[0], R[3], R[6]], U = [R[1], R[4], R[7]], r = [R[2], R[5], R[8]], m = this.mouth(), Ls = s.L ?? 1.4; s.hold += dt; const e = ss(0.0, 1.0, (s.eaten || 0) * 5), kick = Math.exp(-s.hold / 1.6) * Math.sin(s.hold * 17), a = nrm([0, 1, 2].map(i => r[i] * (1 - e) - F[i] * e * 1.0 + F[i] * 0.25 * (1 - e) * kick + U[i] * 0.12 * kick)), side = e, at = 0.10 - 0.42 * side + 0.95 * (s.eaten || 0) * side, k = Math.min(1, s.hold / 0.18);
     const q = [0, 1, 2].map(i => m[i] + a[i] * Ls * at * (1 - e) - F[i] * 0 + F[i] * (0.03 * L) + a[i] * Ls * e * (at)); for (let i = 0; i < 3; i++) { s.p[i] = s.hp[i] + (q[i] - s.hp[i]) * k; } if (k < 1) for (let i = 0; i < 3; i++) s.hp[i] += S.st.v[i] * dt; s.f = nrm([0, 1, 2].map(i => s.hf[i] * (1 - k) + a[i] * k)); let u = mad(U, s.f, -dot(U, s.f)); s.u = nrm(u); s.v = [...S.st.v]; s.ph += dt * 9 * Math.exp(-s.hold / 2); s.flap += (0.6 * Math.sin(s.ph * 2) * Math.exp(-s.hold / 2) - s.flap) * Math.min(1, dt * 10); s.tuck += (0.8 - s.tuck) * Math.min(1, dt * 5); if (s.bend) { s.bend[0] += (0.35 * Math.sin(s.ph * 1.3) * Math.exp(-s.hold / 2) - s.bend[0]) * Math.min(1, dt * 8); s.bend[1] += (-0.25 * (1 - e) - s.bend[1]) * Math.min(1, dt * 4); }
-    if (!s.tow && s.hold < 9 && m[1] < 0.2) { if ((this.drip = (this.drip ?? 0) - dt) < 0) { this.drip = 0.12; this.scent.add(m[0], Math.min(m[1], -0.1), m[2], 0.16, 0.0006, 2.6e-5, 0.01); } }
+    if (!s.tow && s.hold < 9 && m[1] < 0.2) { if ((this.drip = (this.drip ?? 0) - dt) < 0) { this.drip = 0.12; this.scent.add(m[0], Math.min(m[1], -0.1), m[2], 0.16, 0.0006, 4.6e-5, 0.01); } }
   }
   // ---------------- the decoy: a seal-shaped board on a line, towed wherever you like ----------------
   tow(x, z) { if (x === null) { this.decoy = null; return; } const D = this.decoy ??= { p: [clamp(x, -A + 4, A - 4), 0, clamp(z, -A + 4, A - 4)], v: [0, 0, 0], f: [1, 0, 0], u: [0, 1, 0], L: 1.4, tow: [x, z], bit: false, sub: 1 }; D.tow = [clamp(x, -A + 3, A - 3), clamp(z, -A + 3, A - 3)]; }
