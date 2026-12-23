@@ -1,0 +1,56 @@
+// Water in a square glass tank, as the sum of its natural modes.
+//
+// Any small motion of the surface is a mix of cosine shapes that fit between the walls, and each shape is an oscillator:
+//   d2(eta)/dt2 = -G a eta + a (g_side . x) - damping,   a = k tanh(k h),   k = pi sqrt(m2 + n2) / L
+// That is the exact linear solution for a tank of any depth: right period, right reflections, right flow underneath.
+// Tilting or shoving the tank turns gravity sideways, which drives the odd modes. Shaking it up and down changes G in
+// time, which is all it takes for Faraday's standing patterns to grow by themselves.
+// Added on top, as modelling: steep water loses energy faster, and a faint breeze keeps ripples alive.
+export class Slosh {
+  constructor(L = 20, h = 15.5, N = 96) {
+    this.L = L; this.h = h; this.N = N; const M = this.M = N * N; this.e = new Float32Array(M); this.v = new Float32Array(M); this.tex = new Float32Array(M * 4); this.k = new Float32Array(M); this.a = new Float32Array(M); this.dmp = new Float32Array(M); this.wind = new Float32Array(M); this.X = new Float32Array(N); this.cm = new Float32Array(N); this.cn = new Float32Array(N);
+    for (let m = 1; m < N; m += 2) this.X[m] = -4 * L / (m * m * Math.PI * Math.PI);                                                    // a level tilt, written in modes
+    this.noise = new Float32Array(16384); for (let i = 0; i < 16384; i++) this.noise[i] = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.28318 * Math.random());
+    this.breeze = 1; this.steep = 0; this.t = 0; this.amp = 0.2; this.G = 9.81;
+    const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.build(9.81);
+  }
+  build(G) { this.G = G;
+    const { N, L, h } = this; let s2 = 0; for (let n = 0; n < N; n++) for (let m = 0; m < N; m++) { const i = n * N + m, k = this.k[i] = Math.PI / L * Math.hypot(m, n); this.a[i] = k * Math.tanh(k * h); this.dmp[i] = i ? 0.011 + 0.020 * k ** 1.25 : 0; const k0 = 1.7, E = i ? Math.exp(-((k0 / k) ** 2) * 1.3) / (k ** 4 + 0.6) * Math.exp(-((k / 15) ** 4)) : 0; this.wind[i] = E; s2 += E * k * k / 4; }
+    for (let i = 1; i < this.M; i++) { const E = this.wind[i] * 0.0105 / s2, w2 = G * this.a[i]; this.wind[i] = Math.sqrt(Math.max(0, 4 * this.dmp[i] * w2 * E)); }                  // set so ripple slopes average about 0.1
+  }
+  // g: effective gravity in the tank frame (x, y, z); y is negative when the water wants to stay in
+  step(dt, g) {
+    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = 3, d = dt / sub; if (dt <= 0) return; const extra = Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40, bz = this.breeze * Math.sqrt(d); let S = 0;
+    for (let q = 0; q < sub; q++) {
+      let r = (Math.random() * 16384) | 0; S = 0;
+      for (let i = 1; i < M; i++) { const w = a[i]; v[i] += d * (-G * w * e[i]) + (bz ? wind[i] * bz * noise[(r + i) & 16383] : 0); v[i] *= Math.max(0, 1 - 2 * d * (dmp[i] + extra * (0.15 + 0.10 * this.k[i]))); e[i] += d * v[i]; S += this.k[i] * this.k[i] * e[i] * e[i]; }
+      for (let m = 1; m < N; m += 2) { v[m] += d * a[m] * g[0] * X[m]; v[m * N] += d * a[m * N] * g[2] * X[m]; }
+      this.steep = S / 4;
+    }
+    this.t += dt; this.coarse();
+  }
+  // a 32 by 32 look at the surface, wall to wall: highest point, and where water runs up the glass
+  coarse() {
+    const { Q, K, ct, g1, g2, H, V, e, v, N } = this; g1.fill(0); g2.fill(0); let mx = 0, small = 0;
+    for (let n = 0; n < K; n++) for (let i = 0; i < Q; i++) { let a = 0, b = 0; const o = n * N, c = i * K; for (let m = 0; m < K; m++) { a += e[o + m] * ct[c + m]; b += v[o + m] * ct[c + m]; } g1[i * K + n] = a; g2[i * K + n] = b; }
+    for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { let a = 0, b = 0; for (let n = 0; n < K; n++) { a += g1[i * K + n] * ct[j * K + n]; b += g2[i * K + n] * ct[j * K + n]; } H[j * Q + i] = a; V[j * Q + i] = b; const q = Math.abs(a); if (q > mx) mx = q; }
+    for (let n = 0; n < N; n += 3) for (let m = n < K ? K : 0; m < N; m += 3) small += e[n * N + m] ** 2; this.amp = mx + 3.5 * Math.sqrt(small * 9 / 4) + 0.02;
+  }
+  cosines(x, z, K) { const { L, cm, cn } = this, tx = Math.PI * (x / L + 0.5), tz = Math.PI * (z / L + 0.5), c = Math.cos(tx), d = Math.cos(tz); cm[0] = cn[0] = 1; cm[1] = c; cn[1] = d; for (let m = 2; m < K; m++) { cm[m] = 2 * c * cm[m - 1] - cm[m - 2]; cn[m] = 2 * d * cn[m - 1] - cn[m - 2]; } }
+  // a round push on the surface: dv metres per second at the middle, radius R
+  poke(x, z, R, dv, lift = 0) {
+    const { N, L, v, e, k } = this; this.cosines(x, z, N); const c0 = Math.PI * R * R / (L * L);
+    for (let n = 0; n < N; n++) { const cz = this.cn[n] * (n ? 2 : 1); for (let m = 0; m < N; m++) { const i = n * N + m; if (!i) continue; const f = c0 * cz * this.cm[m] * (m ? 2 : 1) * Math.exp(-k[i] * k[i] * R * R / 4); v[i] += dv * f; e[i] += lift * f; } }
+  }
+  height(x, z, K = 24) { const { N, e } = this; this.cosines(x, z, K); let s = 0; for (let n = 0; n < K; n++) { let r = 0; const o = n * N; for (let m = 0; m < K; m++) r += e[o + m] * this.cm[m]; s += r * this.cn[n]; } return s; }
+  rise(x, z, K = 16) { const { N, v } = this; this.cosines(x, z, K); let s = 0; for (let n = 0; n < K; n++) { let r = 0; const o = n * N; for (let m = 0; m < K; m++) r += v[o + m] * this.cm[m]; s += r * this.cn[n]; } return s; }
+  // water velocity below the surface, from the same modes (tank frame)
+  flow(x, y, z, out = [0, 0, 0], K = 9) {
+    const { N, L, h, v, k } = this, tx = Math.PI * (x / L + 0.5), tz = Math.PI * (z / L + 0.5); y = Math.min(y, 0.5); let u = 0, w = 0, q = 0;
+    for (let n = 0; n < K; n++) { const cz = Math.cos(n * tz), sz = Math.sin(n * tz); for (let m = 0; m < K; m++) { const i = n * N + m; if (!i || m + n > K) continue; const kk = k[i], sh = 1 - Math.exp(-2 * kk * h), up = Math.exp(kk * y), dn = Math.exp(-kk * (y + 2 * h)), C = v[i] * (up + dn) / (kk * sh), S = v[i] * (up - dn) / sh, cx = Math.cos(m * tx); u -= C * m * Math.PI / L * Math.sin(m * tx) * cz; q -= C * n * Math.PI / L * cx * sz; w += S * cx * cz; } }
+    out[0] = u; out[1] = w; out[2] = q; return out;
+  }
+  energy(G = 9.81) { let E = 0; for (let i = 1; i < this.M; i++) E += this.v[i] ** 2 / this.a[i] + G * this.e[i] ** 2; return E; }
+  // state for the graphics card: height and rate per mode
+  pack() { const { M, e, v, tex } = this; for (let i = 0, j = 0; i < M; i++, j += 4) { tex[j] = e[i]; tex[j + 1] = v[i]; } return tex; }
+}
