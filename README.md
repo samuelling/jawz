@@ -24,15 +24,15 @@ bank and trim with the pectoral fins, and keep them just short of stalling. For 
 **The hunt** (`src/hunt.js`). Nothing is a scripted scene. Eight seals swim loops from a raft. She sees one only if its contrast against the surface
 beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the time she
 could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then and feel
-the water she shoves ahead of her; one that notices in time jinks. In two hours of simulated hunting in calm water she struck 97 times and caught 43
-(44%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to that figure, so it is not a prediction.
+the water she shoves ahead of her; one that notices in time jinks. In two hours of simulated hunting in calm water she struck 102 times and caught 48
+(47%), at 4.2 m/s on average. At Seal Island, wild sharks also caught 47% (Martin 2005). How watchful the seals are was fitted to that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
 no other knowledge of where the source is. She turns to the side that smells it first if the other follows within about half a second, swims up the
 current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks,
-mostly smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 16 of 20 tries, in 3 of 20 with her
-lateral line switched off, and in 18 of 20 with one nostril plugged.
+mostly smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 16 of 20 tries, in 2 of 20 with her
+lateral line switched off, and in 19 of 20 with one nostril plugged.
 
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
 oscillator, so waves have the right speed, bounce off the glass, and drive the right flow underneath. Tilting
