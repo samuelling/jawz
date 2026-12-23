@@ -18,6 +18,8 @@ export class Director {
     const R = this.sim.hunt.raft.p, v = this.sim.st.v, hv = hyp(v[0], v[2]); let best = 1e9, az = this.cam.az;
     for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28318, x = Math.sin(a), z = Math.cos(a), out = Math.max(Math.abs(F[0] + x * D), Math.abs(F[2] + z * D)) - A + 3, t = clamp((R[0] - F[0]) * x + (R[2] - F[2]) * z, 0, D), q = hyp(F[0] + x * t - R[0], F[2] + z * t - R[2]) / (DECK * 1.6); const c = Math.abs(wrap(a - this.cam.az)) * 0.12 + (out > 0 ? 2 + out * 0.2 : 0) + 3 * Math.max(0, 1 - q) + (hv > 0.3 ? Math.abs(x * v[0] + z * v[2]) / hv * 0.6 : 0); if (c < best) { best = c; az = a; } } return az;
   }
+  // the angle that keeps the eye a given depth under the waves
+  under(F, D, dep, lo, hi) { const w = this.cam.want.az, sl = this.sim.sl, x = F[0] + Math.sin(w) * D, z = F[2] + Math.cos(w) * D, y = sl.height(F[0], F[2], 24), h = Math.max(Math.abs(x), Math.abs(z)) < A ? Math.min(y, sl.height(x, z, 24)) : y; return clamp(Math.asin(clamp((h - dep - F[1]) / D, -1, 1)), lo, hi); }
   step(dt) {
     if (!this.on) return; const { sim, cam } = this, h = sim.hunt, st = sim.st, p = st.p, f = st.f, ph = this.phase, w = cam.want, K = cam.aspect < 1 ? 1.4 : 1, was = this.shot; this.t += dt; let shot;
     const P = this.pour; if (P) { P.t += dt; shot = P.t < 2.3 ? 'splash' : 'cloud'; if (P.t > 8.5 || ph === 'bait') this.pour = null; }
@@ -30,10 +32,10 @@ export class Director {
       if (ph === 'air' || ph === 'rush' && this.eta < 0.5) rate = clamp(0.30 * Math.sqrt(9.81 / sim.g), 0.2, 1); }
     else if (shot === 'under') { az = hd + this.side * 1.35; el = 0.04; dist = 7.4; turn = 0.9; }
     else if (shot === 'chase') { el = 0.5; dist = 17; }
-    else if (shot === 'trail') { az = hd + this.side * 0.6; dist = 12.5; el = clamp(Math.asin(clamp((-1.1 - p[1]) / (dist * K), -1, 1)), -0.12, 0.42); turn = 0.55; slow = 1.8; }
-    else if (shot === 'bait') { const b = h.bait?.p ?? p, dx = b[0] - p[0], dz = b[2] - p[2], d = hyp(dx, dz); focus = this.F = [0, 1, 2].map(i => p[i] * 0.55 + b[i] * 0.45); if (d > 1.5) { const a = Math.atan2(-dx, -dz); az = a + (wrap(cam.az - a) < 0 ? -1 : 1) * 1.3; } dist = clamp(d * 0.95 + 6.5, 8, 15); el = clamp(Math.asin(clamp((-1.0 - focus[1]) / (dist * K), -1, 1)), -0.3, 0.3); turn = 0.5; slow = 1.8; }
+    else if (shot === 'trail') { az = hd + this.side * 0.6; dist = 12.5; el = this.under(p, dist * K, 1.2, -0.12, 0.42); turn = 0.55; slow = 1.8; }
+    else if (shot === 'bait') { const b = h.bait?.p ?? p, dx = b[0] - p[0], dz = b[2] - p[2], d = hyp(dx, dz); focus = this.F = [0, 1, 2].map(i => p[i] * 0.55 + b[i] * 0.45); if (d > 1.5) { const a = Math.atan2(-dx, -dz); az = a + (wrap(cam.az - a) < 0 ? -1 : 1) * 1.3; } dist = clamp(d * 0.95 + 6.5, 8, 15); el = this.under(focus, dist * K, 1.1, -0.35, 0.3); turn = 0.5; slow = 1.8; }
     else if (shot === 'splash') { focus = [P.x, 0, P.z]; dist = Math.min(cam.want.dist / K, 26); el = Math.max(0.34, Math.min(w.el, 0.8)); slow = 3; }
-    else if (shot === 'cloud') { focus = [P.x, -1.5, P.z]; dist = 8.5; el = -0.13; }
+    else if (shot === 'cloud') { focus = [P.x, sim.sl.height(P.x, P.z, 24) - 1.5, P.z]; dist = 8.5; el = this.under(focus, dist * K, 2.5, -0.5, 0.1); }
     cam.focus = focus; cam.slow = slow; this.rate = rate; w.dist = dist * K; w.el = el; if (cut && !(SMOOTH[shot] && SMOOTH[was]) && !(shot === 'climb' && was === 'stalk')) cam.cut({ az, el, dist: dist * K }); else if (turn) this.swing(az, turn, dt * Math.min(3, Math.max(1, sim.rate)));
   }
 }

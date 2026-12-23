@@ -327,5 +327,5 @@ export const SCENT_V = HEAD + `layout(location=3) in vec4 aInst; layout(location
 export const SCENT_F = HEAD + WATER + CUT + `in vec2 vQ; in vec4 vK; in vec3 vO; uniform float uSee; uniform sampler2D tG0; uniform vec2 uKt; void main(){ float d=dot(vQ,vQ); if(d>1.) discard; cut(); vec4 g=textureLod(tG0,gl_FragCoord.xy*uKt,0.); float near=smoothstep(.2,.6+vK.w,vD); if(g.g>.3&&(uFace==5)==(g.b>.5*g.g)) near*=smoothstep(-.3*vK.w,.5*vK.w,g.r/g.g+uD0-vD); if(near<=0.) discard;
   // the wisps ride with the water that carries each parcel, so neighbours that have come the same way share them
   vec3 w=vX-vO; w+=(nz(w.zx+w.y,.11,.01).rgb-.5)*1.5; float n=nz(w.xz+w.y*vec2(.8,-.5),.16,.01).r*.45+nz(w.xy*1.1+w.z*vec2(.6,.7),.43,.01).r*.35+nz(w.zy*1.2+w.x*vec2(-.5,.4),1.1,.01).g*.20; n=smoothstep(.34,.72,n);
-  if(uSee>.5){ float e=1.-d, a=e*e*(.35+.9*n)*(.030+.050*min(vK.x,3.))*near; oC=vec4(0); oG=vec4(0,0,a,0); return; }
+  if(uSee>.5){ float e=1.-d, a=e*e*(.68+.36*n)*(.030+.050*min(vK.x,3.))*near; oC=vec4(0); oG=vec4(0,0,a,0); return; }
   float ed=exp(-3.645), tau=vK.x*max(exp(-3.645*d)-ed,0.)/(1.-ed)*mix(.12+2.2*n*n,1.,smoothstep(1.2,4.,vK.w))*near, a=1.-exp(-tau); if(a<.002) discard; vec3 E=uSunE*fade(max(-vX.y,0.))*.45+skyAt(vX.y)*1.1; oC=vec4(E*mix(vec3(.30,.040,.030),vec3(.17,.012,.010),a)/PI*a,a); oG=vec4(vD*a,a,0,0); }`;

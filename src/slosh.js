@@ -4,7 +4,7 @@
 //   d2(eta)/dt2 = -G a eta + a (g_side . x) - damping,   a = k tanh(k h),   k = pi sqrt(m2 + n2) / L
 // That is the exact linear solution for a tank of any depth: right period, right reflections, right flow underneath.
 // Tilting or shoving the tank turns gravity sideways, which drives the odd modes. Shaking it up and down changes G in
-// time, which is all it takes for Faraday's standing patterns to grow by themselves.
+// time, which is all it takes for Faraday's standing patterns to grow by themselves. calm switches on wave dampers, as tow tanks have.
 // Added on top, as modelling: steep water loses energy faster, and a faint breeze keeps ripples alive. S is the size of the tank
 // against the first one, 20 m wide: times stretch with its square root, heights in proportion.
 export class Slosh {
@@ -12,7 +12,7 @@ export class Slosh {
     this.L = L; this.h = h; this.N = N; this.S = L / 20; this.sub = L > 60 ? 1 : 3; const M = this.M = N * N; this.e = new Float32Array(M); this.v = new Float32Array(M); this.tex = new Float32Array(M * 4); this.k = new Float32Array(M); this.a = new Float32Array(M); this.dmp = new Float32Array(M); this.wind = new Float32Array(M); this.X = new Float32Array(N); this.cm = new Float32Array(N); this.cn = new Float32Array(N);
     for (let m = 1; m < N; m += 2) this.X[m] = -4 * L / (m * m * Math.PI * Math.PI);                                                    // a level tilt, written in modes
     this.noise = new Float32Array(16384); for (let i = 0; i < 16384; i++) this.noise[i] = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.28318 * Math.random());
-    this.breeze = 1; this.steep = 0; this.t = 0; this.amp = 0.2; this.G = 9.81; this.gm = new Float32Array(N); this.gn = new Float32Array(N);
+    this.breeze = 1; this.calm = 0; this.still_ = 0; this.steep = 0; this.t = 0; this.amp = 0.2; this.G = 9.81; this.gm = new Float32Array(N); this.gn = new Float32Array(N);
     const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.over = new Float32Array(4 * Q); this.lost = 0; this.refill = 1 / 25; this.xe = new Float32Array(Q * Q); this.xv = new Float32Array(Q * Q); this.s1 = new Float32Array(Q * K); this.s2 = new Float32Array(Q * K); this.build(9.81);
   }
   build(G) { this.G = G;
@@ -21,7 +21,7 @@ export class Slosh {
   }
   // g: effective gravity in the tank frame (x, y, z); y is negative when the water wants to stay in
   step(dt, g) {
-    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = this.sub, d = dt / sub, S0 = this.S; if (dt <= 0) return; const extra = (Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40 + Math.max(0, this.amp / S0 - 3.4) * 1.2) * Math.sqrt(G / 9.81 / S0), bz = this.breeze * Math.sqrt(d); let S = 0;
+    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = this.sub, d = dt / sub, S0 = this.S; if (dt <= 0) return; const extra = (Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40 + Math.max(0, this.amp / S0 - 3.4) * 1.2) * Math.sqrt(G / 9.81 / S0) + 0.85 * (this.still_ += (this.calm - this.still_) * Math.min(1, dt / 1.5)), bz = this.breeze * Math.sqrt(d); let S = 0;
     for (let q = 0; q < sub; q++) {
       let r = (Math.random() * 16384) | 0; S = 0;
       for (let i = 1; i < M; i++) { const w = a[i]; v[i] += d * (-G * w * e[i]) + (bz ? wind[i] * bz * noise[(r + i) & 16383] : 0); v[i] *= Math.max(0, 1 - 2 * d * (dmp[i] + extra * (0.15 + 0.10 * this.k[i] * S0))); e[i] += d * v[i]; S += this.k[i] * this.k[i] * e[i] * e[i]; }
