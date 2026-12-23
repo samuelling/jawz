@@ -4,7 +4,7 @@ A great white shark in a 20 metre glass cube of sea water, simulated from muscle
 
 Live at https://linglab.org/jawz/
 
-![The tank after a shove, up close, at night, and a leap in Moon gravity](preview.jpg)
+![Water going over the side after a shove, her up close, the same wave at night, a leap in Moon gravity, peeled to muscle, and her glowing wake](preview.jpg)
 
 Drag the tank and 6,400 tonnes of water swing at their own pace. Shove it and some of that goes over the side. Zoom from the far end of the hall,
 through the glass, to her eye. Steer her, change gravity, make her leap, peel her to muscle, bone and
