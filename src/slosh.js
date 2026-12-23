@@ -12,7 +12,7 @@ export class Slosh {
     for (let m = 1; m < N; m += 2) this.X[m] = -4 * L / (m * m * Math.PI * Math.PI);                                                    // a level tilt, written in modes
     this.noise = new Float32Array(16384); for (let i = 0; i < 16384; i++) this.noise[i] = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.28318 * Math.random());
     this.breeze = 1; this.steep = 0; this.t = 0; this.amp = 0.2; this.G = 9.81;
-    const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.over = new Float32Array(4 * Q); this.lost = 0; this.xe = new Float32Array(Q * Q); this.xv = new Float32Array(Q * Q); this.s1 = new Float32Array(Q * K); this.s2 = new Float32Array(Q * K); this.build(9.81);
+    const Q = this.Q = 32, K = this.K = 28; this.ct = new Float32Array(Q * K); for (let i = 0; i < Q; i++) for (let m = 0; m < K; m++) this.ct[i * K + m] = Math.cos(m * Math.PI * i / (Q - 1)); this.g1 = new Float32Array(Q * K); this.g2 = new Float32Array(Q * K); this.H = new Float32Array(Q * Q); this.V = new Float32Array(Q * Q); this.over = new Float32Array(4 * Q); this.lost = 0; this.refill = 1 / 25; this.xe = new Float32Array(Q * Q); this.xv = new Float32Array(Q * Q); this.s1 = new Float32Array(Q * K); this.s2 = new Float32Array(Q * K); this.build(9.81);
   }
   build(G) { this.G = G;
     const { N, L, h } = this; let s2 = 0; for (let n = 0; n < N; n++) for (let m = 0; m < N; m++) { const i = n * N + m, k = this.k[i] = Math.PI / L * Math.hypot(m, n); this.a[i] = k * Math.tanh(k * h); this.dmp[i] = i ? 0.011 + 0.020 * k ** 1.25 : 0; const k0 = 1.7, E = i ? Math.exp(-((k0 / k) ** 2) * 1.3) / (k ** 4 + 0.6) * Math.exp(-((k / 15) ** 4)) : 0; this.wind[i] = E; s2 += E * k * k / 4; }
@@ -20,7 +20,7 @@ export class Slosh {
   }
   // g: effective gravity in the tank frame (x, y, z); y is negative when the water wants to stay in
   step(dt, g) {
-    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = 3, d = dt / sub; if (dt <= 0) return; const extra = Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40 + Math.max(0, this.amp - 2.7) * 1.4, bz = this.breeze * Math.sqrt(d); let S = 0;
+    const { N, M, e, v, a, X, dmp, wind, noise } = this, G = -g[1], sub = 3, d = dt / sub; if (dt <= 0) return; const extra = (Math.max(0, this.steep - 0.035) * 9 + Math.max(0, this.steep - 0.12) * 40 + Math.max(0, this.amp - 3.4) * 1.2) * Math.sqrt(G / 9.81), bz = this.breeze * Math.sqrt(d); let S = 0;
     for (let q = 0; q < sub; q++) {
       let r = (Math.random() * 16384) | 0; S = 0;
       for (let i = 1; i < M; i++) { const w = a[i]; v[i] += d * (-G * w * e[i]) + (bz ? wind[i] * bz * noise[(r + i) & 16383] : 0); v[i] *= Math.max(0, 1 - 2 * d * (dmp[i] + extra * (0.15 + 0.10 * this.k[i]))); e[i] += d * v[i]; S += this.k[i] * this.k[i] * e[i] * e[i]; }
@@ -39,7 +39,7 @@ export class Slosh {
   // Water standing higher than the glass runs over it, at the rate of flow over a weir: q = 0.385 sqrt(2 G) head^1.5 per metre
   // of rim. What leaves takes its height, its share of the motion and its volume with it; the tank is topped up again slowly.
   spill(dt, rim) {
-    const { Q, K, ct, H, V, over, xe, xv, s1, s2, e, v, N, L } = this, c = 0.385 * Math.sqrt(2 * this.G), dx = L / (Q - 1); over.fill(0); if (e[0] < 0) e[0] *= 1 - dt / 25; let any = 0;
+    const { Q, K, ct, H, V, over, xe, xv, s1, s2, e, v, N, L } = this, c = 0.385 * Math.sqrt(2 * this.G), dx = L / (Q - 1); over.fill(0); if (e[0] < 0) e[0] *= 1 - dt * this.refill; let any = 0;
     for (let w = 0; w < 4; w++) for (let i = 0; i < Q; i++) { const a = w < 2 ? i * Q + (w ? 0 : Q - 1) : (w > 2 ? 0 : Q - 1) * Q + i, h = H[a] - rim; if (h <= 0.02) continue; if (!any++) { xe.fill(0); xv.fill(0); } const q = c * h ** 1.5, dh = Math.min(q * dt / dx, 0.5 * h), f = dh / (h + 0.4), b = a + (w < 2 ? (w ? 1 : -1) : (w > 2 ? Q : -Q)); over[w * Q + i] = dh * dx / dt; xe[a] += dh; xe[b] += dh * 0.5; xv[a] += V[a] * f; xv[b] += V[b] * f * 0.5; }
     if (!any) return 0; const E = i => i === 0 || i === Q - 1 ? 0.5 : 1; let vol = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const k = E(i) * E(j), a = j * Q + i; xe[a] *= k; xv[a] *= k; vol += xe[a] * dx * dx; }
     for (let j = 0; j < Q; j++) for (let m = 0; m < K; m++) { let a = 0, b = 0; for (let i = 0; i < Q; i++) { const x = ct[i * K + m]; a += xe[j * Q + i] * x; b += xv[j * Q + i] * x; } s1[j * K + m] = a; s2[j * K + m] = b; }
