@@ -1,5 +1,6 @@
 // Page logic: one step at a time along the bottom, a workshop drawer for every number, and hands on the tank.
-import { Sim, A, H, RIM } from './sim.js';
+import { Sim, A, H, RIM, RS } from './sim.js';
+import { SC } from './dim.js';
 import { View, mulR, mulT } from './view.js';
 import { Life } from './life.js';
 import { Camera } from './camera.js';
@@ -8,8 +9,8 @@ import { PARAMS, defaults } from './params.js';
 import { massOf } from './body.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), base = new URL('../assets', import.meta.url).href;
-const look = { day: 1, tint: 1, murk: 0.026, dust: 0.0030, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.30, 0.070, 0.019] };
-const sim = new Sim(), cam = new Camera(), snd = new Sound(); let view, life, last = 0, scale = 1, tool = 'look';
+const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0006, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
+const sim = new Sim({}, { modes: low || test ? 96 : 144, seed: test ? 5 : undefined }), cam = new Camera(), snd = new Sound(); let view, life, last = 0, scale = 1, tool = 'look';
 const api = window.app = { sim, look, cam, snd };
 
 // ---------------- running ----------------
@@ -26,7 +27,7 @@ api.run = (s, d = 1 / 60) => { for (let t = 0; t < s; t += d) frame(d); }; api.d
 // ---------------- steps ----------------
 const press = (t, on, o = {}) => el('button', { className: 'b' + (o.quiet ? ' q' : ''), textContent: t, onclick: on }), toggle = (t, get, set, o = {}) => { const b = press(t, () => { set(!get()); b.setAttribute('aria-pressed', get()); }, { quiet: true, ...o }); b.setAttribute('aria-pressed', get()); return b; };
 const dial = (min, max, step, val, fmt, on, ticks = []) => { const out = el('output', { textContent: fmt(val) }), r = el('input', { type: 'range', min, max, step, value: val }), pos = v => `calc(6px + ${(v - min) / (max - min)} * (100% - 12px))`; const go = v => { r.value = v; out.textContent = fmt(+v); on(+v); }; r.oninput = () => go(r.value); const d = el('div', { className: 'dial' }, out, r); r.setAttribute('aria-label', fmt(val)); if (ticks.length) { const t = el('div', { className: 'ticks' }); for (const [n, v] of ticks) { const b = el('button', { textContent: n, onclick: () => go(v) }); b.style.left = pos(v); t.append(b); } d.append(t); } d.go = go; return d; };
-const period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / (2 * A) * Math.tanh(Math.PI * H / (2 * A))), near = () => cam.go({ dist: sim.P.TL * 1.9, el: 0.10 }), far = () => cam.go({ dist: innerWidth < innerHeight ? 92 : 56, el: 0.075 });
+const period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / (2 * A) * Math.tanh(Math.PI * H / (2 * A))), near = () => cam.go({ dist: sim.P.TL * 1.9, el: 0.10 }), far = () => cam.go({ dist: innerWidth < innerHeight ? 440 : 270, el: 0.075 });
 // a shove that sends the first wave toward whoever is watching
 const heave = (k = 1.35, tip = 0.12) => { const t = cam.az + (Math.random() < 0.5 ? -1 : 1) * (0.3 + 0.7 * Math.random()); sim.shove(Math.sin(t) * k, Math.cos(t) * k, tip); };
 const setG = g => sim.setG(g), gS = v => 0.5 * Math.pow(60, v), gI = g => Math.log(g / 0.5) / Math.log(60);
@@ -82,7 +83,7 @@ function lay() { const w = innerWidth, h = innerHeight, small = w <= 760, bare =
 
 // ---------------- go ----------------
 try {
-  view = api.view = new View(canvas, test ? { caus: 512, cgrid: 160, steps: 10 } : low ? { caus: 512, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: +(q.get('plank') || 128) } : low ? { plank: 128, fish: 140, drops: 3500 } : {}); life.vis.set([18.6, 1.2, -Math.PI / 2 + 0.12, 0, 16.9, 0.1, -Math.PI / 2 - 0.1, 0]);
+  view = api.view = new View(canvas, test ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 12 } : low ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: +(q.get('plank') || 128) } : low ? { plank: 128, fish: 140, drops: 3500 } : {}); life.vis.set([A + 9.6, 1.2, -Math.PI / 2 + 0.12, 0, A + 8.1, 0.1, -Math.PI / 2 - 0.1, 0]);
   const W = $('#wait'); await new Promise(r => setTimeout(r, 30)); await Promise.all([view.load(base, n => W.style.setProperty('--p', n / 7)), life.load(base)]); W.style.setProperty('--p', 1); for (const k in view.P) view.G.finish(view.P[k]);
   label(); lay(); far(); cam.dist = cam.want.dist * 1.35; cam.auto = 0.035; if (test) sim.shove(0.95, 0.35, 0.08); else setTimeout(() => sim.shove(Math.sin(cam.az + 0.5) * 1.3, Math.cos(cam.az + 0.5) * 1.3, 0.12), 700); step('look'); window.ready = true; document.body.classList.add('on'); setTimeout(() => $('#wait').remove(), 1500);
 } catch (e) { window.fail = String(e.message || e); console.error(e); $('#wt').textContent = `The tank would not start. ${window.fail.split('\n')[0]} Try a recent Chrome, Safari or Firefox on a computer with a graphics card.`; document.body.classList.remove('on'); }

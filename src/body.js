@@ -52,7 +52,7 @@ export class Body {
       // lamnid layout: force is made in the thick part of the body and carried back by tendons, so a hinge feels the muscle about 0.17 L ahead of it
       const sm = Math.max(Math.min(s, 0.42), s - 0.17), am = prof.a(sm) * L * P.girth, bm = prof.d(sm) / 2 * L * P.girth; this.Tmax[j] = P.stress * 1000 * 0.34 * Math.PI * am * bm * this.arm[j];
     }
-    this.k[NJ - 1] = P.tailK * RHO * t.S * t.c * 1.0; for (let j = 0; j < NJ; j++) this.cd[j] = P.loss * this.k[j] / (2 * Math.PI * 1.0); this.cd[NJ - 1] *= 0.6;
+    this.k[NJ - 1] = P.tailK * RHO * t.S * t.c * 1.0; for (let j = 0; j < NJ; j++) this.cd[j] = P.loss * this.k[j] / (2 * Math.PI); this.cd[NJ - 1] *= 0.6;
     this.Wsub = this.mass * G * P.sink / (1 + P.sink); const pS = this.fins.pecR.S * 2, CLa = 2 * Math.PI * 2.9 / 4.9, xcm = -(lk.reduce((t, l) => t + l.m * l.sc, 0) / m0 - EDGE[1]) * L, arm = this.fins.pecR.x + 0 - xcm; this.pecC = 0.5 * RHO * pS * CLa * Math.cos(dihed) * arm;          // pitching moment per radian of fin, at 1 m/s
     this.munk = 0.72 * lk.reduce((t, l) => t + l.ay, 0) * 0.9; this.Ipitch = lk.reduce((t, l) => t + (l.m + l.ay) * ((l.sc - EDGE[1]) * L + xcm) ** 2 + l.Iy, 0); this.pecL = 0.5 * RHO * pS * CLa * Math.cos(dihed);
   }
@@ -131,10 +131,10 @@ export class Body {
     const F = this.fins; foil(F.pecR, this.pec[1]); foil(F.pecL, this.pec[0]); foil(F.dorsal, 0); foil(F.pelvic, P.pelvicSet * Math.PI / 180); foil(F.rear, 0); foil(F.keel, 0); foil(F.aft, 0);
     const tl = this.tailFoil ??= { li: NL - 1, z: 0, y: 0, hand: 0, up: 0 }; tl.x = this.tail.x; tl.S = this.tail.S; tl.AR = this.tail.AR; this.thrust = foil(tl, 0, true);
     // ---- hinges: muscle, tissue, limits ----
-    let pw = 0;
+    let pw = 0; const soft = 1 / clamp(this.beat, 0.3, 4);                          // tissue loses a set share of its stretch energy each cycle, fast or slow, so its damping falls as the beat quickens
     for (let j = 0; j < NJ; j++) {
       const a = this.actR[j] - this.actL[j], act = Math.max(this.actR[j], this.actL[j]), short = Math.sign(a) * this.dth[j] * this.arm[j] / (0.09 * this.TL), x = short / P.vmax; const fv = x >= 0 ? Math.max(0, (1 - x) / (1 + 3.3 * x)) : Math.min(1.45, 1 - 2.2 * x);   // Hill: a shortening muscle pulls less
-      const T = a * this.Tmax[j] * fv + this.bias[j] * this.Tmax[j], kt = this.k[j] * (j === NJ - 1 ? 1 : P.slack + (1 - P.slack) * this.tone), kk = kt * (1 + P.cocon * act), kp = j === NJ - 1 ? this.k[j] : this.k[j] * P.slack, cdj = this.cd[j] * kt / this.k[j], th = this.th[j], lim = 0.34; const over = Math.abs(th) > lim ? (Math.abs(th) - lim) * Math.sign(th) : 0; this.tau[j] = T; this.w0[j] = T - (kk - kp) * th;
+      const T = a * this.Tmax[j] * fv + this.bias[j] * this.Tmax[j], kt = this.k[j] * (j === NJ - 1 ? 1 : P.slack + (1 - P.slack) * this.tone), kk = kt * (1 + P.cocon * act), kp = j === NJ - 1 ? this.k[j] : this.k[j] * P.slack, cdj = this.cd[j] * kt / this.k[j] * soft, th = this.th[j], lim = 0.34; const over = Math.abs(th) > lim ? (Math.abs(th) - lim) * Math.sign(th) : 0; this.tau[j] = T; this.w0[j] = T - (kk - kp) * th;
       Q[6 + j] += T - kk * (th + dt * this.dth[j]) - cdj * this.dth[j] - 6 * this.k[j] * over; M[(6 + j) * ND + 6 + j] += dt * cdj + dt * dt * (kk + (over ? 6 * this.k[j] : 0));
     }
     // ---- solve M u' = Q by Cholesky ----

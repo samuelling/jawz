@@ -8,10 +8,10 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 export class Nerve {
   constructor(body, P) { this.b = body; this.P = P; this.g = new Float64Array(N_JOINTS); this.gb = new Float64Array(N_JOINTS); this.reset(); }
-  reset() { this.phase = 0; this.f = this.P.fRest; this.drive = 0.02; this.amp = 0; this.I = this.J = this.Iy = this.Jy = this.Ib = this.Jb = this.bend = this.big = this.bst = 0; this.burstOn = false; this.turn = 0; this.effort = 0; this.glide = 0; this.want = [1, 0, 0]; this.pTrim = 0.05; this.rollWant = 0; this.shape(); }
-  shape() { const P = this.P; for (let j = 0; j < N_JOINTS; j++) { const s = JOINTS[j]; this.g[j] = Math.exp(-(((s - P.where) / P.spread) ** 2)); this.gb[j] = Math.exp(-(((s - 0.50) / 0.24) ** 2)); } this.g[N_JOINTS - 1] = P.tailPull; this.fTop = P.fMax * (P.TL / 4) ** -0.6; this.fLow = P.fRest * (P.TL / 4) ** -0.6; }
+  reset() { this.phase = 0; this.f = this.P.fRest; this.drive = 0.02; this.amp = 0; this.I = this.J = this.Iy = this.Jy = this.Ib = this.Jb = this.bend = this.big = this.bst = this.side = this.tip = 0; this.burstOn = false; this.turn = 0; this.effort = 0; this.glide = 0; this.shake = 0; this.shT = 0; this.want = [1, 0, 0]; this.pTrim = 0.05; this.rollWant = 0; this.shape(); }
+  shape() { const P = this.P; for (let j = 0; j < N_JOINTS; j++) { const s = JOINTS[j]; this.g[j] = Math.exp(-(((s - P.where) / P.spread) ** 2)); this.gb[j] = Math.exp(-(((s - 0.50) / 0.24) ** 2)); } this.ld = JOINTS.map(s => P.frontLead * Math.max(0, 1 - s / 0.55)); for (let j = 0; j < N_JOINTS; j++) this.g[j] *= 1 + (P.frontPull - 1) * Math.max(0, 1 - JOINTS[j] / 0.55); this.g[N_JOINTS - 1] = P.tailPull; this.fTop = P.fMax * (P.TL / 4) ** -0.6; this.fLow = P.fRest * (P.TL / 4) ** -0.6; }
   // activity on one side of the cord at body position s: a burst about a third of the cycle long
-  burst(s, side) { const x = this.phase - 2 * Math.PI * (s - 0.25) / this.P.waveL + (side < 0 ? Math.PI : 0); return Math.max(0, (Math.sin(x) - 0.12) / 0.88); }
+  burst(s, side) { const x = this.phase - 2 * Math.PI * (s - 0.25) / this.P.waveL + this.P.frontLead * Math.max(0, 1 - s / 0.55) + (side < 0 ? Math.PI : 0); return Math.max(0, (Math.sin(x) - 0.12) / 0.88); }
   level(s, side) { const P = this.P, e = Math.exp(-(((s - P.where) / (P.spread * 1.6)) ** 2)); return clamp(this.burst(s, side) * this.drive * (0.25 + 0.75 * e) + Math.max(0, side * this.turn) * 0.5, 0, 1.2); }
   step(dt) {
     const { b, P } = this, st = b.state(), U = Math.max(st.U, 0.15), e = clamp(this.effort, 0, 1), swim = 1 - clamp(this.glide, 0, 1);
@@ -21,7 +21,9 @@ export class Nerve {
     this.I += (2 * lat * Math.sin(this.phase) - this.I) * w; this.J += (2 * lat * Math.cos(this.phase) - this.J) * w; this.amp = 2 * Math.hypot(this.I, this.J);
     const goal = P.ampl * 0.66 * swim * (1 + (P.burstAmp - 1) * this.bst), err = (goal - this.amp) / Math.max(goal, 0.02), big = this.big; this.drive = clamp(this.drive * (1 + clamp(err, -1.2, 1.2) * dt * (0.9 + 2.2 * this.f) * (1 - big)), Math.max(0.004, 0.45 * big * e) * swim, 1 - 0.5 * big); if (swim < 0.5) this.drive *= 1 - Math.min(1, dt * 3);
     // steering, all in the animal's own frame
-    const d = b.inv(this.want), yawRaw = Math.atan2(d[2], d[0]) + psi, pitErr = Math.atan2(d[1], Math.hypot(d[0], d[2])), upB = b.inv([0, 1, 0]), roll = -Math.atan2(upB[2], upB[1]), W = b.W;
+    const d = b.inv(this.want), hi = clamp((Math.abs(d[1]) - 0.5) / 0.25, 0, 1), side = Math.asin(clamp(d[2], -1, 1)), yaw0 = Math.atan2(d[2], d[0]), pit0 = Math.atan2(d[1], Math.hypot(d[0], d[2])), pit1 = Math.atan2(d[1], d[0]);
+    // something well above or below is reached by pitching toward it, looping if need be; anything else by turning first
+    const aside = Math.abs(d[2]) / Math.max(1e-6, Math.hypot(d[1], d[2])), hj = hi * (1 - (this.tip || 0) * clamp((aside - 0.45) / 0.35, 0, 1)), yawRaw = yaw0 + (side - yaw0) * hj + psi, pitErr = pit0 + (pit1 - pit0) * hj, upB = b.inv([0, 1, 0]), roll = -Math.atan2(upB[2], upB[1]), W = b.W;
     // her head sways with every beat; a copy of the motor rhythm predicts that sway and subtracts it, so she steers on the rest
     if (Math.abs(yawRaw) < 0.8) { this.Iy += (2 * yawRaw * Math.sin(this.phase) - this.Iy) * w * 0.7; this.Jy += (2 * yawRaw * Math.cos(this.phase) - this.Jy) * w * 0.7; } const sw = clamp(Math.hypot(this.Iy, this.Jy), 0, 0.16) / Math.max(Math.hypot(this.Iy, this.Jy), 1e-6), yawErr = yawRaw - (this.Iy * Math.sin(this.phase) + this.Jy * Math.cos(this.phase)) * sw;
     // turning: muscles on one side pull until stretch says the body has bent as far as asked
@@ -35,11 +37,15 @@ export class Nerve {
     const vb = b.inv(st.v), fb = b.fl, alpha = Math.atan2(-(vb[1] - fb[4]), Math.max(vb[0] - fb[3], 0.2)), U2 = Math.max(U * U, 0.25), steep = Math.hypot(upB[1], upB[2]), hold = Math.max(0, upB[1]) * (P.sink / 0.015) * (P.TL / 4) / Math.max(U2, 0.5) / P.pec * b.gm / 9.81, aT = 0.061 * hold, dT = 0.069 * hold;
     const vh = Math.hypot(st.v[0], st.v[2]), path = Math.atan2(this.want[1], Math.hypot(this.want[0], this.want[2])) - Math.atan2(st.v[1], Math.max(vh, 0.05)); this.pTrim = clamp(this.pTrim + dt * 0.10 * U * clamp(path, -0.25, 0.25) * (Math.abs(pitErr) < 0.4 ? 1 : 0), -0.20, 0.20);
     const col = dT + P.agility * (1.7 * clamp(pitErr + aT + this.pTrim, -0.55, 0.55) - 0.36 * W[2] * b.TL / U) + 0.30 * clamp(alpha - aT, -0.3, 0.3);
-    this.rollWant = clamp(yawErr * (0.08 + 0.15 * U), -0.65, 0.65) * clamp(steep * 1.6 - 0.35, 0, 1);
-    const rollErr = steep > 0.15 ? Math.atan2(Math.sin(this.rollWant - roll), Math.cos(this.rollWant - roll)) * clamp(steep * 1.5 - 0.15, 0, 1) : 0, dif = clamp(P.agility * (0.85 * rollErr - 0.14 * W[0] * b.TL / U), -0.45, 0.45), lim = 0.55, c0 = clamp(col, -lim, lim), room = lim + 0.05 - Math.abs(c0) * 0.55;
+    // the fins alone pull her up or down in a wide arc; her body bends far more sharply, but only sideways. So for a steep change of course she
+    // rolls until the way she wants to go lies to one side, and bends into it
+    const climb = Math.asin(clamp(this.want[1], -1, 1)) - Math.asin(clamp(st.f[1], -1, 1)), tip = clamp((Math.abs(climb) - 0.40) / 0.45, 0, 1) * clamp((U - 1.6) / 0.6, 0, 1); if (tip < 0.05) this.side = 0; else if (!this.side) this.side = Math.sign(Math.abs(d[2]) > 0.12 ? d[2] : -roll || 1); this.tip = tip;
+    this.rollWant = clamp(yawErr * (0.08 + 0.15 * U), -0.65, 0.65) * clamp(steep * 1.6 - 0.35, 0, 1) * (1 - 0.8 * this.big * clamp((2.6 - U) / 0.8, 0, 1));      // a slow tight turn is made flat: banked, it would drop her nose
+    let rollErr = steep > 0.15 ? Math.atan2(Math.sin(this.rollWant - roll), Math.cos(this.rollWant - roll)) * clamp(steep * 1.5 - 0.15, 0, 1) : 0; if (tip) rollErr += (clamp(-this.side * Math.atan2(d[1], Math.max(0.02, d[2] * this.side)), -1.6, 1.6) - rollErr) * tip; const dif = clamp(P.agility * (0.85 * rollErr - 0.14 * W[0] * b.TL / U), -0.45 - 0.1 * tip, 0.45 + 0.1 * tip), lim = 0.55, c0 = clamp(col * (1 - 0.8 * tip), -lim, lim), room = lim + 0.05 - Math.abs(c0) * 0.55;
     // a stalled fin is all drag: hold each one just short of the angle where the flow lets go
     const cap = (v, i, f) => { const c = clamp(b.pec[i] - (f.al || 0), -lim, lim), w = U > 0.35 ? 0.33 : 2; return clamp(clamp(v, c - w, c + w), -lim, lim); }; b.pecCmd[0] = cap(c0 + clamp(dif, -room, room), 0, b.fins.pecL); b.pecCmd[1] = cap(c0 - clamp(dif, -room, room), 1, b.fins.pecR); this.alpha = alpha;
-    for (let j = 0; j < N_JOINTS; j++) { const s = JOINTS[j]; let r = this.burst(s, 1), l = this.burst(s, -1); if (j === N_JOINTS - 1) { const xx = this.phase - 2 * Math.PI * (s - 0.25) / P.waveL + P.tailLead; r = Math.max(0, Math.sin(xx)); l = Math.max(0, -Math.sin(xx)); } b.actR[j] = r * this.drive * this.g[j]; b.actL[j] = l * this.drive * this.g[j]; b.bias[j] = this.turn * this.gb[j]; }
+    this.shT += dt; const shk = this.shake * 0.55 * Math.sin(2 * Math.PI * 1.5 * (P.TL / 4) ** -0.6 * this.shT);            // tearing at a catch: both sides pulling hard in turn, far slower than a tailbeat
+    for (let j = 0; j < N_JOINTS; j++) { const s = JOINTS[j]; let r = this.burst(s, 1), l = this.burst(s, -1); if (j === N_JOINTS - 1) { const xx = this.phase - 2 * Math.PI * (s - 0.25) / P.waveL + P.tailLead; r = Math.max(0, Math.sin(xx)); l = Math.max(0, -Math.sin(xx)); } b.actR[j] = r * this.drive * this.g[j]; b.actL[j] = l * this.drive * this.g[j]; b.bias[j] = (this.turn + shk) * this.gb[j]; }
     this.st = st; this.roll = roll; this.yawErr = yawErr; this.pitErr = pitErr; return st;
   }
 }

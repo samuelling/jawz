@@ -2,7 +2,7 @@
 import { makeGL } from './gl.js';
 import * as S from './glsl.js';
 import { loadMesh, coarser } from './mesh.js';
-const { A, H, RIM, GT, BASE, HC, HW, AP } = S.DIM, NS = 49, NW = 1.333, TIR = 0.6593;
+const { A, H, RIM, GT, BASE, HC, HW, AP } = S.DIM, { SC, LT, NRIP } = S, NS = 49, NW = 1.333, TIR = 0.6593;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // matrices are column-major, tank to world
 export const mulR = (R, v) => [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
@@ -13,13 +13,13 @@ export function onFace(X, f, cam) { const n = FN[f], c = f === 5 ? 0 : A, Dc = M
 
 export class View {
   constructor(canvas, o = {}) {
-    this.canvas = canvas; this.o = { modes: 96, wave: 256, caus: 1024, cgrid: 256, steps: 14, samples: 4, vol: 0.5, ...o }; const G = this.G = makeGL(canvas), { gl } = G, N = this.o.modes, W = this.o.wave;
+    this.canvas = canvas; this.o = { modes: 144, wave: 384, foam: 640, caus: 1024, cgrid: 256, fine: 512, steps: 16, samples: 4, vol: 0.5, ...o }; const G = this.G = makeGL(canvas), { gl } = G, N = this.o.modes, W = this.o.wave;
     this.tE = G.texture(N, N, 'rgba32f', { filter: 'nearest' }); this.wA = G.target(W, N, [G.full ? 'rgba32f' : 'rgba16f'], { filter: 'nearest' }); this.wB = G.target(W, W, ['rgba16f'], { wrap: 'mirror' });
-    this.foam = [0, 1].map(() => G.target(W, W, ['rgba16f'], { wrap: 'mirror' })); const C = this.o.caus * 2; this.cA = G.target(C, C, ['r16f'], { mips: true }); this.cB = G.target(C, C, ['r16f']); this.sh = G.target(1024, 1024, ['r8'], { depth: 'texture' });
+    this.foam = [0, 1].map(() => G.target(this.o.foam, this.o.foam, ['rgba16f'], { wrap: 'mirror' })); const C = this.o.caus, F = this.o.fine; this.cA = G.target(C, C, ['rgba16f'], { mips: true, wrap: 'mirror' }); this.cB = G.target(C, C, ['rgba16f'], { wrap: 'mirror' }); this.dA = G.target(F, F, ['rgba16f'], { mips: true, wrap: 'repeat' }); this.dB = G.target(F, F, ['rgba16f'], { wrap: 'repeat' }); this.rip = G.target(384, 384, ['rgba16f'], { mips: true, wrap: 'repeat' }); this.rw = ripples(); this.sh = G.target(1024, 1024, ['r8'], { depth: 'texture' });
     this.noise = G.texture(512, 512, 'rgba8', { wrap: 'repeat', mips: true, data: noiseTex(512), an: 4 }); this.black = G.texture(1, 1, 'rgba8', { data: new Uint8Array([128, 0, 128, 255]) });
     const g = this.o.cgrid, idx = new Uint32Array((g - 1) * (g - 1) * 6); let k = 0; for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i; idx[k++] = a; idx[k++] = a + 1; idx[k++] = a + g; idx[k++] = a + 1; idx[k++] = a + g + 1; idx[k++] = a + g; } this.grid = G.mesh([{ data: new Uint8Array(g * g), size: 1 }], idx);
     const P = this.P = {}, add = (n, v, f) => P[n] = G.program(n, v, f);
-    add('waveA', S.VFULL, S.WAVE_A(N)); add('waveB', S.VFULL, S.WAVE_B(N)); add('foam', S.VFULL, S.FOAM); add('caus', S.CAUS_V, S.CAUS_F); add('blur', S.VFULL, S.BLUR_F); add('shadow', S.SHADOW_V(NS), S.SHADOW_F); add('shark', S.SHARK_V(NS), S.SHARK_F); add('bone', S.SHARK_V(NS), S.BONE_F); add('volume', S.VFULL, S.VOLUME); add('comp', S.VFULL, S.COMPOSITE); add('down', S.VFULL, S.POST_DOWN); add('up', S.VFULL, S.POST_UP); add('final', S.VFULL, S.FINAL); add('aa', S.VFULL, S.AA);
+    add('waveA', S.VFULL, S.WAVE_A(N)); add('waveB', S.VFULL, S.WAVE_B(N)); add('foam', S.VFULL, S.FOAM); add('caus', S.CAUS_V, S.CAUS_F); add('blur', S.VFULL, S.BLUR_F); add('ripple', S.VFULL, S.RIPPLE); add('shadow', S.SHADOW_V(NS), S.SHADOW_F); add('shark', S.SHARK_V(NS), S.SHARK_F); add('bone', S.SHARK_V(NS), S.BONE_F); add('volume', S.VFULL, S.VOLUME); add('comp', S.VFULL, S.COMPOSITE); add('down', S.VFULL, S.POST_DOWN); add('up', S.VFULL, S.POST_UP); add('final', S.VFULL, S.FINAL); add('aa', S.VFULL, S.AA);
     this.m = {}; this.fi = 0; this.scale = 1; this.lite = 0; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); this.spP = new Float32Array(NS * 3); this.spT = new Float32Array(NS * 3);
   }
   async load(base, tick = () => {}) {
@@ -37,9 +37,11 @@ export class View {
     const day = look.day, sR = nrm(look.sun ?? [0.30, 0.95, 0.12]), sA = nrm(mulT(tank.R, sR)), sinw = Math.hypot(sA[0], sA[2]) / NW, sW = nrm([sA[0] / NW, Math.sqrt(1 - sinw * sinw), sA[2] / NW]), sx = Math.sqrt(Math.max(0, 1 - (sA[1] ** 2 + sA[2] ** 2) / NW ** 2)), sS = nrm([Math.sign(sA[0]) * sx, sA[1] / NW, sA[2] / NW]);
     const nt = look.night || 0, e = 0.0090 + day ** 1.6, warm = (1 - Math.min(1, day * 1.4)) * (1 - nt * 1.35), kS = look.kS ?? 11, kY = look.kY ?? 1, sun = [kS * e, kS * (0.964 - 0.2 * warm) * e, kS * (0.873 - 0.42 * warm) * e], sky = [1.25 * e * kY, 1.75 * e * kY, 2.5 * e * kY], uAbs = (look.abs ?? [0.28, 0.058, 0.021]).map(v => v * look.tint), sca = look.murk;
     const top = [tank.p[0] + 0, 0, tank.p[2] + 0], t = (HC - TANK_Y) / sR[1], air = [0.085 * e + 0.0004, 0.095 * e + 0.0006, 0.115 * e + 0.0011];
-    const g = [0, 1, 2].map(i => { const a = uAbs[i], b = sca, ex = Math.exp(-(a + 0.3 * b) * 6); return (sun[i] * 0.055 + sky[i] * 0.10) * b * ex / (a + 0.62 * b + 0.045) + 0.0002 + nt * (look.stirred || 0) * [0.0004, 0.0045, 0.013][i]; });
+    const g = [0, 1, 2].map(i => { const a = uAbs[i], b = sca, ex = Math.exp(-(a + 0.3 * b) * 6 * SC); return (sun[i] * 0.055 + sky[i] * 0.10) * b * ex / (a + 0.62 * b + 0.045 / SC) + 0.0002 + nt * (look.stirred || 0) * [0.0004, 0.0045, 0.013][i]; });
     return { uSunR: sR, uSunA: sA, uSunW: sW, uSunS: sS, uSunE: sun, uSkyE: sky, uSideL: [0.045 * e, 0.06 * e, 0.075 * e], uAbs, uSca: sca, uDeep: [0.0002, 0.0007, 0.0012], uApC: [top[0] + sR[0] * t, top[2] + sR[2] * t], uAirE: air, uDust: look.dust, uGlow: g, uGlowC: g, uWet: this.life?.wet ?? 0, uLampE: [1, 0.96, 0.88].map(v => v * (look.lamp ?? 0)) };
   }
+  // short waves: a random sea of them, repeating every LT metres. Longer ones carry most of the height, shorter ones most of the sparkle.
+  lap(t, G) { const w = this.rw, dt = Math.min(0.1, Math.max(0, t - (w.t ?? t))); w.t = t; for (let i = 0; i < NRIP; i++) { const k = w.q[i]; w.u[i * 4 + 3] = (w.u[i * 4 + 3] - dt * Math.sqrt(G * k + 7.2e-5 * k ** 3)) % 6.28318531; } }
   // GPU time per pass, for tuning: set view.prof = {} and read it after a second or so
   mark(name) {
     const { gl } = this.G; if (!this.prof) return; const e = this.tq ??= gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!e) return; if (this.q1) { gl.endQuery(e.TIME_ELAPSED_EXT); this.q1 = null; } this.qs ??= [];
@@ -54,8 +56,9 @@ export class View {
     this.foam.reverse(); begin(this.foam[0]); use(P.foam, { tX: this.foam[1].tex[0], tH, tN: this.noise, uDt: dt, uTime: t, uSrc: this.life?.src }); tri();
     // ---- light ----
     this.mark('caustics');
-    const Lt = this.light(look, st.tank), C = this.o.caus; if (!this.lite || !(this.fi & 1)) { begin(this.cA, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); [1.5, 4.5, 9, 15.5].forEach((d, i) => { gl.viewport((i % 2) * C, (i >> 1) * C, C, C); gl.enable(gl.SCISSOR_TEST); gl.scissor((i % 2) * C, (i >> 1) * C, C, C); use(P.caus, Lt, { tH, uD: d, uG: this.o.cgrid, uTx: 2 * A / C }); draw(this.grid); }); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
-    begin(this.cB); use(P.blur, { tX: this.cA.tex[0], uStep: [0.5 / C, 0] }); tri(); begin(this.cA); use(P.blur, { tX: this.cB.tex[0], uStep: [0, 0.5 / C] }); tri(); G.mipmap(this.cA.tex[0]); }
+    const Lt = this.light(look, st.tank), C = this.o.caus, F = this.o.fine; this.lap(t, sl.G); begin(this.rip); use(P.ripple, { uRw: this.rw.u }); tri(); G.mipmap(this.rip.tex[0]);
+    const net = (T, B, n, grid, wide, src, depths, rad, o) => { begin(T, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); depths.forEach((d, i) => { gl.colorMask(i === 0, i === 1, i === 2, i === 3); use(P.caus, Lt, { tH: src, uD: d, uG: this.o.cgrid, uTx: wide / n, uWide: wide, ...o }); draw(grid); }); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); begin(B); use(P.blur, { tX: T.tex[0], uStep: [1 / n, 0], uRad: rad }); tri(); begin(T); use(P.blur, { tX: B.tex[0], uStep: [0, 1 / n], uRad: rad }); tri(); G.mipmap(T.tex[0]); };
+    if (!this.lite || !(this.fi & 1)) net(this.cA, this.cB, C, this.grid, 2 * A, tH, [9, 25, 50, H], [0.6, 0.7, 1.1, 1.8].map(v => v * C / 1024), { uTile: false }); if (!this.lite || this.fi & 1) net(this.dA, this.dB, F, this.grid, LT, this.rip.tex[0], [1.5, 4, 10, 26], [0.6, 0.6, 0.9, 2.2].map(v => v * F / 512), { uTile: true, uRip: this.rw.k });
     // ---- her pose ----
     this.mark('shadow');
     const sp = st.spine; for (let i = 0; i < NS * 3; i++) { this.spP[i] = sp.p[i]; this.spT[i] = sp.t[i]; } const TL = st.TL, mid = [sp.p[20 * 3], sp.p[20 * 3 + 1], sp.p[20 * 3 + 2]], BR = TL * 0.62, J = st.jaw;
@@ -63,10 +66,10 @@ export class View {
     const sW = Lt.uSunW, sc = [mid[0] - sW[0] * mid[1] / sW[1], mid[2] - sW[2] * mid[1] / sW[1], TL * 0.72, 0]; begin(this.sh, true); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); use(P.shadow, rig, { uSunW: sW, uShC: sc }); if (look.shark !== false) draw(this.m.shark.lod[1]);
     // ---- the eye, in the tank's frame ----
     const R = st.tank.R, c = mulT(R, sub(cam.pos, st.tank.p)), rt = mulT(R, cam.right), up = mulT(R, cam.up), fw = mulT(R, cam.fwd), ty = Math.tan(cam.fov / 2), tx = ty * this.w / this.h; const inBox = Math.abs(c[0]) < A && Math.abs(c[2]) < A && c[1] > -H, uIn = inBox && c[1] < sl.height(c[0], c[2], 32); this.under = uIn;
-    const row = (v, k) => [v[0] * k, v[1] * k, v[2] * k, -dot(c, v) * k], r0 = row(rt, 1 / tx), r1 = row(up, 1 / ty), r2 = row(fw, 1), VP = new Float32Array([r0[0], r1[0], 0, r2[0], r0[1], r1[1], 0, r2[1], r0[2], r1[2], 0, r2[2], r0[3], r1[3], 0, r2[3]]), D0 = len(sub(mid, c)), far = D0 + 60;
+    const row = (v, k) => [v[0] * k, v[1] * k, v[2] * k, -dot(c, v) * k], r0 = row(rt, 1 / tx), r1 = row(up, 1 / ty), r2 = row(fw, 1), VP = new Float32Array([r0[0], r1[0], 0, r2[0], r0[1], r1[1], 0, r2[1], r0[2], r1[2], 0, r2[2], r0[3], r1[3], 0, r2[3]]), D0 = len(sub(mid, c)), far = D0 + 60 * SC;
     const [hx, hy] = cam.shift; for (let i = 0; i < 4; i++) { VP[i * 4] += hx * VP[i * 4 + 3]; VP[i * 4 + 1] += hy * VP[i * 4 + 3]; }
     const eye = { uCam: c, uRt: rt.map(v => v * tx), uUp: up.map(v => v * ty), uFw: fw.map((v, i) => v - hx * rt[i] * tx - hy * up[i] * ty), uVP: VP, uD0: D0, uFar: far, uIn, uPx: 2 * ty / this.h, uRes: [this.w, this.h] };
-    const base = { ...Lt, tH, tC: this.cA.tex[0], tS: this.sh.depth, tN: this.noise, uShC: sc, uAmp: sl.amp, uSlope: Math.min(1.7, Math.max(0.22, 3.2 * Math.sqrt(sl.steep))), uTime: t, uTR: new Float32Array(R), uTP: st.tank.p, tF: this.foam[0].tex[0], uFoam: look.foam ?? 1, uNight: look.night || 0, uVis: this.life?.vis ?? new Float32Array(8) };
+    const base = { ...Lt, tH, tC: this.cA.tex[0], tD: this.dA.tex[0], tR: this.rip.tex[0], uRip: this.rw.k, uPxL: eye.uPx, tS: this.sh.depth, tN: this.noise, uShC: sc, uAmp: sl.amp, uSlope: Math.min(1.7, Math.max(0.22, 3.2 * Math.sqrt(sl.steep))), uTime: t, uTR: new Float32Array(R), uTP: st.tank.p, tF: this.foam[0].tex[0], uFoam: look.foam ?? 1, uNight: look.night || 0, uVis: this.life?.vis ?? new Float32Array(8) };
     // which pictures of her can be seen: straight through each face, and mirrored in the walls beyond it
     const faces = uIn ? [0] : [...(c[0] > A ? [1] : c[0] < -A ? [2] : []), ...(c[2] > A ? [3] : c[2] < -A ? [4] : []), ...(c[1] > -sl.amp ? [5] : [])], shots = [], cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], mg = BR + 0.5;
     const unf = (cl, y = 1) => [cl[0] ? 2 * A * cl[0] - mid[0] : mid[0], mid[1] * y, cl[1] ? 2 * A * cl[1] - mid[2] : mid[2]];
@@ -74,20 +77,26 @@ export class View {
       for (const [k, a] of [[0, 0], [1, 2]]) { if (!cl[k]) continue; if (Math.abs(d[a]) > TIR + sl_) return false; const q = mad(e, sub(Y, e), (A * cl[k] - e[a]) / (Y[a] - e[a])), o = a ? 0 : 2; if (!cl[1 - k] && Math.abs(q[o]) > A + mg) return false; if (!flip && q[1] > mg) return false; } return true; };
     for (const f of faces) for (const cl of cells) if (sees(f, cl, false)) shots.push({ f, cl }); const copies = []; for (const s of shots) { const u = unf(s.cl); if (s.f === 5 && copies.length < 6) copies.push(u); } if (!copies.length) copies.push(mid);
     const flips = []; if (c[1] < sl.amp + 0.5) for (const f of faces) if (f !== 5) for (const cl of cells) if (sees(f, cl, true)) flips.push({ f, cl }); const cp2 = []; for (const s of flips) { const u = unf(s.cl); if (cp2.length < 5) cp2.push(u); }
-    const all = new Float32Array(18), list = [...copies, ...cp2].slice(0, 6); list.forEach((v, i) => all.set(v, i * 3)); const cps = { uCopy: all, uNC: list.length, uBR: BR * 1.05 };
+    const all = new Float32Array(48), list = [...copies.slice(0, 4).map(v => [...v, BR * 1.05]), ...cp2.slice(0, 3).map(v => [...v, BR * 1.05]), ...(this.life ? this.life.balls(c) : [])].slice(0, 12); list.forEach((v, i) => all.set(v, i * 4)); const cps = { uCopy: all, uNC: list.length };
     // how many metres of her one pixel covers decides how finely she is drawn
     const grain = (o, k = 1) => { const u = unf(o.cl, o.flip ? -1 : 1), px = eye.uPx * Math.max(0.5, len(sub(u, c)) - TL * 0.55) * k / TL; return px > 0.0050 ? 2 : px > 0.0011 ? 1 : 0; };
     const animal = (o, air) => { if (look.shark === false) return; const lv = grain(o, o.flip ? 2 : 1), mm = n => this.m[n].lod[lv], w = { uFace: o.f, uCell: o.cl, uFlip: o.flip ? -1 : 1, uAir: !!air }, mat = { tK: this.skin, uPeel: look.peel, uTL: TL, uGlowK: look.peel > 0 ? 1 : 0, uShow: look.peel, uFire: st.fire, uTm: t, uNight: look.night || 0, uSpd: st.speed }; if (look.peel < 1) { use(P.shark, base, eye, rig, w, mat, { uKind: 0 }); draw(mm('shark')); } if (lv === 2 && !(look.peel > 0)) return; use(P.bone, base, eye, rig, w, mat, { uKind: 1 }); draw(mm('teeth')); if (look.peel > 0) { if (look.layers.skeleton) { use(P.bone, { uKind: 1 }); draw(mm('skeleton')); } if (look.layers.muscle) { use(P.bone, { uKind: 3 }); draw(mm('muscle')); } if (look.layers.nerves) { use(P.bone, { uKind: 2 }); draw(mm('nerves')); } } };
     this.mark('direct'); begin(this.L0, true); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); for (const s of shots) animal(s); if (!uIn && mid[1] > -BR - sl.amp) animal({ f: 0, cl: [0, 0] }, true); if (this.life) this.life.draw('direct', { base, eye, shots, faces, uIn, look }); G.resolve(this.L0); this.nShots = shots.length + flips.length;
-    this.mark('mirror'); begin(this.L1, true); for (const s of flips) animal({ ...s, flip: true }); if (this.life && flips.length) this.life.draw('mirror', { base, eye, shots: flips, faces: faces.filter(f => f !== 5), uIn, look });
+    this.mark('mirror'); begin(this.L1, true); for (const s of flips) animal({ ...s, flip: true }); if (this.life && c[1] < sl.amp + 0.5) this.life.draw('mirror', { base, eye, shots: flips, faces: faces.filter(f => f !== 5), uIn, look });
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     // ---- light in the water, then the picture ----
     const lay = { tL0: this.L0.tex[0], tG0: this.L0.tex[1], tL1: this.L1.tex[0], tG1: this.L1.tex[1] };
-    this.mark('volume'); begin(this.vol); use(P.volume, base, eye, cps, lay, { uSteps: this.lite > 1 ? Math.min(9, this.o.steps) : this.o.steps, uSeed: this.fi % 64 }); tri();
+    this.mark('volume'); begin(this.vol); use(P.volume, base, eye, cps, lay, { uSteps: this.lite > 1 ? Math.min(9, this.o.steps) : this.o.steps, uBlur: 0.3, uSeed: this.fi % 64 }); tri();
     this.mark('picture'); begin(this.hdr); use(P.comp, base, eye, cps, lay, { tV: this.vol.tex[0], tPour: this.life?.pTex ?? this.black, uPour: this.life?.pour ?? [0, 1, 1, 1], uPourOn: this.life?.pOn ?? 0 }); tri();
     this.mark('post'); let src = this.hdr; this.bl.forEach((b, i) => { begin(b); use(P.down, { tX: src.tex[0], uTx: [0.5 / src.w, 0.5 / src.h], uFirst: i ? 0 : look.bloomFrom ?? 0.0001 }); tri(); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = this.bl.length - 1; i > 0; i--) { begin(this.bl[i - 1]); use(P.up, { tX: this.bl[i].tex[0], uTx: [1 / this.bl[i].w, 1 / this.bl[i].h], uK: 0.85 }); tri(); } gl.disable(gl.BLEND);
     begin(this.ldr); use(P.final, { tX: this.hdr.tex[0], tB: this.bl[0].tex[0], uExp: look.exp * (1 + 2.6 * (look.night || 0)) * (1 + 0.12 * (cam.inK || 0)), uBloom: look.bloom, uVig: look.vig, uTime: t, uRes: [this.w, this.h] }); tri(); begin(null); use(P.aa, { tX: this.ldr.tex[0], uTx: [1 / this.w, 1 / this.h], uTime: t }); tri(); this.mark(null);
   }
+}
+
+function ripples() {
+  const u = new Float32Array(NRIP * 4), q = new Float32Array(NRIP), used = new Set(); let seed = 77, sum = 0; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < NRIP; i++) { let x, y, n = 0; do { const m = 5 * Math.pow(8.4, (i + r()) / NRIP), a = (r() + r() - 1) * 2.0 + (r() < 0.25 ? Math.PI : 0) + 0.7; x = Math.round(Math.cos(a) * m); y = Math.round(Math.sin(a) * m); } while (used.has(x + ',' + y) && n++ < 40); used.add(x + ',' + y); const m = Math.hypot(x, y) || 1, k = q[i] = m * 2 * Math.PI / LT, a = 1 / (k * Math.sqrt(1 + (k / 14) ** 2)); u[i * 4] = x; u[i * 4 + 1] = y; u[i * 4 + 2] = a; u[i * 4 + 3] = r() * 6.283; sum += (a * k) ** 2 / 2; }
+  const g = Math.sqrt(0.0085 / sum); for (let i = 0; i < NRIP; i++) u[i * 4 + 2] *= g; return { u, q, k: 1 };                      // slopes average a little under 0.1
 }
 
 // tileable noise: R soft clouds, G fine grain, BA slope of a rippled height field

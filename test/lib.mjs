@@ -5,7 +5,7 @@ export const DT = 1 / 720;
 export const level = b => { b.V[1] = 0; b.W[0] = b.W[2] = 0; const y = Math.atan2(2 * (b.q[3] * b.q[1] + b.q[0] * b.q[2]), 1 - 2 * (b.q[1] ** 2 + b.q[0] ** 2)); b.q[0] = b.q[2] = 0; b.q[1] = Math.sin(y / 2); b.q[3] = Math.cos(y / 2); };
 // swim straight at a given effort, then measure over whole beats
 export function cruise(o, effort, T = 30, meas = 8, flat = false, DT_ = DT) { const DT = DT_;
-  const { P, b, n } = make(o); b.reset(0, -20, 0, o.U0 ?? 1.2); n.effort = effort; n.want = [1, 0, 0]; const N = Math.round(T / DT), N1 = Math.round((T - meas) / DT); let x0, t0, pw = 0, th = 0, dr = 0, c = 0; const S = 33, out = { p: new Float64Array(S * 3), t: new Float64Array(S * 3), v: new Float64Array(S * 3) }, C = Array.from({ length: S }, () => [0, 0, 0]); let ph0, drv = 0, yaw = [9, -9], us = 0;
+  const { P, b, n } = make(o); b.reset(0, -20, 0, o.U0 ?? 1.2); n.effort = effort; n.burstOn = !!o.burst; n.want = [1, 0, 0]; const N = Math.round(T / DT), N1 = Math.round((T - meas) / DT); let x0, t0, pw = 0, th = 0, dr = 0, c = 0; const S = 33, out = { p: new Float64Array(S * 3), t: new Float64Array(S * 3), v: new Float64Array(S * 3) }, C = Array.from({ length: S }, () => [0, 0, 0]); let ph0, drv = 0, yaw = [9, -9], us = 0;
   for (let i = 0; i < N; i++) {
     const st = n.step(DT); b.step(DT); if (flat) level(b); if (!isFinite(b.r[0])) return { bad: i * DT };
     if (i === N1) { x0 = [...st.p]; t0 = i * DT; ph0 = n.phase; }
