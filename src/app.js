@@ -82,7 +82,7 @@ function shop(open) { const S = $('#shop'); S.classList.toggle('open', open); la
   S.append(el('div', { className: 'ifs' }, ...WHATIF.map(([n, o]) => el('button', { className: 'b', textContent: n, onclick: () => { Object.assign(sim.P, defaults(), o); sim.rebuild(); label(); sync(); } })), el('button', { className: 'b', textContent: 'Put her back', onclick: reset })));
   let g = ''; for (const p of PARAMS) { if (p.g !== g) { g = p.g; S.append(el('h3', { textContent: { Nerve: 'Nerve and reflex', Hunt: 'Hunting', Nose: 'Nose and ears' }[g] ?? g })); } const dp = (String(p.step).split('.')[1] || '').length, fmt = v => `${v.toFixed(dp)} ${p.unit}`, out = el('output'), r = el('input', { type: 'range', min: p.min, max: p.max, step: p.step }); r.setAttribute('aria-label', p.label); r.oninput = () => { out.textContent = fmt(+r.value); set(p.k, +r.value); }; inputs[p.k] = () => { r.value = sim.P[p.k]; out.textContent = fmt(sim.P[p.k]); }; inputs[p.k](); const sm = el('small', {}, el('b', { textContent: SRC[p.src] + '. ' }), p.note); S.append(el('div', { className: 'pr' }, el('label', {}, p.label, out), r, sm)); }
   S.append(el('h3', { textContent: 'In the water' })); const w = [['Clear water', 0.004], ['As it is', 0.0075], ['Murky', 0.022]]; S.append(el('div', { className: 'ifs' }, ...w.map(([n, v]) => el('button', { className: 'b', textContent: n, onclick: () => { look.murk = v; } })), el('button', { className: 'b', textContent: 'Fish on or off', onclick: () => { life.show.fish = !life.show.fish; } })));
-  S.append(el('h3', { textContent: 'Reading' }), el('p', {}, 'The evidence behind these numbers, paper by paper: ', el('a', { href: 'https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1', target: '_blank', rel: 'noopener', textContent: 'what the science supports' }), '. The earlier open-sea version with the seal hunt: ', el('a', { href: './v06/', textContent: 'version 0.6' }), '. Code: ', el('a', { href: 'https://github.com/samuelling/jawz', target: '_blank', rel: 'noopener', textContent: 'github.com/samuelling/jawz' }), '.')); }
+  S.append(el('h3', { textContent: 'Reading' }), el('p', {}, 'The evidence behind these numbers, paper by paper: ', el('a', { href: 'https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1', target: '_blank', rel: 'noopener', textContent: 'what the science supports' }), '. The first, open-sea version: ', el('a', { href: './v06/', textContent: 'version 0.6' }), '. Code: ', el('a', { href: 'https://github.com/samuelling/jawz', target: '_blank', rel: 'noopener', textContent: 'github.com/samuelling/jawz' }), '.')); }
 
 // ---------------- hands ----------------
 const pt = new Map(); let grab = null, moved = 0, downAt = 0, pinch = null, downPick = null, hover = [0.5, 0.5]; const uv = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
@@ -119,12 +119,14 @@ try {
 // Keep it smooth. Each rung of the ladder costs less than the one above. Frame times are judged forty at a time with the worst
 // tenth left out, so one hiccup changes nothing, and a rung that proved too much is tried again later, after longer each time.
 const LADDER = low ? [[1.25, 1], [1.05, 1], [0.9, 2], [0.75, 2], [0.62, 2]] : [[1.5, 0], [1.3, 0], [1.15, 0], [1, 1], [0.88, 1], [0.76, 2], [0.64, 2]];
-let rung = low ? 1 : 2, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45;
+let rung = low ? 1 : 2, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45, slow = 0;
 const go = k => { rung = k; scale = LADDER[k][0]; view.lite = LADDER[k][1]; bin = []; good = bad = 0; rest = 12; };
 function tune(ms) {
   if (ms > 400) { bin = []; rest = 20; return; } if (rest-- > 0) return; bin.push(ms); if (bin.length < 40) return;
   const s = bin.sort((a, b) => a - b).slice(0, 36), m = s.reduce((a, b) => a + b, 0) / 36; bin = []; trial = Math.max(0, trial - 1);
-  if (m > 19.6) { good = 0; bad += m > 27 ? 2 : 1; if (bad > 1 && rung < LADDER.length - 1) { if (trial) need = Math.min(40, need * 2); go(rung + 1); } }
+  // a coarser picture that is no faster means the machine is busy with something else: take the resolution back and wait a while
+  if (slow) { const same = m > slow * 0.93 && m > 19.6; slow = 0; if (same) { go(rung - 1); rest = 900; return; } }
+  if (m > 19.6) { good = 0; bad += m > 27 ? 2 : 1; if (bad > 1 && rung < LADDER.length - 1) { if (trial) need = Math.min(24, need * 2); go(rung + 1); slow = m; } }
   else { bad = 0; if (m < 17.6 && rung > 0 && ++good >= need) { go(rung - 1); trial = 6; } }
 }
 // screens faster than about 90 a second get every other frame, evenly, instead of an uneven mix

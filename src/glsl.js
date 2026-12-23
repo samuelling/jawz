@@ -192,7 +192,7 @@ void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp
     if(wall&&P.y<surf(P.xz).x&&u1>=u0){ vec3 d=refract(rd,n,1./NW); int f=n.x>.5?1:n.x<-.5?2:n.z>.5?3:4; col=cloudy(inWater(P-n*.002,d,f,tE,uPx,top?-1.:cov,dist),volume(cov>.5&&!top&&dist>tE?dist:1000.).rgb,tE,vUV);
       vec4 wg=surf(P.xz); float dl=abs(P.y-wg.x); if(uNight>0.){ float gz=nz(vec2(P.x+P.z,P.y*1.3),.10,uPx*tE).r*.6+nz(vec2(P.x-P.z,P.y)+uTime*.21,.27,uPx*tE).r*.6; col+=vec3(.03,.36,1.)*uNight*smoothstep(.3,2.6,abs(wg.w)/sqrt(SC))*exp(min(P.y-wg.x,0.)*.9/SC)*smoothstep(.30,1.05,gz)*.12; } col+=(uSunE*.010+uSkyE*.06)*smoothstep(.016+uPx*tE*.9,.0,dl); }
     else { float s=u1>u0?(u0>0.&&P.y<surf(P.xz).x?0.:hitSurf(P,rd,u1-u0,1.,16)):-1.; if(s>=0.){ P+=rd*s; tE=u0+s; vec4 w=surf(P.xz); float pw=uPx*tE; vec3 q=waterN(P,w,pw); if(dot(rd,q)>-.02) q=normalize(q-rd*(dot(rd,q)+.03)); float ci=-dot(rd,q), F=.02+.98*p5(1.-ci); vec3 d=refract(rd,q,1./NW); vec3 rr=reflect(rd,q); rr.y=max(rr.y,.01); vec3 R=hallT(P,normalize(rr),uPx*2.5); vec3 V=cloudy(inWater(P-vec3(0,.004,0),d,5,tE,uPx,cov,dist),volume(-1.).rgb,tE,vUV+surf(P.xz).yz*min(1.,6./tE)*.03); col=mix(V,R,F);
-        vec4 fo=textureLod(tF,(P.xz+A)/(2.*A),0.); float fz=nz(P.xz+fo.yz*1.8,.55,pw).r*.6+nz(P.xz,2.3,pw).g*.5; float fr=min(fo.r,.8), fm=smoothstep(.92-fr*.85,1.22-fr*.75,fz)*uFoam; vec3 Ef=uSunE*max(dot(q,uSunA),0.)+uSkyE*1.3+uAirE; col=mix(col,Ef*mix(.18,.52,smoothstep(.3,1.,fz))/PI,clamp(fm*1.1,0.,.88)); if(uNight>0.) col+=glowS(w,fo.r,nz(P.xz,.8,pw).g*1.4); }
+        vec4 fo=textureLod(tF,(P.xz+A)/(2.*A),0.); float fz=nz(P.xz+fo.yz*1.8,.31,pw).r*.42+nz(P.xz+fo.yz*1.8,.97,pw).r*.34+nz(P.xz,2.9,pw).g*.34; float fr=min(fo.r,.8), fm=smoothstep(.90-fr*.85,1.36-fr*.78,fz)*uFoam; vec3 Ef=uSunE*max(dot(q,uSunA),0.)+uSkyE*1.3+uAirE; col=mix(col,Ef*mix(.18,.52,smoothstep(.3,1.,fz))/PI,clamp(fm*1.1,0.,.88)); if(uNight>0.) col+=glowS(w,fo.r,nz(P.xz,.8,pw).g*1.4); }
       else { tO=1e5; vec3 X=ro+rd*u1; col=hallT(ro+rd*max(t1,0.),rd,uPx)*(u1>u0&&X.y<RIM-.01?vec3(.95,.99,.98):vec3(1)); vec2 c2=abs(X.xz); float fw=.05+uPx*u1; vec3 hi2=uSkyE*.22+uSunE*.012+uGlow*1.4; if(X.y<RIM-.005){ col=mix(col,hi2,.55*smoothstep(A-fw,A-fw*.2,min(c2.x,c2.y))); col=mix(col,hi2,.5*smoothstep(RIM-fw,RIM-fw*.2,X.y)); } } }
     if(he) col=mix(ec,col,cb); col=mix(mix(col*tint,refl,Fg),eg,ek); }
   if(tO<0.) tO=tE-.02; if(cA>0.&&dist<tO) col=col*(1.-cA)+a0.rgb;
@@ -201,6 +201,8 @@ void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp
 // ---- things that are drawn as meshes, each seen through whichever flat face the eye looks through ----
 export const PLACE = `
 uniform int uFace; uniform vec2 uCell; uniform float uFlip,uD0,uFar; uniform mat4 uVP; out vec3 vX; out vec3 vP; out float vD;
+// nothing alive gets through the glass: whatever would poke out lies flat against it
+vec3 within(vec3 X){ X.xz=clamp(X.xz,-A+.006,A-.006); X.y=max(X.y,-H+.006); return X; }
 vec4 place(vec3 X){ vX=X; vec3 Y=X; if(uCell.x!=0.) Y.x=2.*A*uCell.x-Y.x; if(uCell.y!=0.) Y.z=2.*A*uCell.y-Y.z; Y.y*=uFlip; vec3 P=Y; if(uFace==0) vD=length(Y-uCam); else { P=onFace(Y,uFace); vD=length(P-uCam)+length(Y-P); } vP=P; vec4 c=uVP*vec4(P,1.); c.z=(2.*clamp(vD/uFar,0.,1.)-1.)*c.w; return c; }
 `;
 export const CUT = `
@@ -234,7 +236,7 @@ void main(){ vec3 q=aPos, n=aNor; float s=X0-aPos.x; vA=aAttr; vR=aPos; vRN=aNor
   if(uKind==0){ float eye=step(.9,aAttr.g), wH=1.-smoothstep(.125,.21,s), wL=aAttr.r*(1.-eye), wU=aAttr.a*(1.-eye); vec2 p=q.xy, r=p+wL*(aff(uJL,p)-p)+wU*(aff(uJU,p)-p); r=mix(r,aff(uJH,r),wH); q.xy=r; n.xy=trn(n.xy,wL*uJA.x+wU*uJA.y+wH*uJA.z); float g=smoothstep(.185,.215,s)*smoothstep(.29,.27,s)*step(abs(q.y+.004),.05); q.z*=1.+uBreath*g*.05; finMove(q,n,s); q.xy-=n.xy*uShrink; q.z-=n.z*uShrink; }
   else if(uKind==1){ int id=int(aAttr.r*10.+.5); vec2 p=q.xy, r=id==1?aff(uJU,p):id==2?aff(uJL,p):id==3?aff(uJY,p):id==4?aff(uJD,p):p; float a=id==1?uJA.y:id==2?uJA.x:0.; if(id<5){ r=aff(uJH,r); a+=uJA.z; } q.xy=r; n.xy=trn(n.xy,a); if(id>5) finMove(q,n,s); }
   else if(uKind==2||uKind==3){ float wH=1.-smoothstep(.125,.21,s); q.xy=mix(q.xy,aff(uJH,q.xy),wH); n.xy=trn(n.xy,wH*uJA.z); }
-  q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,vN); gl_Position=place(X); }`;
+  q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,vN); gl_Position=place(within(X)); }`;
 // light on a solid thing, in water or in air
 export const LIT = `
 uniform vec3 uLampE; uniform float uPxL;
@@ -312,7 +314,7 @@ export const SEAL_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1
 void main(){ vec3 q=aPos, n=aNor; float s=.42-q.x, az=abs(q.z), sg=q.z>0.?1.:-1.; vR=aPos; vRN=aNor; vA=aAttr; vWet=aInst4.w; float w=smoothstep(.074,.115,az)*smoothstep(.25,.29,s)*step(s,.64);
   if(w>0.){ float a=aInst2.w, t=aInst3.w*1.15; vec3 v=vec3(q.x-.075,q.y+.040,az-.070), m=vec3(n.x,n.y,n.z*sg); float ct=cos(t*w), st=sin(t*w), ca=cos(a*w), sa=sin(a*w); v=vec3(v.x*ct-v.z*st,v.y,v.x*st+v.z*ct); m=vec3(m.x*ct-m.z*st,m.y,m.x*st+m.z*ct); v=vec3(v.x,v.y*ca+v.z*sa,v.z*ca-v.y*sa); m=vec3(m.x,m.y*ca+m.z*sa,m.z*ca-m.y*sa); q=vec3(v.x+.075,v.y-.040,(v.z+.070)*sg); n=vec3(m.x,m.y,m.z*sg); }
   float dx=q.x-.02, nk=smoothstep(.12,.42,q.x); vec2 k=aInst4.xy; q.z+=k.x*dx*dx*(.75+1.1*nk); q.y+=k.y*dx*dx*(.75+1.1*nk); n.x-=2.*dx*(k.x*n.z+k.y*n.y)*(.75+1.1*nk);
-  vec3 f=aInst2.xyz, u=aInst3.xyz, r=cross(f,u); float L=aInst.w; vN=normalize(f*n.x+u*n.y+r*n.z); gl_Position=place(aInst.xyz+(f*q.x+u*q.y+r*q.z)*L); if(L<=0.) gl_Position=vec4(2,2,2,1); }`;
+  vec3 f=aInst2.xyz, u=aInst3.xyz, r=cross(f,u); float L=aInst.w; vN=normalize(f*n.x+u*n.y+r*n.z); gl_Position=place(within(aInst.xyz+(f*q.x+u*q.y+r*q.z)*L)); if(L<=0.) gl_Position=vec4(2,2,2,1); }`;
 export const SEAL_F = HEAD + WATER + CUT + LIT + `in vec3 vN; in vec3 vR; in vec3 vRN; in vec4 vA; in float vWet; uniform float uNight; void main(){ cut(); vec3 n=normalize(vN), V=toEye(); float belly=smoothstep(.25,-.55,vRN.y), a=texture(tN,vR.xy*vec2(3.,5.)+vR.z).r, b=texture(tN,vec2(vR.x*5.,vR.y*26.+vR.z*22.)).g; vec3 fur=mix(vec3(.040,.031,.025),vec3(.098,.074,.052),belly*.75)*(.55+.90*a)*(.75+.50*b); fur=mix(fur*2.1,fur,vWet); float fl=smoothstep(.09,.15,abs(vR.z))*step(.25,.42-vR.x)*step(.42-vR.x,.64); fur=mix(fur,vec3(.022,.019,.018),fl*.8); fur*=mix(.35,1.,smoothstep(.1,.9,vA.b));
   if(vA.g>.75){ put(lit(vX,n,V,vec3(.006,.005,.005),.10,1.,0.)+(uSunE*.02+uSkyE*.10)*pow(max(dot(n,normalize(V+vec3(.1,.95,.2))),0.),120.),1.); return; } n=normalize(n+.10*(vec3(a,b,a*b)-.35)*vWet); vec3 c=lit(vX,n,V,fur,mix(.75,.34,vWet),1.,0.); if(uNight>0.) c+=vec3(.03,.34,1.)*uNight*.16*pow(1.-max(dot(n,V),0.),2.)*smoothstep(-.1,.05,surf(vX.xz).x-vX.y)*b; put(c,1.); }`;
 // stiff things that ride on the water: the raft and the decoy. Attribute r is what it is made of, g a shade, b how open to the light
