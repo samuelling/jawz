@@ -6,7 +6,8 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Mat
 
 export class Director {
   constructor(sim, cam) { Object.assign(this, { sim, cam, on: false, shot: '', t: 0, rate: 1, pour: null, linger: 0, side: 1, F: [0, 0, 0] }); }
-  start(pour) { this.on = true; if (!pour) this.shot = ''; this.pour = pour ? { ...pour, t: 0 } : null; }
+  // soft: go to the first shot in one flight instead of cutting to it
+  start(pour, soft) { this.on = true; this.soft = soft ? 5 : 0; if (!pour) this.shot = ''; this.pour = pour ? { ...pour, t: 0 } : null; }
   stop() { if (!this.on) return; this.on = false; this.rate = 1; this.linger = 0; this.cam.focus = null; this.cam.slow = 0; this.off?.(); }
   // what she is up to, in a film editor's terms
   get phase() { const s = this.sim, h = s.hunt; if (s.mode === 'leap') return ['stalk', 'rush', 'air'][s.leap.s]; if (h.state === 'air') return 'air'; if (h.held) return 'carry'; return { attack: 'rush', chase: 'chase', stalk: 'stalk', scent: 'trail', bait: 'bait', leave: 'after' }[h.state] || (h.scent.live && !h.on ? 'trail' : 'stalk'); }
@@ -24,7 +25,7 @@ export class Director {
     if (!this.on) return; const { sim, cam } = this, h = sim.hunt, st = sim.st, p = st.p, f = st.f, ph = this.phase, w = cam.want, K = cam.aspect < 1 ? 1.4 : 1, was = this.shot; this.t += dt; let shot;
     const P = this.pour; if (P) { P.t += dt; shot = P.t < 2.3 ? 'splash' : 'cloud'; if (P.t > 8.5 || ph === 'bait') this.pour = null; }
     if (!this.pour) { if (ph === 'air') { shot = 'strike'; this.linger = 1.9; } else if (ph === 'rush') shot = was === 'strike' || this.eta < 2.3 ? 'strike' : 'climb'; else if (this.linger > 0 && was === 'strike') { this.linger -= dt; shot = 'strike'; } else shot = ph === 'carry' ? 'under' : ph === 'after' ? 'stalk' : ph; }
-    const cut = shot !== was; if (cut) { this.shot = shot; this.t = 0; this.side = wrap(cam.az - Math.atan2(-f[0], -f[2])) < 0 ? -1 : 1; } const hd = Math.atan2(-f[0], -f[2]); let az = w.az, el = w.el, dist = 12, focus = null, turn = 0.4, slow = 2.2, rate = 1;
+    const cut = shot !== was, fly = this.soft > 0 && (!cut || !was); this.soft = fly ? this.soft - dt * (cam.dist < 1.25 * w.dist ? 6 : 1) : 0; if (cut) { this.shot = shot; this.t = 0; this.side = wrap(cam.az - Math.atan2(-f[0], -f[2])) < 0 ? -1 : 1; } const hd = Math.atan2(-f[0], -f[2]); let az = w.az, el = w.el, dist = 12, focus = null, turn = 0.4, slow = 2.2, rate = 1;
     if (shot === 'stalk' || shot === 'climb') { const q = (h.target?.p ?? (h.on ? h.raft.p : null)), dx = q ? q[0] - p[0] : f[0], dz = q ? q[2] - p[2] : f[2]; if (hyp(dx, dz) > 5 || cut && was !== 'stalk') az = Math.atan2(-dx, -dz); const up = Math.atan2(-0.5 - p[1], Math.max(hyp(dx, dz), 3)); el = -clamp(up - 0.20, 0.25, shot === 'climb' ? 1.12 : 0.95); dist = shot === 'climb' ? 9.5 : 11.5; turn = 0.35; slow = 1.6; }     // from below and behind, so the seal she wants hangs over her nose
     else if (shot === 'strike') { // just above the waves, beside the place
       dist = 10.5; if (cut) { const e = this.eta, s = h.target, v = s?.v ?? st.v; this.F = sim.mode !== 'leap' && s && h.state === 'attack' ? [s.p[0] + v[0] * e, 1.3, s.p[2] + v[2] * e] : [p[0] + st.v[0] * e, 1.3, p[2] + st.v[2] * e]; az = this.stand(this.F, dist * K); }
@@ -36,6 +37,6 @@ export class Director {
     else if (shot === 'bait') { const b = h.bait?.p ?? p, dx = b[0] - p[0], dz = b[2] - p[2], d = hyp(dx, dz); focus = this.F = [0, 1, 2].map(i => p[i] * 0.55 + b[i] * 0.45); if (d > 1.5) { const a = Math.atan2(-dx, -dz); az = a + (wrap(cam.az - a) < 0 ? -1 : 1) * 1.3; } dist = clamp(d * 0.95 + 6.5, 8, 15); el = this.under(focus, dist * K, 1.1, -0.35, 0.3); turn = 0.5; slow = 1.8; }
     else if (shot === 'splash') { focus = [P.x, 0, P.z]; dist = Math.min(cam.want.dist / K, 26); el = Math.max(0.34, Math.min(w.el, 0.8)); slow = 3; }
     else if (shot === 'cloud') { focus = [P.x, sim.sl.height(P.x, P.z, 24) - 1.5, P.z]; dist = 8.5; el = this.under(focus, dist * K, 2.5, -0.5, 0.1); }
-    cam.focus = focus; cam.slow = slow; this.rate = rate; w.dist = dist * K; w.el = el; if (cut && !(SMOOTH[shot] && SMOOTH[was]) && !(shot === 'climb' && was === 'stalk')) cam.cut({ az, el, dist: dist * K }); else if (turn) this.swing(az, turn, dt * Math.min(3, Math.max(1, sim.rate)));
+    cam.focus = focus; cam.slow = fly ? 0.95 : slow; this.rate = rate; w.dist = dist * K; w.el = fly && cam.dist > 90 ? Math.max(el, -0.1) : el; if (cut && !fly && !(SMOOTH[shot] && SMOOTH[was]) && !(shot === 'climb' && was === 'stalk')) cam.cut({ az, el, dist: dist * K }); else if (turn) this.swing(az, turn, dt * Math.min(3, Math.max(1, sim.rate)));
   }
 }

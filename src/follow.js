@@ -11,7 +11,8 @@ export class Follow {
   hand() { if (!this.on) return; this.hold = 9; this.mul = clamp(this.cam.want.dist / this.auto, 0.12, 90); }
   // what else belongs in the picture, and how much it matters
   other() {
-    const S = this.sim, m = S.pet, T = m?.toys; if (!T) return null; const leap = m.pn === 'rise' || this.leapt > 0; if (leap && (T.line || m.st === 'ball')) { const q = T.line ? T.line.goal : T.ball?.p; if (q && (q[1] > 0.12 || S.sp.p[1] > 0.05)) return { p: [q[0], Math.max(0.1, q[1] * 0.7), q[2]], w: 0.5, air: true }; } if (T.line && !(T.line.gone > 1)) return { p: T.line.p, w: 0.5, air: T.line.p[1] > 0.12 }; if (m.st === 'eat' && m.o) return { p: m.o.p, w: 0.42 }; const f = T.fish.at(-1); if (f && f.t < 4 && !f.held) return { p: [f.p[0], Math.min(f.p[1], -0.3), f.p[2]], w: 0.4 };
+    const S = this.sim, m = S.pet, T = m?.toys; if (!T) return this.leapt > 0 ? { p: S.st.p, w: 0, air: true } : null;          // without a pet there is only her, and the air when she is in it
+    const leap = m.pn === 'rise' || this.leapt > 0; if (leap && (T.line || m.st === 'ball')) { const q = T.line ? T.line.goal : T.ball?.p; if (q && (q[1] > 0.12 || S.sp.p[1] > 0.05)) return { p: [q[0], Math.max(0.1, q[1] * 0.7), q[2]], w: 0.5, air: true }; } if (T.line && !(T.line.gone > 1)) return { p: T.line.p, w: 0.5, air: T.line.p[1] > 0.12 }; if (m.st === 'eat' && m.o) return { p: m.o.p, w: 0.42 }; const f = T.fish.at(-1); if (f && f.t < 4 && !f.held) return { p: [f.p[0], Math.min(f.p[1], -0.3), f.p[2]], w: 0.4 };
     if (m.st === 'ball' && T.ball) return { p: T.ball.p, w: 0.40, air: m.pn === 'rise' && T.ball.p[1] > 0.6 }; if (m.st === 'kelp' && T.kelp) return { p: [T.kelp.at[0], S.st.p[1] * 0.8, T.kelp.at[1]], w: 0.28, wide: 0.5 * T.kelp.k }; if ((m.st === 'come' || m.st === 'push') && T.bell) return { p: T.bell.p, w: 0.45 }; if (m.st === 'school' && m.school) return { p: m.school, w: 0.35, wide: 2 }; return null;
   }
   step(dt) {

@@ -1,6 +1,6 @@
 # jawz
 
-A white shark of your own, in a glass cube of sea water 100 metres wide, simulated from muscle, water, light and smell.
+A white shark of your own, in a glass cube of sea water 100 meters wide, simulated from muscle, water, light and smell.
 
 Live at https://linglab.org/jawz/
 
@@ -9,10 +9,25 @@ Live at https://linglab.org/jawz/
 You name a newborn and look after her: throw her fish, give her something to do, teach her what a bell means. She lives a week for every day of
 yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
 
-"The big tank" at the end of the bar is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out
-against the light and goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so
-that 820,000 tonnes of water slosh, change gravity, peel her to muscle, bone and nerve, or turn the light out and let the plankton show you where
-the water moves. https://linglab.org/jawz/#tank goes straight there.
+The simulator is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out against the light and
+goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 820,000 tonnes of
+water slosh, change gravity, peel her to muscle, bone and nerve, or turn the light out and let the plankton show you where the water moves.
+https://linglab.org/jawz/#simulator goes straight there.
+
+## The page
+
+Two modes, switched at the top left and built alike: a card that says who she is and how she is, and four sections under it, one of them open. A
+closed section says how things stand in it.
+
+| Pet shark | | Simulator | |
+| --- | --- | --- | --- |
+| Care | fish and toys; the button for what she wants is the white one | Behavior | hunt, smell or steer; make her leap; skip the waiting |
+| Bell | lessons | Tank | shove, grab, shake, gravity, light |
+| Reef | who lives there; drop it a fish; follow one of them | Body | take the skin off |
+| Growth | how long she is; let time go by; let her go | Workshop | what if she were different, and every number |
+
+Where you look from has its own row at the bottom and never changes anything else. What you set in the simulator stays set from section to section, so
+she can be steered at dusk under the Moon's gravity with her skin off. Going back to your own shark puts it all back.
 
 ## A shark of your own
 
@@ -97,7 +112,7 @@ lateral line switched off, and in 19 of 20 with one nostril plugged.
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
 oscillator, so waves have the right speed, bounce off the glass, and drive the right flow underneath. Tilting
 or shoving the tank turns gravity sideways. Shaking it up and down makes Faraday's standing waves appear on
-their own. Extra damping of steep water is a modelling addition, and wave dampers switch on for the hunting steps. Ripples shorter than the modes can carry are a repeating pattern.
+their own. Extra damping of steep water is a modelling addition, and in the simulator wave dampers switch on unless you are in its Tank section or shoved it in the last 40 seconds. Ripples shorter than the modes can carry are a repeating pattern.
 
 **The overflow** (`src/slosh.js`, `src/life.js`). Water standing above the rim leaves at the rate of flow over a weir,
 taking its volume and momentum out of the tank. Outside it is in free fall, 101 m down, so on Earth it lands four and a half
@@ -113,11 +128,11 @@ moving surface and gathered into the bright net on the sand; the same map lights
 
 **Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984).
 
-**The camera** (`src/director.js`). Under her while she stalks, at the surface for the strike, below again for what follows. Drag the picture and it lets go.
+**The camera** (`src/director.js`). Under her while she stalks, at the surface for the strike, below again for what follows. Drag the picture, or pick another view, and it lets go. `src/follow.js` is the one that keeps her company.
 
 ## Where the numbers come from
 
-Every parameter in `src/params.js` carries a tag, shown in the Workshop drawer:
+Every parameter in `src/params.js` carries a tag, shown under Workshop, Every number:
 
 | Tag | Meaning |
 | --- | --- |
@@ -154,7 +169,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 
 Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
 
-`?low` asks for the lighter settings used on phones. Keys: 1 to 9 and 0 for the steps, space to leap, arrows to look
+`?low` asks for the lighter settings used on phones. Keys: 1 to 4 for the sections, space to throw a fish or leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls. Sound starts with the first click, since browsers allow it no sooner.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
