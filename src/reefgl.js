@@ -6,6 +6,11 @@ export const LITR = `
 vec3 litR(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float sky,float sun,vec3 glow){ if(X.y>surf(clamp(X.xz,-A,A)).x) return lit(X,n,V,al,ro,sky,0.); vec3 b1=beamDown(X+n*.02,vD*uPxL+.01,.05)*sun, L2=vec3(-uSunW.x,uSunW.yz); float w1=max(dot(n,uSunW),0.), wr=dot(n,uSunW)*.5+.5; vec3 amb=ambient(X,n)*sky+uSunE*fade(max(-X.y,0.)*1.5)*.13*wr*wr*sky, E=b1*w1+beamBack(X,.08)*max(dot(n,L2),0.)*sky+beamSide(X)*max(dot(n,uSunS),0.)*sky*.7+amb;
   vec3 lamp=uLampE*max(dot(n,V)*.85+.15,0.)*exp(-(uAbs+uSca*.3)*vD)/(1.+vD*vD*.10)*mix(.5,1.,sky); E=near3(E+lamp); float a=ro*ro; vec3 h=normalize(V+uSunW); float nh=max(dot(n,h),0.), D=a/(PI*pow(nh*nh*(a-1.)+1.,2.)); return al*E/PI+b1*w1*D*.0026*sky+glow*(dot(b1*w1+amb,vec3(0.,.35,.65))*.24+lamp.b*.06); }
 `;
+// a leaf thin enough to glow when the light is behind it: both faces take what falls on either, and what comes through is warmer
+export const LITT = `
+vec3 litT(vec3 X,vec3 n,vec3 V,vec3 al,float sky,float sun){ vec3 b1=beamDown(X,vD*uPxL+.01,.05)*sun; float c=dot(n,uSunW)*(dot(n,V)<0.?-1.:1.), f=abs(c); vec3 amb=(ambient(X,vec3(0,1,0))*.60+ambient(X,vec3(0,-1,0))*.40)*sky+uSunE*fade(max(-X.y,0.)*1.5)*.055*sky; vec3 lamp=uLampE*(.35+.65*abs(dot(n,V)))*exp(-(uAbs+uSca*.3)*vD)/(1.+vD*vD*.10)*mix(.5,1.,sky);
+  vec3 h=normalize(V+uSunW), th=mix(vec3(1.55,1.15,.42),vec3(1.),smoothstep(-.30,.30,c)); float nh=abs(dot(n,h)), D=.10/(PI*pow(nh*nh*(.10-1.)+1.,2.)); return al*(near3(b1*f*.85+amb)*th+near3(lamp))/PI+b1*f*D*.0030*sky*smoothstep(-.15,.25,c); }
+`;
 // a tile of reef skin, made once: R bare rock with cracks, G knobbly crust, B close-set polyps, A patches with lobed edges
 export const SKIN_F = HEAD + `in vec2 vUV; out vec4 o;
 vec2 h2(vec2 p,float n){ p=mod(p,n); p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
@@ -35,30 +40,30 @@ void main(){ cut(); vec3 n0=normalize(vN), V=toEye(), p=vX, w=pow(abs(n0),vec3(5
   float sky=mix(.07,1.,open)*mix(.40,1.,crack); vec3 cr=litR(vX,n,V,al,.75,sky,vA.g,sp*mt*(hue<.72?.42:.10)*(.3+.7*B1.b)); put(cr,1.); }`;
 
 // everything that grows on the rock or walks over it. Each stands on the surface: aInst place and size, aInst2 which way is out and how it is turned, aInst3 its colour and a number of its own, aInst4 shade, sun, and two for moving
-export const LIFE_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr; layout(location=3) in vec4 aInst; layout(location=4) in vec4 aInst2; layout(location=5) in vec4 aInst3; layout(location=6) in vec4 aInst4;` + WATER + PLACE + `uniform int uWhat; uniform vec3 uFlow; out vec3 vN; out vec4 vA; out vec4 vT; out vec2 vS; out vec3 vL;
+export const LIFE_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr; layout(location=3) in vec4 aInst; layout(location=4) in vec4 aInst2; layout(location=5) in vec4 aInst3; layout(location=6) in vec4 aInst4;` + WATER + PLACE + `uniform int uWhat; uniform vec3 uFlow; uniform vec4 uWho[6]; out vec3 vN; out vec4 vA; out vec4 vT; out vec2 vS; out vec3 vL;
 void main(){ vec3 q=aPos, n=aNor; float g=aAttr.g, ph=aInst3.w*6.2832, k=0.; int m=int(aAttr.r*16.);
   if(uWhat==3){ k=floor(aAttr.a*12.); float w=aInst4.z*6.2832+k*2.4, go=aInst4.w; if(g>.055){ float s=q.x>0.?1.:-1.; q.x+=(.13*cos(w)*go)*g; q.y+=max(0.,sin(w))*.16*g*go; q.z+=.03*sin(w*.5+k)*g*go; } else if(m>=10&&aAttr.a>.01&&(k==4.||k==9.)){ float e=.5+.5*sin(uTime*3.1+k*1.7+ph); q.y+=mix(.02*sin(uTime*.7+ph+k),.09*e,step(1.5,go)); q.z-=step(1.5,go)*.05*e; } q.y+=.012*sin(uTime*1.1+ph); }
   else if(uWhat==1){ if(g>0.) q+=vec3(sin(uTime*1.1+aAttr.a*40.+ph),0.,cos(uTime*.9+aAttr.a*31.+ph))*.035*g; }
   else if(uWhat==2){ float an=atan(q.z,q.x); q.y+=.035*g*(sin(uTime*.5+an*2.+ph)+.6)*max(0.,g-.2); q.xz*=1.+.03*sin(uTime*.8+an*5.+ph)*g; }
   vec3 u=normalize(aInst2.xyz), a=normalize(cross(u,abs(u.z)<.9?vec3(0,0,1):vec3(1,0,0))), b=cross(a,u); float c=cos(aInst2.w), s=sin(aInst2.w); vec3 f=a*c+b*s, r=cross(f,u); vec3 X=aInst.xyz+(f*q.x+u*q.y+r*q.z)*aInst.w; vN=normalize(f*n.x+u*n.y+r*n.z);
-  if(uWhat==0&&g>0.){ float fx=m==3?.55:m==4?.34:m==6?.95:.30; vec3 w=uFlow*1.3+.075*vec3(sin(uTime*1.15+aInst.x*.8+aInst.z*.6+g),.25*sin(uTime*1.7+ph),cos(uTime*.95+aInst.z*.9+g)); if(m<=1) w+=.05*vec3(sin(uTime*2.1+aAttr.a*30.+q.x*20.),0.,cos(uTime*1.8+aAttr.a*20.+q.z*20.)); X+=(w-u*dot(w,u)*.7)*fx*g*g*aInst.w; }
+  if(uWhat==0&&g>0.){ float fx=m==3?.55:m==4?.34:m==6?.95:.30; vec3 w=uFlow*1.3+.075*vec3(sin(uTime*1.15+aInst.x*.8+aInst.z*.6+g),.25*sin(uTime*1.7+ph),cos(uTime*.95+aInst.z*.9+g)); if(m<=1) w+=.05*vec3(sin(uTime*2.1+aAttr.a*30.+q.x*20.),0.,cos(uTime*1.8+aAttr.a*20.+q.z*20.)); X+=(w-u*dot(w,u)*.7)*fx*g*g*aInst.w; for(int i=0;i<6;i++){ vec3 d=X-uWho[i].xyz; float l=length(d), R=uWho[i].w; if(l<R) X+=(d-u*dot(d,u)*.6)/max(l,.02)*(R-l)*min(1.,g*1.6); } }      // whoever walks through it pushes it aside
   vA=aAttr; vT=aInst3; vS=aInst4.xy; vL=aPos*aInst.w+aInst3.w*7.; gl_Position=place(within(X)); if(aInst.w<=0.) gl_Position=vec4(2,2,2,1); }`;
-export const LIFE_F = HEAD + WATER + CUT + LIT + LITR + `in vec3 vN; in vec4 vA; in vec4 vT; in vec2 vS; in vec3 vL; uniform int uWhat; uniform sampler2D tG;
-void main(){ cut(); cutTop(); int m=int(vA.r*16.); vec3 n=normalize(vN), V=toEye(), t=vT.rgb; bool thin=m==6; if(dot(n,V)<0.&&(thin||m==4)) n=-n; float o=vA.b, a=vA.a, px=vD*uPxL; vec3 w=abs(n); vec2 uv=w.y>w.x&&w.y>w.z?vL.xz:w.x>w.z?vL.zy:vL.xy; float n1=nz(uv,2.3,px).r, n2=nz(uv,9.,px).g, seed=vT.w; vec3 al=t, gl=vec3(0); float ro=.55, thru=0.;
+export const LIFE_F = HEAD + WATER + CUT + LIT + LITR + LITT + `in vec3 vN; in vec4 vA; in vec4 vT; in vec2 vS; in vec3 vL; uniform int uWhat; uniform sampler2D tG;
+void main(){ cut(); cutTop(); int m=int(vA.r*16.); vec3 n=normalize(vN), V=toEye(), t=vT.rgb; bool thin=m==6; if(dot(n,V)<0.&&(thin||m==4)) n=-n; float o=vA.b, a=vA.a, px=vD*uPxL; vec3 w=abs(n); vec2 uv=w.y>w.x&&w.y>w.z?vL.xz:w.x>w.z?vL.zy:vL.xy; float n1=nz(uv,2.3,px).r, n2=nz(uv,9.,px).g, seed=vT.w; vec3 al=t, gl=vec3(0); float ro=.55, thru=0.; bool leaf=false;
   if(m==0){ al=t*(.55+.55*o)*(.85+.3*n1); gl=t*.38; ro=.35; }
   else if(m==1){ al=mix(t,vec3(.96,.90,.92),.82); gl=t*.20+vec3(.05); ro=.3; }
   else if(m==2){ al=mix(t*(.60+.6*n2),mix(t,vec3(.95,.86,.93),.72),smoothstep(.30,1.,a)); gl=t*.10; }
   else if(m==3){ float p=smoothstep(.52,.68,nz(uv,16.,px).g*exp(-px*9.)+.28*(1.-exp(-px*9.))); al=mix(t*(.6+.6*n1),mix(t*1.5,vec3(.93,.84,.60),.55),p*.75); gl=t*.12*p; ro=.8; }
   else if(m==4){ al=mix(t*.72,min(t*1.15,vec3(.95)),smoothstep(.0,.9,a))*(.8+.3*n1); thru=.35; ro=.4; }
   else if(m==5){ float p=nz(uv,5.,px).g; al=t*(.45+.95*p*n1+.25*o)*mix(.35,1.,o); ro=.85; gl=t*.05; }
-  else if(m==6){ al=t*(.45+.5*n1)*(.7+.6*fract(seed*7.+a*3.))*mix(.45,1.25,vA.g); thru=.45; ro=.55; }
+  else if(m==6){ leaf=true; float own=fract(vA.r*15.9375), e=abs(a*2.-1.), rib=nz(vec2(a*1.6+own*7.,vA.g*.22+seed),1.,px*2.).g; al=t*(.42+.42*n1+.34*rib)*(.68+.62*fract(seed*7.+own*5.))*mix(.45,1.25,vA.g)*mix(.86,1.16,smoothstep(.15,.95,e)); }
   else if(m==7){ al=t*.35*(.6+.8*n2); }
   else if(m==8){ al=mix(t*.55,t*1.25+.03,smoothstep(.1,1.,vA.g)); ro=.35; }
   else if(m==9){ float s=smoothstep(.40,.62,n1*.6+nz(uv,1.1,px).r*.4+.10*sin(a*9.)); al=mix(t,t*vec3(.45,.35,.38)+vec3(.10,.02,.0),s*.65)*(.75+.5*n2); gl=t*.05; ro=.6; }
   else if(m==10){ float s=smoothstep(.45,.65,n1); al=mix(t,t*.42,s*.7)*(.7+.6*n2)*mix(.6,1.,o); ro=.32; }
   else if(m==11){ al=vec3(.018,.016,.016); ro=.2; }
   else if(m==12){ al=vec3(.74,.70,.60)*(.75+.4*n1); }
-  vec3 c=litR(vX,n,V,al,ro,vS.x*mix(.35,1.,o),vS.y,gl); if(thru>0.) c+=al*near3(beamDown(vX,.05,-1.)*vS.y*max(-dot(n,uSunW),0.)+skyAt(vX.y)*.35*vS.x)*thru/PI*vec3(1.35,1.1,.5); put(c,1.); }`;
+  vec3 c=leaf?litT(vX,normalize(vN),V,al,vS.x*mix(.35,1.,o),vS.y):litR(vX,n,V,al,ro,vS.x*mix(.35,1.,o),vS.y,gl); if(thru>0.) c+=al*near3(beamDown(vX,.05,-1.)*vS.y*max(-dot(n,uSunW),0.)+skyAt(vX.y)*.35*vS.x)*thru/PI*vec3(1.35,1.1,.5); put(c,1.); }`;
 // reef fish. aInst place and length, aInst2 which way it points and its roll, aInst3 which sort (0 orange, 1 slate blue, 2 slim and tawny) and a number of its own, aInst4 how hard it is swimming and where in its beat
 export const RFISH_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr; layout(location=3) in vec4 aInst; layout(location=4) in vec4 aInst2; layout(location=5) in vec4 aInst3; layout(location=6) in vec4 aInst4;` + WATER + PLACE + `out vec3 vN; out vec3 vL; out vec3 vK; out float vG; void main(){ vec3 f=normalize(aInst2.xyz), r=normalize(cross(f,vec3(0,1,0))+vec3(1e-4,0,0)), u=cross(r,f); float b=aInst2.w; r=r*cos(b)+u*sin(b); u=cross(r,f); float L=aInst.w, s=.5-aPos.x; vec3 p=aPos; if(aInst3.x>1.5) p.y*=.46; else if(aInst3.x>.5) p.y*=.90; p.z+=sin(s*5.2-aInst4.y)*(.006+.075*s*s)*(.25+.9*aInst4.x); if(aAttr.g>.5&&abs(aPos.z)>.03) p.y+=.035*sin(aInst4.y*.7+aPos.z*20.); vN=normalize(f*aNor.x+u*aNor.y+r*aNor.z); vL=aPos; vK=vec3(aInst3.xy,aInst4.z); vG=aAttr.g; gl_Position=place(aInst.xyz+(f*p.x+u*p.y+r*p.z)*L); }`;
 export const RFISH_F = HEAD + WATER + CUT + LIT + LITR + `in vec3 vN; in vec3 vL; in vec3 vK; in float vG; void main(){ cut(); cutTop(); vec3 n=normalize(vN), V=toEye(); if(vG>.5&&dot(n,V)<0.) n=-n; float sc=texture(tN,vL.xy*vec2(6.,7.)).g, ray=.5+.5*sin(atan(vL.y,vL.x+.1)*70.), fin=vG; vec3 al, gl=vec3(0); int k=int(vK.x+.5);

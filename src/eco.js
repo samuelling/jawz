@@ -57,7 +57,7 @@ export class Eco {
   // what falls out of her mouth, with a little blood
   spill(p, kg, v) { this.crumb(p, kg, Math.min(26, 4 + Math.round(12 * Math.cbrt(kg))), 0, [v[0] * 0.35, v[1] * 0.35, v[2] * 0.35], 0.10 + 0.10 * Math.cbrt(kg)); const s = 0.05 + 0.10 * Math.cbrt(kg); this.cloud(p, [v[0] * 0.3, v[1] * 0.3, v[2] * 0.3], s, s * s * 2.2e-4, 0); }
   // dung: a cloud that hangs, and flakes that sink
-  dung(p, kg, v, L) { const s = 0.030 * L * (0.8 + 0.5 * this.r()); this.cloud(p, v, s, s * s * 9e-4, 1); this.crumb(p, kg, 2, 1, v, 0.02 * L); }
+  dung(p, kg, v, L) { const s = 0.030 * L * (0.8 + 0.5 * this.r()); this.cloud(p, v, s, s * s * 6e-4, 1); this.crumb(p, kg, 2, 1, v, 0.02 * L); }
   // murk in the water: 0 blood, 1 dung
   cloud(p, v, s, b, kind) { this.mk.push({ p: [...p], o: [...p], v: [...v], s, b, kind, t: 0, k: this.r() }); if (this.mk.length > 90) this.mk.shift(); }
   sink(f) { if (f.kg > 0.12 && !f.kind) { this.land(f.p, f.kg, f.s * 2.2, 'scrap'); return; } this.s.rot += f.kg; if (f.kind) this.s.fert += f.kg * 0.35; }
