@@ -21,6 +21,8 @@ vec4 tri(sampler2D t,vec3 p,float k){ return texture(t,p.xy*k+OFF)*W.z+texture(t
 // pores and freckles are little balls scattered in space that the skin cuts through, so they come out round whichever way it faces. Each ball stays inside its own cell, so one look-up finds it
 vec3 hash3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 float balls(vec3 p,float C,float lo,float hi,float px){ vec3 q=p/C+300., c=floor(q), r=hash3(c); float R=mix(lo,hi,fract(r.x*17.3+r.y*5.1)); float d=length(R+(1.-2.*R)*r-(q-c)); return smoothstep(R+px/C,max(R*.45-px/C,0.),d); }
+// the same, but each one lights up on its own, fast, and fades
+float spark(vec3 p,float C,float px){ vec3 q=p/C+300., c=floor(q), r=hash3(c); float R=mix(.030,.085,fract(r.x*17.3+r.y*5.1)), d=length(R+(1.-2.*R)*r-(q-c)), t=fract(r.z*7.7+uTime*(.30+.45*r.y)); return smoothstep(R+px/C,max(R*.3-px/C,0.),d)*smoothstep(0.,.04,t)*exp(-t*4.5); }
 vec3 triS(sampler2D t,vec3 p,float k){ vec2 a=texture(t,p.xy*k+OFF).ba-.5, b=texture(t,p.xz*k+.31).ba-.5, c=texture(t,p.zy*k+.67).ba-.5; return W.z*vec3(a,0.)+W.y*vec3(b.x,0.,b.y)+W.x*vec3(0.,c.y,c.x); }
 float line(float x,float w,float px){ return smoothstep(w+px,max(w-px,0.),abs(x))*min(1.,2.*w/px); }
 // ---- the gills: five slits, each on its own curve (the same curves as in tools/sculpt.py) ----
@@ -97,5 +99,8 @@ void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   vec3 Rr=normalize(cross(vF,vUp)), gw=vF*g.x+vUp*g.y+Rr*g.z; gw-=n*dot(gw,n); n=normalize(n-gw);
   if(uGone>0.){ float l=dot(al,vec3(.3,.6,.1)); al=mix(al,vec3(l)*vec3(.92,1.,.90)*.8+vec3(.030,.036,.028),min(1.,uGone*1.6+.35)); al=mix(al,mix(vec3(.36,.075,.060),vec3(.55,.40,.33),smoothstep(.15,.6,uGone)),raw*.85); ro=.7; }
   vec3 c=light(vX,n,V,al,ro,occ,see);
-  if(uNight>0.){ float ad=uTime*uSpd/uTL, a=texture(tN,vec2(vR.x*2.6+ad*2.6,y*7.+vR.z*3.)).g, b=texture(tN,vec2(vR.x*7.+ad*7.,vR.z*13.-y*9.)+.37).g; float rim=pow(1.-max(dot(n,V),0.),1.6), f=smoothstep(.62,.95,a*.62+b*.55)*.8+.10; c+=vec3(.03,.34,1.)*uNight*smoothstep(.35,2.6,uSpd)*(f*(.25+1.1*rim)+.30*rim*rim)*1.05*smoothstep(-.2,.05,surf(vX.xz).x-vX.y); }
+  // At night the water she shears lights her up: a sheen drawn out along the flow, strongest where her nose and the edges of her fins part it, and
+  // single plankton that flash once as they are swept past
+  if(uNight>0.){ vec3 p=vec3(vR.x+uTime*uSpd/uTL*.8,y,vR.z), q=vec3(p.x*.13,p.yz); float rim=pow(1.-max(dot(normalize(vN),V),0.),1.7), first=smoothstep(.16,.0,s)+.8*smoothstep(.86,1.,s), fl=tri(tN,q,8.).g*.55+tri(tN,q+.4,21.).b*.45, st=smoothstep(.46,.78,fl); st*=st;
+    float sp=spark(p,.0125,px)+spark(mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.)*p+.27,.0082,px)*.7; c+=vec3(.03,.34,1.)*uNight*smoothstep(.35,2.6,uSpd)*(.020+.045*first+(.07+.20*first)*st*(.35+rim)+.62*rim*rim+4.2*sp)*smoothstep(-.2,.05,surf(vX.xz).x-vX.y); }
   put(c,1.); }`;
