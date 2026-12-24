@@ -41,17 +41,21 @@ export class Sim {
     T.R = [ca, -sa, 0, sa * cc, ca * cc, sc, -sa * sc, -ca * sc, cc]; const hum = T.hum ? T.hum.a * Math.sin(2 * Math.PI * T.hum.f * this.time) : 0; const L = A * (Math.abs(sa) + Math.abs(sc)); T.p = [T.x[0] + T.R[3] * h, T.R[4] * h + L + hum, T.x[1] + T.R[5] * h]; const v = this.pp ? T.p.map((x, i) => (x - this.pp[i]) / dt) : [0, 0, 0]; const acc = this.pv ? v.map((x, i) => (x - this.pv[i]) / dt) : [0, 0, 0]; this.pp = [...T.p]; this.pv = v; if (this.pw !== undefined) for (let i = 0; i < 3; i++) T.a[i] += (clamp(acc[i], -40, 40) - T.a[i]) * Math.min(1, dt / 0.02); this.pw = 1;
     const w3 = [-T.a[0], -this.g - T.a[1], -T.a[2]], R = T.R; this.gw = [R[0] * w3[0] + R[1] * w3[1] + R[2] * w3[2], R[3] * w3[0] + R[4] * w3[1] + R[5] * w3[2], R[6] * w3[0] + R[7] * w3[1] + R[8] * w3[2]]; if (this.gw[1] > -0.05 * this.g) this.gw[1] = -0.05 * this.g;
   }
+  // which way the most open water lies at depth y, for a leap: clear of glass and reef for thirty metres, and rather straight on than about
+  open(y) {
+    const { p, f } = this.st, R = this.rock, l = hyp(f[0], f[2]) || 1; let best = -1e9, o = [f[0] / l, f[2] / l]; for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); let m = 5 * (c * f[0] + s * f[2]) / l; for (const q of [4, 9, 15, 22, 30]) { const x = p[0] + c * q, z = p[2] + s * q; m += clamp(Math.min(A - Math.max(Math.abs(x), Math.abs(z)), R ? R.d(x, y, z) : 99), -12, 9) * (q < 20 ? 1 : 0.5); } if (m > best) { best = m; o = [c, s]; } } return o;
+  }
   // where she means to go
   think(dt) {
     if (this.n.dead || this.parked) return; const { b, n, st, P, hunt } = this, p = st.p, f = st.f, TL = P.TL, U = st.U, k4 = TL / 4, G = { to: this.way, e: 0.12, burst: false, free: false, steep: 0.5 }; let o = G;
     if (this.scare > 0) { this.scare -= dt; G.e = 0.9; G.burst = true; }                                       // bolting from a knock on the glass
     else if (this.mode === 'drive') { G.to = this.steer ? p.map((v, i) => v + this.steer[i]) : this.aim; G.e = this.sprint ? 1 : 0.38; G.burst = this.sprint > 0; G.steep = this.sprint ? 1.4 : 0.95; G.free = this.sprint > 0 && G.to[1] > p[1] + 2; }
     else if (this.mode === 'leap') { const L = this.leap; L.t += dt; L.T += dt;                              // sink to her starting depth, turn up, and sprint for the surface
-      const in_ = hyp(p[0], p[2]) > A * 0.5, h0 = in_ ? [-p[0], -p[2]] : [f[0], f[2]], hl = hyp(...h0) || 1; L.h ??= h0.map(v => v / hl); let el = 0;
-      if (L.s === 0) { G.e = 0.5; G.steep = 0.8; el = clamp((-P.lurk * Math.sqrt(k4) - p[1]) * 0.12, -0.75, 0.6); if (p[1] < -P.lurk * Math.sqrt(k4) * 0.93 || L.t > 40) { L.s = 1; L.t = 0; L.h = null; } }
+      const low = P.lurk * Math.sqrt(k4); if (L.s === 0 && L.t > (L.look ?? 0)) { L.h = this.open(-low); L.look = L.t + 3; } L.h ??= this.open(-9); let el = 0;
+      if (L.s === 0) { G.e = 0.5; G.steep = 0.8; el = clamp((-low - p[1]) * 0.12, -0.75, 0.6); if (p[1] < -low * 0.93 || L.t > 40) { L.s = 1; L.t = 0; L.h = null; } }
       else if (L.s === 1) { G.free = G.burst = true; G.e = 1; el = 1.33; if (b.sub[2] < 0.3 && st.v[1] > 0.3) { L.s = 2; L.t = 0; L.U = U; this.events.push({ k: 'leap', U, el: Math.asin(f[1]) * 57.3 }); } else if (L.t > 20) this.roam(); }
       else { G.free = true; G.e = 0.3; el = st.v[1] > 0 ? 1.2 : -0.9; L.top = Math.max(L.top ?? -99, p[1]); L.nose = Math.max(L.nose ?? -99, this.sp.p[1]); if (b.sub[1] > 0.7 && b.sub[5] > 0.7 && L.t > 0.5) { this.events.push({ k: 'landed', top: L.top, nose: L.nose }); this.roam(); } }
-      const h = L.h ?? h0.map(v => v / hl); G.to = [p[0] + h[0] * Math.cos(el) * 9, p[1] + Math.sin(el) * 9, p[2] + h[1] * Math.cos(el) * 9]; }
+      const h = L.h ?? this.open(-9); G.to = [p[0] + h[0] * Math.cos(el) * 9, p[1] + Math.sin(el) * 9, p[2] + h[1] * Math.cos(el) * 9]; }
     else if (this.pet?.busy) o = this.pet.lead(dt); else if (hunt.busy) o = hunt.lead(dt);
     else { // nothing on her mind: an easy wander from place to place, drifting up and down
       const w = this.way; this.wayT -= dt; if (this.wayT <= 0 || hyp(w[0] - p[0], w[2] - p[2]) < (this.pet ? 1.3 * TL : 5)) if (this.pet) this.pet.wander(); else { const r = this.hunt.r, a = r() * 6.283; const ar = hunt.around; if (hunt.scent.live && ar && this.time - ar.t < 240) { const m = A - 4, a0 = Math.atan2(p[2] - ar.p[1], p[0] - ar.p[0]), q = 9 + 5 * r(), y = -2.2 - 2.6 * r(); ar.dir ??= r() < 0.5 ? -1 : 1; for (let i = 0; i < 9; i++) { const a1 = a0 + ar.dir * (0.95 + 0.5 * i); this.way = [clamp(ar.p[0] + Math.cos(a1) * q, -m, m), y, clamp(ar.p[1] + Math.sin(a1) * q, -m, m)]; if (hyp(this.way[0] - p[0], this.way[2] - p[2]) > 6) break; } this.wayT = 14; this.pace = 0.30; }        // something fell in here: she circles the place, a few metres down; by a wall, she goes round to the far side of it

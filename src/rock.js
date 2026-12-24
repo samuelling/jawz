@@ -2,14 +2,14 @@
 // points joined by edges, for whatever walks on it. tools/reef.py makes the two files it reads.
 import { loadText, unpack, readMesh } from './mesh.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-export const BOWL = { at: [3, 28], y: -12.9, a: 5.0, b: 3.7 };                        // the sandy hollow on the crest: middle, depth, half length, half width
+export const BOWL = { at: [-14.5, 2.5], y: -12.9, a: 5.0, b: 3.7, az: 1.12 };                        // the sandy hollow on the crest: middle, depth, half length, half width, and from which side it is best looked at
 
 export class Rock {
   static async load(base) { const [s, m] = await Promise.all(['reef.sdf.txt', 'reef.mesh.txt'].map(async n => unpack(await loadText(`${base}/${n}`)))); return new Rock(s, readMesh(m)); }
   constructor(sdf, mesh) {
-    const hl = new DataView(sdf.buffer, sdf.byteOffset).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(sdf.subarray(4, 4 + hl))), [nx, ny, nz] = h.n, N = nx * ny * nz, g = this.g = new Float32Array(N); let v = 0; for (let i = 0; i < N; i++) { v = (v + (sdf[4 + hl + i] << 24 >> 24)) << 24 >> 24; g[i] = v / h.per; } Object.assign(this, { lo: h.lo, n: h.n, step: h.step, nyz: ny * nz, nz, P: mesh.pos, N: mesh.nor, C: mesh.col, idx: mesh.idx, count: mesh.pos.length / 3 });
+    const hl = new DataView(sdf.buffer, sdf.byteOffset).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(sdf.subarray(4, 4 + hl))), [nx, ny, nz] = h.n, N = nx * ny * nz, g = this.g = new Float32Array(N); let v = 0; for (let i = 0; i < N; i++) { v = (v + (sdf[4 + hl + i] << 24 >> 24)) << 24 >> 24; g[i] = v / h.per; } Object.assign(this, { lo: h.lo, n: h.n, step: h.step, room: h.room ?? 0, nyz: ny * nz, nz, P: mesh.pos, N: mesh.nor, C: mesh.col, idx: mesh.idx, count: mesh.pos.length / 3 });
     const T = this.T = new Float32Array(nx * nz).fill(-1e3); for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) for (let j = ny - 1; j > 0; j--) { const a = g[(i * ny + j) * nz + k], b = g[(i * ny + j - 1) * nz + k]; if (b < 0) { T[i * nz + k] = h.lo[1] + j - (a > 0 ? a / (a - b) : 0); break; } }                    // the highest rock in each column
-    this.cells = new Map(); for (let i = 0; i < this.count; i++) { const k = this.key(this.P[i * 3], this.P[i * 3 + 1], this.P[i * 3 + 2]), c = this.cells.get(k); c ? c.push(i) : this.cells.set(k, [i]); }
+    this.cells = new Map(); for (let i = 0; i < this.count; i++) { if (Math.max(Math.abs(this.P[i * 3]), Math.abs(this.P[i * 3 + 2])) > 49.95 && Math.max(Math.abs(this.N[i * 3]), Math.abs(this.N[i * 3 + 2])) > 0.99) continue; const k = this.key(this.P[i * 3], this.P[i * 3 + 1], this.P[i * 3 + 2]), c = this.cells.get(k); c ? c.push(i) : this.cells.set(k, [i]); }
   }
   key(x, y, z) { return ((x + 60) | 0) * 40000 + ((y + 90) | 0) * 200 + ((z + 60) | 0); }
   // metres from the rock: less than nothing inside it

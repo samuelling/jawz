@@ -4,7 +4,7 @@
 // and then. She loiters beneath, picks one out against the bright surface, works out where it will be by the time she could
 // reach it, and goes. Her body has to deliver: the run-up, the speed at the surface and the height of the breach come from the
 // same muscles and water as the rest of her swimming. If a seal sees her in time it jinks, and a turning seal beats a rising shark.
-import { DIM } from './dim.js';
+import { DIM, RAFT } from './dim.js';
 import { Current, Scent, Nose } from './scent.js';
 const { A, H } = DIM, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], nrm = v => { const l = hyp(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const rng32 = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -32,7 +32,7 @@ class Seal {
 export class Hunt {
   constructor(sim, seed) {
     this.sim = sim; this.r = seed === undefined ? Math.random : rng32(seed); this.on = true; this.n = 0; this.hits = 0; this.log = []; this.light = 1; this.clear = { c: 0.030, K: 0.016 };           // beam and downward loss of the light that carries furthest
-    this.raft = { p: [0, FREE, 0], v: [0, 0, 0], n: [0, 1, 0], w: [0, 0, 0], home: [0, 0], a: [0, 0, 0] }; this.seals = []; this.party = null; this.next = 5; this.state = 'idle'; this.rest = 6; this.est = null; this.target = null; this.held = null; this.decoy = null; this.trust = 1; this.own = { U: 4.4, tau: 1.9 }; this.out = { to: [0, 0, 0], e: 0.1 }; this.W = { g: 9.81, height: (x, z) => sim.sl.height(x, z, 40), flow: (x, y, z) => sim.water(x, y, z, this.fo ??= [0, 0, 0]) }; this.cur = new Current(this.r); this.scent = new Scent(720, this.r); this.nose = new Nose(); this.keen = 1; this.numb = false; this.sn = 0; this.bait = null;
+    this.raft = { p: [RAFT[0], FREE, RAFT[1]], v: [0, 0, 0], n: [0, 1, 0], w: [0, 0, 0], home: [...RAFT], a: [0, 0, 0] }; this.seals = []; this.party = null; this.next = 5; this.state = 'idle'; this.rest = 6; this.est = null; this.target = null; this.held = null; this.decoy = null; this.trust = 1; this.own = { U: 4.4, tau: 1.9 }; this.out = { to: [0, 0, 0], e: 0.1 }; this.W = { g: 9.81, height: (x, z) => sim.sl.height(x, z, 40), flow: (x, y, z) => sim.water(x, y, z, this.fo ??= [0, 0, 0]) }; this.cur = new Current(this.r); this.scent = new Scent(720, this.r); this.nose = new Nose(); this.keen = 1; this.numb = false; this.sn = 0; this.bait = null;
     for (let i = 0; i < 8; i++) this.add(i);
   }
   // the raft and its seals can be taken out, and put back
@@ -40,7 +40,7 @@ export class Hunt {
   gauss() { let u = 0; while (u === 0) u = this.r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.28318 * this.r()); }
   add(i = this.seals.length, far = false) {
     const s = new Seal(1.15 + 0.45 * this.r() ** 1.5, this.r), a = i * 2.4, q = 1.0 + 0.95 * Math.sqrt(i + 0.3); s.spot = [Math.cos(a) * Math.min(q, 3.4), Math.sin(a) * Math.min(q, 3.4)]; s.t = 0;
-    if (far) { const e = this.r() * 6.283; s.p = [Math.cos(e) * (A - 6), -7, Math.sin(e) * (A - 6)]; s.f = nrm([-s.p[0], 0.05, -s.p[2]]); s.v = s.f.map(x => x * 2); s.st = 'swim'; s.home = true; s.sub = 1; } else { s.p = [s.spot[0], FREE + 0.12 * s.L, s.spot[1]]; const e = this.r() * 6.283; s.f = [Math.cos(e), 0, Math.sin(e)]; } this.seals.push(s); return s;
+    if (far) { const e = this.r() * 6.283; s.p = [Math.cos(e) * (A - 6), -7, Math.sin(e) * (A - 6)]; s.f = nrm([this.raft.p[0] - s.p[0], 0.05, this.raft.p[2] - s.p[2]]); s.v = s.f.map(x => x * 2); s.st = 'swim'; s.home = true; s.sub = 1; } else { s.p = [this.raft.p[0] + s.spot[0], FREE + 0.12 * s.L, this.raft.p[2] + s.spot[1]]; const e = this.r() * 6.283; s.f = [Math.cos(e), 0, Math.sin(e)]; } this.seals.push(s); return s;
   }
   get wet() { return this.seals.filter(s => s.st === 'swim' || s.st === 'leap'); }
   // ---------------- raft and seals ----------------
@@ -51,10 +51,13 @@ export class Hunt {
   }
   deckY(x, z) { const R = this.raft; return R.p[1] - ((x - R.p[0]) * R.n[0] + (z - R.p[2]) * R.n[2]) / R.n[1]; }
   over(p, m = 0) { const R = this.raft; return Math.abs(p[0] - R.p[0]) < DECK + m && Math.abs(p[2] - R.p[2]) < DECK + m; }
+  // how much water there is at a place
+  deep(x, z) { const R = this.sim.rock; return R ? Math.min(H, -R.top(x, z)) : H; }
   // two to four of them slip off the same side and swim a loop together
   leave(k) {
-    const on = this.seals.filter(s => s.st === 'deck'); if (!on.length) return false; k = Math.min(on.length, k ?? 2 + (this.r() * 2.4 | 0)); const a = this.r() * 6.283, d = [Math.cos(a), Math.sin(a)], R = this.raft; on.sort((s, q) => (q.p[0] * d[0] + q.p[2] * d[1]) - (s.p[0] * d[0] + s.p[2] * d[1]));
-    const far = 25 + 13 * this.r(), b = a + (this.r() < 0.5 ? -1 : 1) * (0.9 + 0.7 * this.r()); this.party = { p: [R.p[0] + d[0] * 9, R.p[2] + d[1] * 9], v: [d[0] * 2, d[1] * 2], way: [[d[0] * far, d[1] * far], [Math.cos(b) * far, Math.sin(b) * far], [0, 0]], i: 0, t: 0, pace: this.sim.P.sealSpeed * (0.9 + 0.2 * this.r()), hold: 0, n: k };
+    const on = this.seals.filter(s => s.st === 'deck'); if (!on.length) return false; k = Math.min(on.length, k ?? 2 + (this.r() * 2.4 | 0)); const R = this.raft, far = 25 + 13 * this.r(), to = a => [R.p[0] + Math.cos(a) * far, R.p[2] + Math.sin(a) * far], side = this.r() < 0.5 ? -1 : 1, turn = 0.9 + 0.7 * this.r(); let a = 0, w; for (let i = 0; i < 24; i++) { a = this.r() * 6.283; w = [to(a), to(a + side * turn)]; if (w.every(q => this.deep(q[0], q[1]) > 30 && Math.max(Math.abs(q[0]), Math.abs(q[1])) < A - 4 + i * 0.5)) break; } w = w.map(q => q.map(v => clamp(v, -A + 4, A - 4)));                    // their way leads over deep water, not over the reef
+    const d = [Math.cos(a), Math.sin(a)]; on.sort((s, q) => (q.p[0] * d[0] + q.p[2] * d[1]) - (s.p[0] * d[0] + s.p[2] * d[1]));
+    this.party = { p: [R.p[0] + d[0] * 9, R.p[2] + d[1] * 9], v: [d[0] * 2, d[1] * 2], way: [...w, [0, 0]], i: 0, t: 0, pace: this.sim.P.sealSpeed * (0.9 + 0.2 * this.r()), hold: 0, n: k };
     on.slice(0, k).forEach((s, i) => { s.st = 'go'; s.t = -0.5 * i - 0.3 * this.r(); s.dir = d; s.slot = [-1.7 * i - 0.5 * this.r(), (i % 2 ? 1 : -1) * (0.7 + 0.8 * this.r()) * (i ? 1 : 0)]; s.home = false; s.alarm = 0; s.saw = -1; }); return true;
   }
   herd(dt) {
@@ -100,8 +103,9 @@ export class Hunt {
   meet(m, U0, e, lag = 0) { let t = 0.1; for (; t < 16; t += 0.1) { const q = [e.p[0] + e.v[0] * t, -0.3, e.p[1] + e.v[1] * t], d = hyp(q[0] - m[0], q[1] - m[1], q[2] - m[2]); if (this.run(Math.max(0, t - lag), U0) + Math.min(t, lag) * U0 >= d) return { t, q, d, el: Math.asin(clamp((q[1] - m[1]) / d, -1, 1)) }; } return null; }
   // pick one out: near, under way, and preferably on its own
   choose() {
-    const m = this.sim.st.p, c = []; for (const s of this.wet) { if (s.alarm > 0 || this.over(s.p, 5)) continue; const v = this.sharkView(s.p); if (v.C < v.Ct) continue; let near = 1e9; for (const q of this.wet) if (q !== s) near = Math.min(near, hyp(q.p[0] - s.p[0], q.p[2] - s.p[2])); c.push([hyp(s.p[0] - m[0], s.p[2] - m[2]) - Math.min(near, 5) * 1.5, s]); }
-    const D = this.decoy; if (D && !D.bit && this.trust > 0.32) c.push([hyp(D.p[0] - m[0], D.p[2] - m[2]) - 14, D]); c.sort((a, b) => a[0] - b[0]); return c.length ? c[0][1] : null;
+    const m = this.sim.st.p, c = [], D0 = this.sim.P.lurk * Math.sqrt(this.sim.P.TL / 4), low = q => this.deep(q.p[0], q.p[2]) < D0 + 4; for (const s of this.wet) { if (s.alarm > 0 || this.over(s.p, 5) || low(s)) continue;                    // over the reef there is no dark to come up from
+      const v = this.sharkView(s.p); if (v.C < v.Ct) continue; let near = 1e9; for (const q of this.wet) if (q !== s) near = Math.min(near, hyp(q.p[0] - s.p[0], q.p[2] - s.p[2])); c.push([hyp(s.p[0] - m[0], s.p[2] - m[2]) - Math.min(near, 5) * 1.5, s]); }
+    const D = this.decoy; if (D && !D.bit && this.trust > 0.32 && !low(D)) c.push([hyp(D.p[0] - m[0], D.p[2] - m[2]) - 14, D]); c.sort((a, b) => a[0] - b[0]); return c.length ? c[0][1] : null;
   }
   look(dt) {                                                             // ten glimpses a second, each a noisy fix, fed to a simple tracker
     const s = this.target; if (!s) return; this.gl = (this.gl ?? 0) - dt; if (this.gl > 0) return; this.gl += GLIMPSE; const v = this.sharkView(s.p), e = this.est; if (e) { e.p[0] += e.v[0] * GLIMPSE; e.p[1] += e.v[1] * GLIMPSE; e.age += GLIMPSE; } if (v.C < v.Ct) return; const z = [s.p[0] + this.gauss() * v.sig, s.p[2] + this.gauss() * v.sig]; if (!e) { this.est = { p: z, v: [0, 0], n: 1, age: 0 }; return; } const a = Math.max(0.3, 1 / (e.n + 1)), b = Math.max(0.055, a * a / 2); for (let i = 0; i < 2; i++) { const q = z[i] - e.p[i]; e.p[i] += a * q; e.v[i] += b * q / GLIMPSE; } e.n++; e.age = 0;
@@ -117,8 +121,8 @@ export class Hunt {
     if (this.state === 'stalk') {
       if (!s || s.alarm > 0 && this.tt > 1 || (s.st && s.st !== 'swim' && s.st !== 'leap') || s.bit) { const q = this.choose(); if (q && this.tt < 90) { this.target = q; this.est = null; } else { this.quit(2 + 3 * this.r()); return out; } } if (this.tt > 90) { this.quit(6); return out; } this.look(dt); const e = this.est; if (!e || !this.target) { out.to = [p[0] + f[0] * 9, -D0, p[2] + f[2] * 9]; out.e = 0.15; return out; }
       // wait where a climb of about 70 degrees would bring her up under the seal
-      const T = D0 / (this.own.U * 0.78), q = [e.p[0] + e.v[0] * T, e.p[1] + e.v[1] * T], sv = hyp(...e.v), h = sv > 0.6 ? [e.v[0] / sv, e.v[1] / sv] : [f[0], f[2]], back = D0 * 0.32, to = [clamp(q[0] - h[0] * back, -A + 8, A - 8), -D0, clamp(q[1] - h[1] * back, -A + 8, A - 8)], dx = to[0] - p[0], dz = to[2] - p[2], dh = hyp(dx, dz); out.to = dh > 5 ? to : [p[0] + f[0] * 6 + dx, -D0, p[2] + f[2] * 6 + dz]; out.e = clamp(0.10 + dh * 0.022, 0.12, 0.50);
-      const M = this.meet(m, U, e, 2.0); if (!M || e.n < 12 || e.age > 0.35) return out; const g = nrm(sub(M.q, m)); if (-m[1] > D0 * 0.62 && M.el > 1.0 - 0.22 * ss(6, 26, this.tt) && M.el < 1.50 && (g[0] * f[0] + g[2] * f[2]) > 0.55 * hyp(g[0], g[2]) * hyp(f[0], f[2]) && f[1] > -0.35 && Math.max(Math.abs(M.q[0]), Math.abs(M.q[2])) < A - 6 && !this.over([M.q[0], 0, M.q[2]], 5) && this.r() < dt * 3) { this.state = 'attack'; this.tt = 0; this.vs = null; this.plan = M; this.from = -p[1]; this.gape = 0; S.events.push({ k: 'attack', s, t: M.t }); }
+      const T = D0 / (this.own.U * 0.78), q = [e.p[0] + e.v[0] * T, e.p[1] + e.v[1] * T], sv = hyp(...e.v), h = sv > 0.6 ? [e.v[0] / sv, e.v[1] / sv] : [f[0], f[2]], back = D0 * 0.32, to = S.clear([clamp(q[0] - h[0] * back, -A + 8, A - 8), -D0, clamp(q[1] - h[1] * back, -A + 8, A - 8)]), dx = to[0] - p[0], dz = to[2] - p[2], dh = hyp(dx, dz); out.to = dh > 5 ? to : [p[0] + f[0] * 6 + dx, -D0, p[2] + f[2] * 6 + dz]; out.e = clamp(0.10 + dh * 0.022, 0.12, 0.50);
+      const M = this.meet(m, U, e, 2.0); if (!M || e.n < 12 || e.age > 0.35) return out; const g = nrm(sub(M.q, m)); if (-m[1] > D0 * 0.62 && M.el > 1.0 - 0.22 * ss(6, 26, this.tt) && M.el < 1.50 && (g[0] * f[0] + g[2] * f[2]) > 0.55 * hyp(g[0], g[2]) * hyp(f[0], f[2]) && f[1] > -0.35 && Math.max(Math.abs(M.q[0]), Math.abs(M.q[2])) < A - 6 && !this.over([M.q[0], 0, M.q[2]], 5) && this.deep(M.q[0], M.q[2]) > D0 * 0.9 && this.r() < dt * 3) { this.state = 'attack'; this.tt = 0; this.vs = null; this.plan = M; this.from = -p[1]; this.gape = 0; S.events.push({ k: 'attack', s, t: M.t }); }
       return out;
     }
     if (this.state === 'attack') {

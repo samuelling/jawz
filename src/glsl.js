@@ -28,11 +28,11 @@ float caus(vec2 q,float d,float w){ float kb=d<25.?max(d-9.,0.)/16.:d<50.?1.+(d-
 float shade1(vec2 q,float y){ vec3 s=vec3((q-uShC.xy)/uShC.z*.5+.5,(RIM-y-.022)/(H+RIM)); if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996)))) return 1.; return texture(tS,s); }
 float shadeS(vec2 q,float y,float r){ if(any(greaterThan(abs(q-uShC.xy),vec2(uShC.z)))) return 1.; float a=0.; for(int i=0;i<6;i++){ float t=float(i)*2.4; a+=shade1(q+r*sqrt((float(i)+.5)/6.)*vec2(cos(t),sin(t)),y); } return a/6.; }
 vec2 top2(vec3 X,vec3 s){ return X.xz-s.xz*(X.y/s.y); }
-float raftS(vec2 q,float d){ vec2 g=abs(q-uRaft.xz); float w=.08+d*.045; vec2 e=smoothstep(uDeck+w,uDeck-w,g); return 1.-.96*e.x*e.y; }
+float raftS(vec2 q,float d){ vec2 g=abs(q-uRaft.xz); float w=.08+d*.045+max(d-8.,0.)*.09; vec2 e=smoothstep(uDeck+w,uDeck-w,g); return 1.-.96*e.x*e.y; }
 float inside(vec2 q,float w){ vec2 e=smoothstep(A+w,A-w,abs(q)); return e.x*e.y; }
 vec3 fade(float l){ return exp(-(uAbs+uSca*.30)*l); }
 // sunlight that came in through the surface (with its focusing by the waves), once straight and once off a side wall, and through the side glass
-vec3 beamDown(vec3 X,float w,float r){ float l=max(-X.y,0.)/uSunW.y; vec2 q=top2(X,uSunW); float c=caus(q,-X.y,w); float s=r<0.?shade1(q,X.y):shadeS(q,X.y,r); return uSunE*fade(l)*c*s*inside(q,.12)*raftS(q,-X.y); }
+vec3 beamDown(vec3 X,float w,float r){ float l=max(-X.y,0.)/uSunW.y; vec2 q=top2(X,uSunW); float c=caus(q,-X.y,w); float s=r<0.?shade1(q,X.y):shadeS(q,X.y,r); return uSunE*fade(l)*c*s*inside(q,r<0.?.12:.12+.11*max(-X.y-5.,0.))*raftS(q,-X.y); }
 vec3 beamBack(vec3 X,float w){ float l=max(-X.y,0.)/uSunW.y; vec3 M=X; M.x=(uSunW.x>0.?-2.:2.)*A-X.x; vec2 q=top2(M,uSunW); return uSunE*fade(l)*caus(q,-X.y,w)*inside(q,.12)*.97; }
 vec3 beamSide(vec3 X){ float w=uSunS.x>0.?A:-A, t=(w-X.x)/uSunS.x; vec3 e=X+uSunS*t; return uSunE*fade(t)*.17*smoothstep(1.,-7.,e.y)*smoothstep(A,A-5.,abs(e.z))*smoothstep(1.5,-3.5,-e.y*abs(uSunA.x)/uSunA.y-(AP-A)); }
 vec3 skyAt(float y){ return uSkyE*exp(-(uAbs*1.15+uSca*.12)*max(-y,0.)*1.12); }

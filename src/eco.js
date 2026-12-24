@@ -14,14 +14,16 @@ export const KINDS = {
   crab: { kg: 0.35, need: 0.014, bite: 0.12, nat: 11, cap: 40, v: 0.16, one: 'crab' }, star: { kg: 0.09, need: 0.008, bite: 0.08, nat: 14, cap: 44, v: 0.035, one: 'star' }, urchin: { kg: 0.06, need: 0.010, bite: 0.04, nat: 42, cap: 110, v: 0.006, one: 'urchin' },
   gar: { kg: 0.45, need: 0.018, bite: 0.095, nat: 5, cap: 14, v: 0.7, one: 'orange fish' }, fish: { kg: 0.07, need: 0.026, bite: 0.135, nat: 36, cap: 100, v: 1.0, one: 'small fish' } };
 const WALK = ['urchin', 'star', 'crab'], SWIM = ['gar', 'fish'], ALL = [...WALK, ...SWIM], RATE = CLOCK / DAY;
-export const FRESH = () => ({ v: 1, t: 0, kelp: 0.55, turf: 0.5, coral: 0.45, fert: 0.15, rot: 0.1, n: { crab: 12, star: 15, urchin: 42, gar: 5, fish: 38 }, e: { crab: 0.6, star: 0.6, urchin: 0.6, gar: 0.6, fish: 0.6 }, jaws: [], body: null, given: 0 });
+export const FRESH = () => ({ v: 1, t: 0, kelp: 0.55, turf: 0.5, coral: 0.45, fert: 0.15, rot: 0.1, n: { crab: 12, star: 15, urchin: 42, gar: 5, fish: 38 }, e: { crab: 0.6, star: 0.6, urchin: 0.6, gar: 0.6, fish: 0.6 }, jaws: [], body: null, given: 0, at: [...BOWL.at] });
 
 export class Eco {
   constructor(sim, rock, r = Math.random, s = null) {
-    this.sim = sim; this.rock = rock.net(); this.r = r; this.s = s ?? FRESH(); this.items = []; this.walk = []; this.swim = []; this.fl = []; this.mk = []; this.time = 0; this.ban = 0; this.plan(); this.crowd(true); if (this.s.body) this.lay(this.s.body);
+    this.sim = sim; this.rock = rock.net(); this.r = r; this.s = s ?? FRESH(); this.settle(); this.items = []; this.walk = []; this.swim = []; this.fl = []; this.mk = []; this.time = 0; this.ban = 0; this.plan(); this.crowd(true); if (this.s.body) this.lay(this.s.body);
   }
-  static load(t) { try { const s = JSON.parse(t), f = FRESH(); if (!s || s.v !== 1 || !(s.n?.crab >= 0) || !(s.kelp >= 0)) return null; for (const k in f) s[k] ??= f[k]; for (const k of ALL) { if (!(s.n[k] >= 0)) s.n[k] = f.n[k]; if (!(s.e[k] >= 0)) s.e[k] = 0.6; } return s; } catch { return null; } }
+  static load(t) { try { const s = JSON.parse(t), f = FRESH(); if (!s || s.v !== 1 || !(s.n?.crab >= 0) || !(s.kelp >= 0)) return null; s.at ??= [3, 28]; for (const k in f) s[k] ??= f[k]; for (const k of ALL) { if (!(s.n[k] >= 0)) s.n[k] = f.n[k]; if (!(s.e[k] >= 0)) s.e[k] = 0.6; } return s; } catch { return null; } }
   save(now = Date.now()) { const s = this.s; s.last = now; for (const k of ALL) { const g = (k === 'gar' || k === 'fish' ? this.swim : this.walk).filter(q => q.k === k); if (g.length) s.e[k] = g.reduce((a, q) => a + q.e, 0) / g.length; } return JSON.stringify(s, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(5) : v); }
+  // the rock has been moved and reshaped since the first reefs were kept: what lay on the old one goes along, and comes to rest on the new
+  settle() { const s = this.s, dx = BOWL.at[0] - s.at[0], dz = BOWL.at[1] - s.at[1]; s.at = [...BOWL.at]; if (hyp(dx, dz) < 0.01) return; const lay = (p, r) => { for (let i = 0; i + 2 < p.length; i += 3) { p[i] = clamp(p[i] + dx, -A + 2, A - 2); p[i + 2] = clamp(p[i + 2] + dz, -A + 2, A - 2); const t = this.rock.top(p[i], p[i + 2]); if (Math.abs(t - BOWL.y) > 0.4 || p[i + 1] < t) p[i + 1] = Math.max(t, -H) + r; } }; if (s.body?.pose?.p) lay(s.body.pose.p, 0.07 * (s.body.L ?? 2)); for (const j of s.jaws) if (j.p) lay(j.p, 0.02); }
   // ---------------- where things can live ----------------
   plan() { const { P, N, C, count } = this.rock, top = this.top = [], nook = this.nook = [], shelf = this.shelf = []; for (let i = 0; i < count; i++) { const y = P[i * 3 + 1], ny = N[i * 3 + 1]; if (y < -27 || ny < 0.1) continue; const b = C[i * 4 + 2] / 255, sand = C[i * 4 + 3] / 255; if (y > -16 && ny > 0.55) top.push(i); if (b < 0.75 && y > -20) nook.push(i); if (ny > 0.7 && sand < 0.3 && y > -15) shelf.push(i); } }
   spot(k) { const L = k === 'urchin' ? this.nook : this.top; return L[this.r() * L.length | 0]; }
@@ -88,7 +90,7 @@ export class Eco {
   }
   // swimmers: each keeps over its own patch, darts at loose food, picks at whatever lies about, and dives for the rock when she comes close
   shoal(dt, k) {
-    const S = this.sim, R = this.rock, { P } = R, she = S.st.p, sv = S.st.v, U = S.st.U, r = this.r, TL = S.P.TL, on = S.shown !== false; const c = S.water(0, -11, 27, this.fc ??= [0, 0, 0]).slice(), cu = hyp(c[0], c[2]) || 1e-3;
+    const S = this.sim, R = this.rock, { P } = R, she = S.st.p, sv = S.st.v, U = S.st.U, r = this.r, TL = S.P.TL, on = S.shown !== false; const c = S.water(BOWL.at[0] - 3, -11, BOWL.at[1] - 1, this.fc ??= [0, 0, 0]).slice(), cu = hyp(c[0], c[2]) || 1e-3;
     for (const q of this.swim) {
       const K = KINDS[q.k], p = q.p, v = q.v, j = q.home * 3, L = (q.k === 'gar' ? 0.27 : 0.15) * (0.45 + 0.55 * q.size); let gx, gy, gz, want = 0.10; q.look -= dt; q.ph += dt; const dx = p[0] - she[0], dy = p[1] - she[1], dz = p[2] - she[2], ds = hyp(dx, dy, dz) - TL * 0.4, coming = ds < 5 && -(dx * sv[0] + dy * sv[1] + dz * sv[2]) < 0; const scare = on && !S.n.dead && ds < 1.2 + 0.9 * U + 0.5 * TL ? 1 - ds / (1.2 + 0.9 * U + 0.5 * TL) : 0;
       if (scare > 0) { q.fl = null; q.food = null; gx = P[j] - p[0] + dx * 0.4; gy = P[j + 1] + 0.12 - p[1]; gz = P[j + 2] - p[2] + dz * 0.4; want = 0.5 + 2.2 * scare; q.dash = 1; }

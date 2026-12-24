@@ -48,7 +48,7 @@ export class Care {
   }
   // take her own body out of the water: the reef draws what is left of it
   park(on) { const S = this.sim; if (!!S.parked === on) return; S.parked = on; S.shown = !on; this.look.shark = !on; if (on) { for (let i = 0; i < 49; i++) S.sp.p[i * 3 + 1] = 900; S.belly = 0; } else { S.n.dead = S.b.limp = false; } }
-  vigil(cut) { const b = this.eco?.s.body, j = !b && this.eco?.s.jaws.at(-1), q = b ? b.pose.p.slice(18, 21) : j ? [j.p[0], (this.eco.rock.top(j.p[0], j.p[2]) ?? BOWL.y), j.p[2]] : [BOWL.at[0], BOWL.y, BOWL.at[1]]; this.follow.stop(); this.cam.focus = [q[0], q[1] + 0.25, q[2]]; this.cam.slow = 1.2; const o = { dist: j ? clamp(j.L * 0.75, 1.1, 4) : clamp((b?.L ?? 2) * 2.1, 3.4, 11), el: j ? 0.22 : 0.30, az: Math.PI + 0.25 }; if (cut) this.cam.cut(o); else this.cam.go(o); this.cam.auto = 0.03; }
+  vigil(cut) { const b = this.eco?.s.body, j = !b && this.eco?.s.jaws.at(-1), q = b ? b.pose.p.slice(18, 21) : j ? [j.p[0], (this.eco.rock.top(j.p[0], j.p[2]) ?? BOWL.y), j.p[2]] : [BOWL.at[0], BOWL.y, BOWL.at[1]]; this.follow.stop(); this.cam.focus = [q[0], q[1] + 0.25, q[2]]; this.cam.slow = 1.2; const o = { dist: j ? clamp(j.L * 0.75, 1.1, 4) : clamp((b?.L ?? 2) * 2.1, 3.4, 11), el: j ? 0.22 : 0.30, az: BOWL.az - 0.10 }; if (cut) this.cam.cut(o); else this.cam.go(o); this.cam.auto = 0.03; }
   // and begin again
   again() { const p = this.pet; if (p) { this.remember(p, 'died'); keep(KEY, null); } this.pet = null; this.gone = null; this.cam.auto = 0; this.park(false); this.enter(false); this.go('adopt'); }
   remember(p, end) { const L = JSON.parse(get(PAST) || '[]'); L.push({ name: p.s.name, L: +p.s.L.toFixed(2), kg: Math.round(p.body), fish: p.s.fed, end }); keep(PAST, JSON.stringify(L.slice(-12))); }
@@ -117,7 +117,7 @@ export class Care {
   }
   kind() { const L = this.sim.P.TL, m = (this.pet ?? this.pup)?.s.sex === 'm'; return L < 1.75 ? 'White shark pup' : L < 3 ? 'Young white shark' : L < (m ? 3.5 : 4.5) ? 'White shark' : 'Grown white shark'; }
   card() {
-    const p = this.pet ?? this.pup, { put, gauge } = this; if (!p || this.leaving) return; const age = p.s.age, n = this.pet ? this.name : 'Jawz', h = this.$('#called'); if (h.textContent !== n) { h.textContent = n; h.style.fontSize = n.length > 11 ? `${Math.max(17, 330 / n.length)}px` : ''; }
+    const p = this.pet ?? this.pup, { put, gauge } = this; if (!p || this.leaving) return; const age = p.s.age, n = this.pet ? this.name : 'JAWZ', h = this.$('#called'); if (h.textContent !== n) { h.textContent = n; h.style.fontSize = n.length > 11 ? `${Math.max(17, 330 / n.length)}px` : ''; }
     put('#who', p.s.dead ? `${this.kind()}, lived ${span(p.s.dead.age)}` : `${this.kind()}, ${age < 7 * DAY ? 'newborn' : span(age) + ' old'}`); put('#where', `${p.s.L.toFixed(2)} m, ${kilo(p.mass)} kg`); put('#live', this.line()); this.census(); if (!this.pet || p.s.dead) return; const f = p.full, room = Math.round((0.97 - f) * 6), wk = p.weeks, md = p.s.mind;
     gauge(0, 'Belly', f, p.appetite < 0.05 ? (f > 0.8 ? 'full' : 'not hungry') : room < 1 ? 'nearly full' : `room for ${NUM[room]}`, p.appetite > 0.6); gauge(1, 'Liver', p.fat / 0.2, p.flesh < 0.97 && p.fat < 0.06 ? 'burning muscle' : wk < 1 ? 'nearly empty' : `fat for ${many(Math.round(wk), 'week')}`, wk < 2); gauge(2, 'Mind', md, p.off ? 'off food' : md < 0.22 ? 'bored' : md < 0.45 ? 'restless' : md < 0.75 ? 'busy' : 'well entertained', md < 0.22);
     if (this.lapse) this.$('.ruler')?.replaceWith(this.ruler()); const t = `${n}, a white shark`; if (!document.hidden && document.title !== t) document.title = t;
@@ -128,7 +128,7 @@ export class Care {
     // the button for what she wants is the white one
     const want = (b, k) => { const s = b.sync; b.sync = () => { s?.(); const w = me.wants; b.classList.toggle('q', k === 'fish' ? w === 'play' || !w && me.pet?.appetite < 0.05 : w !== 'play'); }; b.sync(); return b; };
     const toy = (k, t, on, off) => { const b = toggle(t, () => k === 'line' ? !!me.mind?.toys.line : k === 'school' ? !!me.mind?.chase : !!me.mind?.toys[k], v => { v ? on() : off(); me.near(); me.refresh(); }), s = b.sync; b.sync = () => { s(); b.style.setProperty('--new', me.pet ? me.pet.novel(k).toFixed(3) : 1); }; b.classList.add('toy'); return want(b, 'play'); };
-    const seals = v => { const h = me.sim.hunt, [x, z] = me.mind.home; me.seals = v; h.strip(!v); h.raft.home = [x, z - 14]; h.raft.p = [x, 0.55, z - 14]; for (const q of h.seals) { q.p[0] += x; q.p[2] += z - 14; } };
+    const seals = v => { me.seals = v; me.sim.hunt.strip(!v); };
     return [
       { id: 'care', name: 'Care', now: () => { const p = me.pet; return !p || me.lapse ? '' : p.flesh < 0.93 && p.fat < 0.06 ? 'starving' : { fish: 'wants fish', play: 'wants to play' }[me.wants] ?? 'all is well'; }, enter: () => me.near(), leave: () => { me.mind?.toys.dangle(null); },
         say: wait(() => {
@@ -153,7 +153,7 @@ export class Care {
       this.all.find(s => s.id === 'reef')];
   }
   // down to the reef, for a look round
-  visit() { this.follow.stop(); const b = this.dead && this.eco?.s.body; this.chosen = null; this.cam.focus = b ? b.pose.p.slice(18, 21) : [BOWL.at[0], BOWL.y + 0.9, BOWL.at[1] - 0.5]; this.cam.slow = 1.3; this.cam.go({ dist: innerWidth < innerHeight ? 12 : 8.5, el: 0.24, az: Math.PI + 0.35 }); this.cam.auto = 0.035; }
+  visit() { this.follow.stop(); const b = this.dead && this.eco?.s.body; this.chosen = null; this.cam.focus = b ? b.pose.p.slice(18, 21) : [BOWL.at[0] + 0.4 * Math.sin(BOWL.az), BOWL.y + 0.9, BOWL.at[1] + 0.4 * Math.cos(BOWL.az)]; this.cam.slow = 1.3; this.cam.go({ dist: innerWidth < innerHeight ? 12 : 8.5, el: 0.24, az: BOWL.az }); this.cam.auto = 0.035; }
   choose(k) { const E = this.eco, L = (k === 'gar' ? E.swim : E.walk).filter(q => q.k === k && q.p[1] > -18); this.chosen = k && L.length ? L.sort((a, b) => (b.food ? 1 : 0) - (a.food ? 1 : 0) || hyp(a.p[0] - BOWL.at[0], a.p[2] - BOWL.at[1]) - hyp(b.p[0] - BOWL.at[0], b.p[2] - BOWL.at[1]))[0] : null; if (this.chosen) { this.cam.auto = 0.05; this.cam.go({ dist: k === 'gar' ? 1.9 : k === 'star' ? 1.05 : 1.3, el: k === 'star' ? 0.55 : 0.42 }); } else this.visit(); this.redo(); }
   shadow() { const c = this.chosen, E = this.eco; if (!c) return; if (!E.walk.includes(c) && !E.swim.includes(c)) { this.chosen = null; this.visit(); this.redo(); return; } const F = this.cam.focus ??= [...c.p]; for (let i = 0; i < 3; i++) F[i] += (c.p[i] - F[i]) * 0.06; }
   told(c) { const e = c.e < 0.25 ? 'It is starving.' : c.e < 0.6 ? 'It is hungry.' : c.e > 0.95 ? 'It is full.' : 'It is doing well.', n = c.k === 'crab' ? 'A rock crab' : c.k === 'star' ? 'A bat star' : 'A garibaldi', body = c.food?.body; return `${n}, ${c.size < 0.55 ? 'half grown' : 'full grown'}. ${e} ${c.st === 'eat' || c.k === 'gar' && c.food ? (body ? `It is eating what is left of ${body.name}.` : 'It is eating.') : c.st === 'seek' ? 'It smells a meal and is on its way.' : c.k === 'star' ? 'It creeps about until it touches something it can eat.' : c.k === 'crab' ? 'It waits under cover for a smell worth walking to.' : 'It guards one patch of rock.'}`; }

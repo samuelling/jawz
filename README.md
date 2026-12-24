@@ -10,7 +10,7 @@ You name a newborn and look after her: throw her fish, give her something to do,
 yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
 
 The simulator is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out against the light and
-goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 820,000 tonnes of
+goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 540,000 tonnes of
 water slosh, change gravity, peel her to muscle, bone and nerve, or turn the light out and let the plankton show you where the water moves.
 https://linglab.org/jawz/#simulator goes straight there.
 
@@ -56,12 +56,14 @@ Unfed, she burns the oil in her liver, and sinks more as it goes, which tags hav
 burns muscle, and dies when 30% of it is gone, which is a guess. The newborn loses 0.5% of her weight for each day of hers; starved young lemon
 sharks lost 1.1% (Cortés & Gruber 1994). That having nothing to do puts her off her food is an invention. A minute or so with the ball mends it.
 
-**The little reef** (`src/eco.js`; built by `tools/reef.py`, grown and drawn in `src/reef.js`, `src/reefgl.js`, `src/sea.js`, `src/kelp.js`). A rock
-from the floor to 10 m below the surface, the cool kind found off California: giant kelp, strawberry anemones, hydrocorals, sea fans, red weed,
-urchins, bat stars, rock crabs, garibaldi and smaller fish. It lives on light, on what she drops and on her dung. Every animal has to walk or swim
-to its dinner; those that find some breed and those that find none waste away. Left to itself for a month it keeps about nine crabs and nine stars;
-with one good feed a day, twenty and forty. Urchins stay in their cracks while the kelp sheds enough for them and come out to graze the living
-plants when it does not (Harrold & Reed 1985).
+**The little reef** (`src/eco.js`; built by `tools/reef.py`, grown and drawn in `src/reef.js`, `src/reefgl.js`, `src/sea.js`, `src/kelp.js`). A
+drowned headland that fills a third of the tank. Its crest stands 10 m below the surface toward the back; from there spurs, gullies and ledges run
+down to boulders and sand, and the deep half is left to her and the seals. The script lays out the ridges, wears them with running water and sliding
+stones, breaks them into blocks along tilted beds, and lets the loose sand settle. It is the cool kind of reef found off California: giant kelp,
+strawberry anemones, hydrocorals, sea fans, red weed, urchins, bat stars, rock crabs, garibaldi and smaller fish. It lives on light, on what she
+drops and on her dung. Every animal has to walk or swim to its dinner; those that find some breed and those that find none waste away. Left to
+itself for a month it keeps about nine crabs and nine stars; with one good feed a day, twenty and forty. Urchins stay in their cracks while the kelp
+sheds enough for them and come out to graze the living plants when it does not (Harrold & Reed 1985).
 
 **Dung.** Within a minute of a meal she lets go what is left of the last one, in a cloud. Small fish take what they can and the rest feeds the rock.
 Grey reef sharks at one atoll were worked out to drop up to 51 kg of nitrogen a day (Williams 2018, corrected 2019).
@@ -95,12 +97,13 @@ forces are added up. Steps of 1/720 s; halving the step changes the speed by a t
 **Her nerves** (`src/nerve.js`). A spinal rhythm generator with stretch feedback sets the beat. Reflexes steer,
 bank and trim with the pectoral fins, and keep them just short of stalling. For a steep change of course she rolls and bends into it.
 
-**The hunt** (`src/hunt.js`). Nothing is a scripted scene. Eight seals swim loops from a raft. She sees one only if its contrast against the surface
-beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the time she
-could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then and feel the
-water she shoves ahead of her; one that notices in time jinks. In two hours of simulated hunting in calm water, with the reef in the tank, she
-struck 97 times and caught 42 (43%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was
-fitted to that figure, so it is not a prediction.
+**The hunt** (`src/hunt.js`). Nothing is a scripted scene. Eight seals swim loops from a raft. She sees one only if its contrast against the
+surface beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the
+time she could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then
+and feel the water she shoves ahead of her; one that notices in time jinks. Their loops keep to deep water, and she leaves alone what swims over
+the reef, where she could not come up from the dark. In two hours of simulated hunting in calm water, with the reef in the tank, she struck 97
+times and caught 42 (43%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
+that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
@@ -124,7 +127,7 @@ exactly that momentum. The rings carry the plankton. At night plankton flash whe
 **Light** (`src/glsl.js`, `src/view.js`). Every pixel is traced through glass and water: Snell's law at each face,
 total internal reflection off the side walls and the underside of the surface, partial reflection inside the
 critical angle, absorption that takes the reds first, which is why blood looks red near the surface and dark green below. Sunlight is bent through the
-moving surface and gathered into the bright net on the sand; the same map lights the shafts and her back, and she and the raft cast shadows through it. Raw WebGL2, no libraries.
+moving surface and gathered into the bright net on the sand; the same map lights the shafts and her back, and she and the raft cast shadows through it. The water scatters light as well, so the net on the rock and the edges of shadows soften with depth. Raw WebGL2, no libraries.
 
 **Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984).
 

@@ -80,7 +80,7 @@ export class Pet {
 
 // what she does about it
 export class Mind {
-  constructor(sim, pet, r = Math.random) { this.sim = sim; this.pet = pet; this.r = r; this.toys = new Toys(sim, r); this.home = [0, 22]; this.st = 'idle'; this.t = 0; this.out = { to: [0, 0, 0], e: 0.1, burst: false, free: false, steep: 0.6, tight: 0 }; this.past = 0; this.tick = 0; this.busyWith = null; this.called = -99; this.lap = null; this.rangAt = -99; this.pushed = -99; this.done = {}; this.school = null; this.g = 0; }
+  constructor(sim, pet, r = Math.random) { this.sim = sim; this.pet = pet; this.r = r; this.toys = new Toys(sim, r); this.home = [BOWL.at[0] + 6, BOWL.at[1] + 2]; this.st = 'idle'; this.t = 0; this.out = { to: [0, 0, 0], e: 0.1, burst: false, free: false, steep: 0.6, tight: 0 }; this.past = 0; this.tick = 0; this.busyWith = null; this.called = -99; this.lap = null; this.rangAt = -99; this.pushed = -99; this.done = {}; this.school = null; this.g = 0; }
   get TL() { return this.sim.P.TL; } get busy() { return this.st !== 'idle'; } go(st, o = null) { if (this.st === 'idle') this.hd = undefined; this.pn = null; this.st = st; this.t = 0; this.past = 0; this.o = o; this.ph = 0; this.miss = 0; }
   idle() { this.go('idle'); this.sim.wayT = 0; this.busyWith = null; }
   // which way she is going, less the sway of each beat, which her cord already reckons with
