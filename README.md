@@ -4,7 +4,7 @@ A white shark of your own, in a glass cube of sea water 100 metres wide, simulat
 
 Live at https://linglab.org/jawz/
 
-![The tank with the reef standing in it, her head close up, a pup taking a mackerel, strawberry anemones and a crab, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
+![The tank with the reef standing in it, her head close up, a pup taking a mackerel, a crab on the reef, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
 
 You name a newborn and look after her: throw her fish, give her something to do, teach her what a bell means. She lives a week for every day of
 yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
