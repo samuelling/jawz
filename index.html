@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Jawz: a great white shark in a glass cube</title>
-<meta name="description" content="A physically simulated great white shark in a glass cube of sea water 100 metres wide. Watch her hunt seals from below, pour chum and let her smell her way to it, shove the tank, change gravity, peel her down to nerve and bone.">
+<title>Jawz: a white shark of your own</title>
+<meta name="description" content="Name a newborn white shark and look after her in a glass cube of sea water 100 metres wide. Feed her, give her things to do, teach her to ring for fish, and she grows while you are away. Or go to the big tank and watch a grown one hunt.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1114">
 <style>
@@ -26,6 +26,16 @@ body.bare .ui:not(#eye){opacity:0;pointer-events:none}
 #label h1{font-size:30px;line-height:1;font-stretch:125%;font-weight:800;margin:0 0 9px;letter-spacing:-.01em}
 #label p{margin:0;font-size:13.5px;line-height:1.42}
 #label .live{margin-top:9px;color:var(--deep);font-variant-numeric:tabular-nums;min-height:3.9em}
+body.pet #label .live{min-height:2.9em}body.pet #label h1{overflow-wrap:anywhere}
+
+/* how she is: what is in her belly, how much fat is in her liver, how much there is to do */
+#needs{display:none;margin-top:10px;gap:8px}
+body.pet:not([data-step=adopt]) #needs{display:grid}
+#needs div{display:grid;grid-template-columns:auto 1fr;font-size:13px;line-height:1.25;gap:3px 10px}
+#needs b{font-weight:650}#needs span{text-align:right}
+#needs i{grid-column:1/-1;height:4px;background:#d2dad9;position:relative}
+#needs i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--v,0)*100%);background:var(--deep);transition:width .6s}
+#needs .low i::after{background:var(--coat)}
 
 /* one step at a time */
 #step{left:calc(var(--gap)*2 + 252px);right:var(--gap);bottom:calc(var(--gap) + 58px);display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-shadow:0 1px 10px rgba(5,14,20,.75);pointer-events:none}
@@ -37,6 +47,12 @@ body.bare .ui:not(#eye){opacity:0;pointer-events:none}
 .lab{font-size:15px;font-weight:500}
 #acts i{flex-basis:100%;height:0}
 .b.q{background:rgba(243,245,244,.16);color:var(--paper);backdrop-filter:blur(8px)}.b.q:hover{background:rgba(243,245,244,.28)}.b.q[aria-pressed=true]{background:var(--coat);color:var(--ink)}
+/* a toy's button carries a line: how new it is to her */
+.b.toy{position:relative}.b.toy::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--new,1)*100%);background:var(--coat);transition:width .6s}.b.toy[aria-pressed=true]::after{background:var(--ink)}
+#name{background:var(--paper);color:var(--ink);border:0;border-radius:0;padding:9px 13px 8px;font-size:19px;font-weight:650;width:min(250px,60vw);line-height:1.2}#name::placeholder{color:#6d7a7e;font-weight:450}
+.ruler{position:relative;width:min(520px,82vw);height:44px;flex-basis:auto;margin:0 0 2px;border-bottom:1px solid rgba(243,245,244,.65)}#acts:has(.ruler) .ruler{margin-right:max(0px,calc(100% - 520px))}
+.ruler i{position:absolute;bottom:-1px;height:4px;background:var(--coat)}.ruler b{position:absolute;bottom:0;width:1px;height:9px;background:rgba(243,245,244,.7)}
+.ruler span{position:absolute;bottom:9px;transform:translateX(-50%);font-size:13px;white-space:nowrap;opacity:.85}.ruler span::after{content:"";position:absolute;left:50%;bottom:-9px;width:1px;height:8px;background:currentColor}.ruler .now{bottom:22px;font-weight:700;font-size:15px;opacity:1}.ruler .now::after{height:20px;bottom:-22px;width:2px;background:var(--coat)}
 .dial{display:grid;gap:4px;width:min(430px,78vw)}
 .dial output{font-size:14px;font-variant-numeric:tabular-nums}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;background:none;cursor:pointer}
@@ -50,6 +66,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:26px;background:var(--coat
 #bar::-webkit-scrollbar{display:none}
 #bar button{font-size:19px;line-height:1;padding:12px 0 11px;font-stretch:75%;font-weight:500;color:rgba(243,245,244,.80);text-shadow:0 1px 8px rgba(5,14,20,.8);transition:font-stretch .28s cubic-bezier(.2,.8,.2,1),font-weight .28s,color .2s}
 #bar button:hover{color:#fff}
+#bar .home{padding-right:clamp(12px,1.7vw,24px);box-shadow:inset -1px 0 0 rgba(243,245,244,.35)}#bar .out{padding-left:clamp(12px,1.7vw,24px);box-shadow:inset 1px 0 0 rgba(243,245,244,.35)}
 #bar button[aria-current]{font-stretch:125%;font-weight:800;color:#fff;box-shadow:0 3px 0 var(--coat)}
 
 #eye{right:var(--gap);top:var(--gap);display:flex;gap:18px;font-size:15px}
@@ -79,28 +96,28 @@ body.on #wait{opacity:0}
 #mark{left:-17px;top:-17px;width:34px;height:34px;border:2px solid var(--coat);border-radius:50%;opacity:0;pointer-events:none;transition:opacity .5s}
 #mark.show{opacity:.95}
 
-/* on the first page only: whose production this is */
+/* on the first pages only: whose production this is */
 #mega{display:none;z-index:6;right:var(--gap);bottom:calc(var(--gap) - 3px);padding:8px 0 6px;color:var(--paper);text-decoration:none;font-weight:600;font-size:14px;line-height:1;text-shadow:0 0 14px #000;white-space:nowrap}
-body[data-step=look] #mega{display:block}
+body[data-step=look] #mega,body[data-step=adopt] #mega,body[data-step=feed] #mega{display:block}
 #mega b{font:400 25px/1 Mega,'Arial Black',Impact,sans-serif;letter-spacing:-.01em;margin:0 3px 0 4px;color:#ecebe5;text-shadow:1.6px 1.2px 0 #f2369b;vertical-align:-3px}
 #mega i{font:600 .6em/1 Zine,Archivo,system-ui;letter-spacing:-.04em;vertical-align:.62em;margin-left:.08em;color:#7db0ff;text-shadow:1.2px .9px 0 #f2369b}
 #mega:hover b{text-shadow:-1.6px 1.2px 0 #f2369b}
-@media (max-width:1150px){#mega{bottom:calc(var(--gap) + 42px)}body[data-step=look] #step{bottom:calc(var(--gap) + 92px)}}
+@media (max-width:1290px){body[data-step=look] #mega{bottom:calc(var(--gap) + 42px)}body[data-step=look] #step{bottom:calc(var(--gap) + 92px)}}
 
 @media (max-width:760px){
   #label{top:14px;left:14px;bottom:auto;width:auto;max-width:calc(100vw - 150px);padding:10px 12px 9px}#label h1{font-size:21px;margin:0}#label p:not(.live){display:none}#label .live{margin-top:4px;font-size:12.5px;min-height:0}
-  #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}#mega{right:14px;bottom:calc(52px + env(safe-area-inset-bottom))}body[data-step=look] #step{bottom:calc(98px + env(safe-area-inset-bottom))}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
+  #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}body #mega,body[data-step=look] #mega{right:14px;bottom:calc(52px + env(safe-area-inset-bottom))}body[data-step=look] #step,body[data-step=adopt] #step,body[data-step=feed] #step{bottom:calc(98px + env(safe-area-inset-bottom))}body.pet #label{width:min(218px,56vw)}body.pet #label .live{min-height:2.7em}#needs{margin-top:7px;gap:5px}#needs div{font-size:12px;gap:2px 8px}#needs i{height:3px}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
 }
 @media (max-height:520px){#label .live{min-height:0}#label p:not(.live){display:none}#say{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-step="look">
-<canvas id="c" tabindex="0" aria-label="A great white shark swimming in a 100 metre glass cube of sea water inside a dark hall"></canvas>
+<body data-step="adopt" class="pet">
+<canvas id="c" tabindex="0" aria-label="A white shark swimming in a 100 metre glass cube of sea water inside a dark hall"></canvas>
 <div id="wait"><b>Jawz</b><i></i><p id="wt">Filling the tank</p></div>
 <div id="mark" class="ui"></div>
 <div id="note" class="ui" role="status"></div>
-<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br>Sea water, glass, sunlight<br>100 by 100 m, 80 m deep</p><p class="live" id="live"></p></section>
+<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br><span id="where">Sea water, glass, sunlight<br>100 by 100 m, 80 m deep</span></p><p class="live" id="live"></p><div id="needs"><div id="belly"><b>Belly</b><span></span><i></i></div><div id="liver"><b>Liver</b><span></span><i></i></div><div id="mind"><b>Mind</b><span></span><i></i></div></div></section>
 <section id="step" class="ui" aria-live="polite"><p id="say"></p><div id="acts"></div></section>
 <nav id="bar" class="ui" aria-label="Things to do"></nav>
 <div id="eye" class="ui"><button id="slow" aria-pressed="false">Slow motion</button><button id="snd" aria-pressed="false">Sound</button><button id="pic">Save picture</button><button id="hide">Hide</button></div>

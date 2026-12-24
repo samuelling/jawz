@@ -1,5 +1,5 @@
-// npm test: does the water behave like water, does she swim, hunt and smell like a shark? Takes a minute or two.
-import { Slosh } from '../src/slosh.js'; import { Sim, A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek } from './lib.mjs'; import { META } from './meta.mjs';
+// npm test: does the water behave like water, does she swim, hunt and smell like a shark, and does yours eat, grow and learn? Takes a few minutes.
+import { Slosh } from '../src/slosh.js'; import { Sim, A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs';
 let bad = 0; const ok = (name, v, lo, hi, u = '') => { const pass = v >= lo && v <= hi; if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${v.toFixed(3)} ${u} (expected ${lo} to ${hi})`); };
 const L = 2 * A, period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / L * Math.tanh(Math.PI * H / L));
 // --- water ---
@@ -21,4 +21,6 @@ ok('sculpted volume against tagged mass', 0.00959 * 64 * 1025 * 1.015 / 579, 0.8
 { const s = new Scent(50, () => 0.5); s.add(1, -5, 2, 0.8, 0.5, 0); s.live = 1; let q = 0; const d = 0.25; for (let x = -3; x < 5; x += d) for (let y = -9; y < -1; y += d) for (let z = -2; z < 6; z += d) q += s.at(x, y, z) * 1e3 * d ** 3; ok('scent adds up to what went in', q / 0.5, 0.97, 1.03); }
 { const a = seek({}, 4, 40), b = seek({ numb: 1 }, 4, 40); ok('finds the bait from 28 m down-current', a.found, 3, 4, 'of 4'); ok('with her lateral line numb', b.found, 0, 1, 'of 4'); }
 { let n = 0; for (const [x, z] of [[46, 46], [-46, 20]]) { const s = new Sim({}, { seed: 300, modes: 48 }), h = s.hunt; s.sl.calm = 1; h.on = false; for (let i = 0; i < 300; i++) s.step(1 / 60); h.chum(x, z); for (let i = 0, go = 1; go && i < 60 * 150; i++) { s.step(1 / 60); for (const e of s.events) if (e.k === 'smell') { n++; go = 0; } s.events.length = 0; } } ok('chum tipped into a corner and by a wall: she smells it', n, 2, 2, 'of 2'); }
+// --- a shark of your own ---
+petTests(ok);
 console.log(bad ? `${bad} failed` : 'all good'); process.exit(bad ? 1 : 0);

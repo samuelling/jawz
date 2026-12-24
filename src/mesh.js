@@ -1,8 +1,8 @@
 // Loader for the compact meshes written by tools/sculpt.py: base64 of gzip, so any static host will serve them.
-export async function loadMesh(url) {
-  const txt = await (await fetch(url)).text(), raw = atob(txt), bin = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
-  const buf = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+export const loadText = async url => (await fetch(url)).text();
+export async function unpack(txt) { const raw = atob(txt), bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i); return new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+export const loadMesh = async url => readMesh(await unpack(await loadText(url)));
+export function readMesh(buf) {
   const hl = new DataView(buf.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl))), { n, m, lo, hi } = head;
   let o = 4 + hl;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Uint8Array(n * 4), idx = new Uint32Array(m), k3 = 3 * n;
