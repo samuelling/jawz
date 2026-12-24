@@ -1,14 +1,72 @@
 # jawz
 
-A great white shark in a glass cube of sea water 100 metres wide, simulated from muscle, water, light and smell.
+A white shark of your own, in a glass cube of sea water 100 metres wide, simulated from muscle, water, light and smell.
 
 Live at https://linglab.org/jawz/
 
-![Water going over the side of the tank, her silhouette as she starts up at a seal, a breach with the seal in her jaws, diving with the catch, following a scent trail to a bag of fish, and her glowing wake at night](preview.jpg)
+![The tank with the reef standing in it, her head close up, a pup taking a mackerel, strawberry anemones and a crab, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
 
-Watch her hunt: seals slip off a raft, she waits in the dark below, picks one out against the light and goes. Pour chum anywhere on the water and she
-has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 820,000 tonnes of water slosh, change gravity, peel
-her to muscle, bone and nerve, or turn the light out and let the plankton show you where the water moves.
+You name a newborn and look after her: throw her fish, give her something to do, teach her what a bell means. She lives a week for every day of
+yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
+
+"The big tank" at the end of the bar is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out
+against the light and goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so
+that 820,000 tonnes of water slosh, change gravity, peel her to muscle, bone and nerve, or turn the light out and let the plankton show you where
+the water moves. https://linglab.org/jawz/#tank goes straight there.
+
+## A shark of your own
+
+**Food and growth** (`src/pet.js`). Her books are kept in kilograms and megajoules. How big a liver is and what it holds come from wild white sharks
+(Pethybridge 2014); what she burns, and the 27% of her food that is lost, from the young ones kept at the Monterey Bay Aquarium (Ezcurra 2012); how
+much a stomach takes, from makos. Flesh is added no faster than she can lengthen, fat is what is left over, and between meals she grows on the fat.
+The growth limit was set by the length of the aquarium's first shark, a female that went from 1.52 m to 1.94 m in 198 days (model 1.93 m). Two males
+were left out as a test: 1.73 to 1.96 m in 137 days (model 1.96 m) and 1.45 to 1.78 m in 162 (model 1.79 m). All three were plumper than the model
+lets them be, by 6 to 14% of their weight. They ate 1.6% of their weight a day; the model eats 1.6 to 1.8%.
+
+**What she wants** (`src/pet.js`, `src/toys.js`). Hungry, she swims laps at the top where fish came from last. Full, after about six, she lets them
+sink. A ball, a hanging bed of kelp, a fish on a string, the school and, from 3 m, seals hold her interest for a minute or two each and win it back
+with rest. Whether sharks play is argued about; that they lose interest in what is always there is measured, in smaller species. The bell is learned
+from how surprising each fish is (Rescorla and Wagner's rule): four rings that bring one and she comes, quicker than the thirty or so lessons young
+Port Jackson sharks took (Guttridge & Brown 2013), for the sake of your patience. Rings that bring nothing are slowly forgotten. She can learn to
+ring it herself, as lemon sharks did for Eugenie Clark in 1959.
+
+**Neglect.** In your days:
+
+| | newborn, 1.4 m | 2.5 m | 4 m |
+| --- | --- | --- | --- |
+| Never fed: dies on day | 9.5 | 14 | 19 |
+| Fed every day, never played with: off her food from day 3, refuses it from day 9, dies on day | 16 | 23 | 32 |
+
+Unfed, she burns the oil in her liver, and sinks more as it goes, which tags have shown in white sharks crossing an ocean (Del Raye 2013). Then she
+burns muscle, and dies when 30% of it is gone, which is a guess. The newborn loses 0.5% of her weight for each day of hers; young lemon sharks,
+smaller and in warmer water, lost 1.1% (Cortés & Gruber 1994). That having nothing to do puts her off her food is an invention. A minute or so with
+the ball mends it.
+
+**The little reef** (`src/eco.js`; built by `tools/reef.py`, grown and drawn in `src/reef.js`, `src/reefgl.js`, `src/sea.js`, `src/kelp.js`). A rock
+from the floor to 10 m below the surface, the cool kind found off California: giant kelp, strawberry anemones, hydrocorals, sea fans, red weed,
+urchins, bat stars, rock crabs, garibaldi and smaller fish. It lives on light, on what she drops and on her dung. Every animal has to walk or swim
+to its dinner; those that find some breed and those that find none waste away. Left to itself for a month it keeps about nine crabs and nine stars;
+with one good feed a day, twenty and forty. Urchins stay in their cracks while the kelp sheds enough for them and come out to graze the living
+plants when it does not (Harrold & Reed 1985).
+
+**Dung.** Within a minute of a meal she lets go what is left of the last one, in a cloud. Small fish take what they can and the rest feeds the rock.
+Grey reef sharks at one atoll were worked out to drop up to 51 kg of nitrogen a day (Williams 2018, corrected 2019).
+
+**After she dies** she sinks into the sand bowl and is eaten. A 28 kg body is bare in five or six of your days and gone but for the jaws in nine; a
+640 kg one takes three weeks. That is slow for a carcass, on purpose. On the deep-sea floor one of 28 kg usually lasts about three days, but
+scavengers are put off by shark, and one 23 kg shark went at 0.4 kg a day (figures gathered by Higgs 2014). The skeleton is only cartilage and goes
+too. The next shark swims over what is left.
+
+## Her looks
+
+**Shape** (`tools/sculpt.py`). Sculpted in code as one smooth solid, 250,000 triangles, from published landmarks, the measured heads of two newborns
+(Kabasakal & Gedikoğlu 2008) and photographs of living white sharks on Wikimedia Commons, which were looked at and not copied. Her eyes grow more
+slowly than she does, so a pup's look bigger.
+
+**Skin** (`src/skin.js`, `tools/skin.py`). The painting holds only broad shapes: tone, scars, where grey stops. The rest is worked out for each
+pixel, so it stays sharp with the camera against her: the ragged edge between grey and white, scales, pores on the snout, five gill slits that open
+as she breathes, nostrils, gums and teeth, frayed fin edges, a film of water when she is in the air. Her eye rolls back when she strikes, as in the
+films Tricas and McCosker described in 1984.
 
 ## What is simulated
 
@@ -71,6 +129,9 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 
 ## Known limits
 
+- Your own shark is a model of a white shark's body with guesses for its spirits. White sharks do not keep: the longest stay at Monterey was 198 days.
+- The reef's numbers are rough figures for such animals, set so that it thins and thickens over weeks. Strawberry anemones are drawn several times life size.
+- Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
 - She strikes at a flatter angle than tagged sharks do: about 50 degrees on average against about 75. Told simply to leap, she goes up at 76.
 - Her head sways about three times too far as she swims.
@@ -79,14 +140,17 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 - Scent parcels are round and smooth. Real plumes are torn into filaments, which matters to how animals follow them.
 - The shape is sculpted from photographs and published landmarks, not scanned. At 4 m it displaces about a
   tenth more than the tag length-mass relation gives. Head cartilages and nerves are laid out from descriptions.
+- She is one shape at every size but for the eyes. Real pups are proportioned a little differently.
 
 ## Working on it
 
     python3 -m http.server          # then open http://localhost:8000
-    npm test                        # water against theory, swimming, hunting and smell against field and lab numbers; about two minutes
+    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; the reef's books. About five minutes
     node test/measure.mjs           # every number quoted above
-    python3 tools/sculpt.py assets 0.0014 shark ; python3 tools/skin.py assets ; python3 tools/seal.py assets ; python3 tools/people.py assets
+    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/people.py assets
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills
+
+Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
 
 `?low` asks for the lighter settings used on phones. Keys: 1 to 9 and 0 for the steps, space to leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls. Sound starts with the first click, since browsers allow it no sooner.
