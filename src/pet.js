@@ -26,19 +26,21 @@ export const FACTS = {
   grow: { f: [6.07, 0.159], m: [4.55, 0.196] },    // W  fastest she can lengthen: k (Lmax - L) a year, from the growth curve of sharks caught off Japan (Tanaka 2011)
   quick: 1.12,        // W  the aquarium's first shark went from 1.52 to 1.94 m in 198 days, a little faster than that curve
   starve: 0.70,       // G  share of her flesh still there when hunger kills her
-  dull: 4 * DAY,      // G  your days of nothing to do before it puts her off her food
+  dull: 4 * DAY,      // G  your days of nothing to do that put her two thirds of the way to giving up. Past half of it she picks at her food, near the end she will not touch it
   seals: 3.0,         // W  length at which mammals join the menu (Tricas & McCosker 1984)
 };
 const F = FACTS, invMass = m => { let a = 0.5, b = 8; for (let i = 0; i < 40; i++) { const c = (a + b) / 2; massOf(c) < m ? a = c : b = c; } return (a + b) / 2; };
 export const TOYS = ['ball', 'kelp', 'line', 'school', 'waves'];
+// dung leaving her, d.kg of it over d.T seconds, from under the root of the tail. True once it is all out
+export function letGo(S, d, dt) { d.t += dt; const k = Math.min(d.kg - d.out, d.kg * dt / d.T); if (k > 0) { d.out += k; d.acc = (d.acc ?? 0) + k; if ((d.n = (d.n ?? 0) - dt) < 0) { d.n = 0.07; const sp = S.sp, i = 28 * 3, R = S.b.Rm, L = S.P.TL, g = 0.055 * L * S.P.girth; S.eco?.dung([sp.p[i] - R[1] * g, sp.p[i + 1] - R[4] * g, sp.p[i + 2] - R[7] * g], d.acc, [sp.v[i] * 0.5, sp.v[i + 1] * 0.5 - 0.08, sp.v[i + 2] * 0.5], L); d.acc = 0; } } return d.t > d.T + 0.1; }
 
 export class Pet {
   constructor(s) { this.s = s; }
   static born(name, sex = 'f', L = F.birth, now = Date.now()) { const M = massOf(L), [Lm, k] = F.grow[sex] ?? F.grow.f, age = L < 1.6 ? 0 : Math.log((Lm - F.birth) / Math.max(0.05, Lm - L)) / k * 365 * DAY; return new Pet({ v: 1, name, sex, L, lean: M * (1 - F.liver), liver: M * F.liver, gut: 0, gutE: 0, mind: 0.35, toys: Object.fromEntries(TOYS.map(k => [k, [0, 0]])), come: 0, push: 0, fright: 1, tame: 0, spot: null, age, start: age, L0: L, born: now, last: now, fed: 0, kg: 0, rang: 0, keep: false, dull: 0, ate: age, dead: null, bowel: 0, marks: [[0, L, Math.round(M * 10) / 10]] }); }
   get body() { return this.s.lean + this.s.liver; } get mass() { return this.body + this.s.gut; } get full() { return clamp(this.s.gut / (F.stomach * massOf(this.s.L)), 0, 1.2); } get fat() { return this.s.liver / this.body; }
   // how much she wants to eat, 0 to 1. A thin shark goes on a while longer, a fat one loses interest, and one that has had nothing to do for days goes off her food
-  get appetite() { return this.s.dead ? 0 : clamp((0.97 + 0.12 * ss(0.08, 0.03, this.fat) - this.full) / 0.75, 0, 1) * (1 - ss(0.14, 0.21, this.fat)) * (this.off ? ss(0.45, 0.1, this.full) : 1); }
-  get off() { return this.s.dull > 0.5; }
+  get appetite() { return this.s.dead ? 0 : clamp((0.97 + 0.12 * ss(0.08, 0.03, this.fat) - this.full) / 0.75, 0, 1) * (1 - ss(0.14, 0.21, this.fat)) * (this.off ? ss(0.45, 0.1, this.full) * (1 - ss(0.62, 0.92, this.s.dull)) : 1); }
+  get off() { return this.s.dull > 0.5; } get empty() { return !this.s.dead && this.full < 0.3 && this.fat < 0.16; }
   get rest() { return F.base * this.body ** 0.79; }                            // watts, at her usual pace
   get weeks() { return Math.max(0, this.s.liver - 0.02 * this.body) * F.eLiver * 1e6 / this.rest / (7 * DAY); }           // how long her liver would last her, in her own weeks
   get flesh() { return this.s.lean / (massOf(this.s.L) * (1 - F.liver)); }        // 1 when nothing has been burnt; she dies at F.starve
@@ -56,13 +58,14 @@ export class Pet {
       else { const k = ss(0.02, 0.06, r); s.liver = Math.max(0, s.liver + net * k / F.eLiver); s.lean += net * (1 - k) / F.eLean; }                                    // fat first, then flesh
       const L = invMass(s.lean / (1 - F.liver)); if (L > s.L) s.L = L;                    // she only ever gets longer
       if (s.keep) { const want = F.stomach * M * 0.5 - s.gut; if (want > 0 && this.appetite > 0.45) { s.gut += want; s.gutE += want * F.eFish; s.ate = s.age; } }                              // a year with the keepers: they feed her
-      else if (s.lean < F.starve * M * (1 - F.liver)) { s.dead = { age: s.age, unfed: s.age - s.ate, bored: s.dull > 0.5 && s.age - s.ate < 21 * DAY, you: you - left / CLOCK }; return; } }          // and nobody else does
-    s.dull = s.mind < 0.2 && !s.keep ? 1 - (1 - s.dull) * Math.exp(-you / F.dull) : s.dull * Math.exp(-you * s.mind / 60); s.mind *= Math.exp(-you / 1500); for (const k in s.toys) { const t = s.toys[k], out = this.out?.has(k); t[0] *= Math.exp(-you / (out ? 1500 : 420)); t[1] *= Math.exp(-you / (out ? 9e5 : 2 * DAY)); } const m = Math.exp(-you * CLOCK / (400 * DAY)); s.come *= m; s.push *= m; s.tame *= m;
+      else if (s.lean < F.starve * M * (1 - F.liver)) { s.dead = { age: s.age, unfed: s.age - s.ate, bored: s.dull > 0.6 && s.age - (s.shun ?? -1e12) < 60 * DAY, you: you - left / CLOCK }; return; } }          // and nobody else does
+    { const t = s.mind > 0.2 ? 1500 * Math.log(s.mind / 0.2) : 0; if (s.keep) s.dull *= Math.exp(-you / DAY); else if (you > t) s.dull = 1 - (1 - s.dull) * Math.exp(-(you - t) / F.dull); }      // once the last bit of fun has worn off, the days begin to count. Food does not mend that; only play does
+    s.mind *= Math.exp(-you / 1500); for (const k in s.toys) { const t = s.toys[k], out = this.out?.has(k); t[0] *= Math.exp(-you / (out ? 1500 : 420)); t[1] *= Math.exp(-you / (out ? 9e5 : 2 * DAY)); } const m = Math.exp(-you * CLOCK / (400 * DAY)); s.come *= m; s.push *= m; s.tame *= m;
     const g = s.marks.at(-1); if (s.L - g[1] > 0.02) s.marks.push([Math.round((s.age - s.start) / DAY), Math.round(s.L * 1000) / 1000, Math.round(this.body * 10) / 10]);
   }
   // how new a thing is to her: it wears off within minutes of play, and more slowly over days
   novel(k) { const t = this.s.toys[k]; return (1 - t[0]) * (1 - t[1]); }
-  play(k, dt, amt = 1) { const s = this.s, t = s.toys[k], n = this.novel(k); s.mind += (1 - s.mind) * n * amt * dt / 75; t[0] += (1 - t[0]) * amt * dt / 85; t[1] += (1 - t[1]) * amt * dt / 1300; }
+  play(k, dt, amt = 1) { const s = this.s, t = s.toys[k], n = this.novel(k); s.mind += (1 - s.mind) * n * amt * dt / 75; s.dull *= Math.exp(-n * amt * dt / 80); t[0] += (1 - t[0]) * amt * dt / 85; t[1] += (1 - t[1]) * amt * dt / 1300; }
   thrill(a) { this.s.mind += (1 - this.s.mind) * a; }
   // learning, one lesson at a time: the surprise is what is learned (Rescorla & Wagner)
   learn(k, got) { const s = this.s; s[k] += got ? 0.27 * (1 - s[k]) : -0.07 * s[k]; }
@@ -107,11 +110,11 @@ export class Mind {
     const near = hyp(S.st.p[0] - T.bell.at[0], S.st.p[2] - T.bell.at[1]); if (P.s.come < 0.22 && P.s.fright > 0.45 && near < 14 && this.st !== 'eat') { P.s.fright *= 0.55; S.scare = 1.1; const d = [S.st.p[0] - T.bell.p[0], S.st.p[2] - T.bell.p[2]], l = hyp(...d) || 1, m = A - 4; S.way = [clamp(S.st.p[0] + d[0] / l * 9, -m, m), S.st.p[1] - 1.5, clamp(S.st.p[2] + d[1] / l * 9, -m, m)]; S.wayT = 5; S.pace = 0.3; this.go('idle'); S.events.push({ k: 'startled' }); return; }
     P.s.fright *= 0.7; if (this.r() < 0.25 + P.s.come * 1.3 && P.s.come > 0.2) { this.called = now; if (this.st !== 'eat') this.go('come'); S.events.push({ k: 'coming' }); } }
   // a hand on her side. New sharks bolt from it; with gentle repeats she lets you
-  touch(p) { const P = this.pet, S = this.sim, now = this.toys.time; if (now - (this.felt ?? -9) < 1.2) return null; this.felt = now; if (this.r() > P.s.tame + 0.05) { P.s.tame += 0.13 * (1 - P.s.tame); S.scare = 0.8; const f = S.st.f, a = Math.atan2(f[2], f[0]) + (this.r() < 0.5 ? 0.8 : -0.8), m = A - 4; S.way = [clamp(S.st.p[0] + Math.cos(a) * 7, -m, m), clamp(S.st.p[1] - 1.2, -H + 2, -1.5), clamp(S.st.p[2] + Math.sin(a) * 7, -m, m)]; S.wayT = 4; S.pace = 0.25; this.go('idle'); S.events.push({ k: 'flinch' }); return 'flinch'; } P.s.tame += 0.05 * (1 - P.s.tame); P.thrill(0.10); S.events.push({ k: 'petted' }); this.lean = 2.2; return 'petted'; }
+  touch(p) { const P = this.pet, S = this.sim, now = this.toys.time; if (now - (this.felt ?? -9) < 1.2) return null; this.felt = now; if (this.r() > P.s.tame + 0.05) { P.s.tame += 0.13 * (1 - P.s.tame); S.scare = 0.8; const f = S.st.f, a = Math.atan2(f[2], f[0]) + (this.r() < 0.5 ? 0.8 : -0.8), m = A - 4; S.way = [clamp(S.st.p[0] + Math.cos(a) * 7, -m, m), clamp(S.st.p[1] - 1.2, -H + 2, -1.5), clamp(S.st.p[2] + Math.sin(a) * 7, -m, m)]; S.wayT = 4; S.pace = 0.25; this.go('idle'); S.events.push({ k: 'flinch' }); return 'flinch'; } P.s.tame += 0.05 * (1 - P.s.tame); P.thrill(0.10); P.s.dull *= 0.88; S.events.push({ k: 'petted' }); this.lean = 2.2; return 'petted'; }
   // ---------------- making up her mind, four times a second ----------------
   choose() {
     const S = this.sim, P = this.pet, T = this.toys, now = T.time, want = P.appetite, hungry = want > 0.35; if (S.mode !== 'roam' || S.scare > 0 || this.mouthful || P.s.dead) return; const eating = this.st === 'eat';
-    if (want > (eating ? 0.02 : 0.08)) { const f = this.see(); if (f && (!eating || f !== this.o)) { this.go('eat', f); return; } } if (eating) return;
+    if (want > (eating ? 0.02 : 0.08)) { const f = this.see(); if (f && (!eating || f !== this.o)) { this.go('eat', f); return; } } else if (!eating && P.off && P.empty && P.s.dull > 0.6 && this.see()) { if (P.s.age - (P.s.shun ?? -1e12) > DAY / 4) S.events.push({ k: 'shun' }); P.s.shun = P.s.age; } if (eating) return;
     if (T.line && !(T.line.gone > 0) && this.st !== 'line' && (P.novel('line') > 0.25 || hungry) && (hungry || P.s.mind < 0.93)) { const l = T.line.p, d = hyp(l[0] - S.st.p[0], l[1] - S.st.p[1], l[2] - S.st.p[2]); if (d < 30) { this.go('line'); return; } }
     if (this.st !== 'idle') return; if (now - this.called < 25 && now - this.called > 0) { this.go('come'); return; }
     if (hungry && T.bell && P.s.push > 0.3 && now - this.pushed > 14 + 30 * (1 - P.s.push) && this.r() < P.s.push * 0.22) { this.go('push'); return; }
@@ -158,7 +161,7 @@ export class Mind {
   }
   // a new meal moves the last one along: within a minute of eating she lets go what is ready, in a cloud behind her
   relieve(dt) {
-    const P = this.pet, S = this.sim, now = this.toys.time, d = this.drop; if (d) { d.t += dt; const k = Math.min(d.kg - d.out, d.kg * dt / d.T); if (k > 0) { d.out += k; d.acc = (d.acc ?? 0) + k; if ((d.n = (d.n ?? 0) - dt) < 0) { d.n = 0.07; const sp = S.sp, i = 28 * 3, R = S.b.Rm, L = this.TL, g = 0.055 * L * S.P.girth; S.eco?.dung([sp.p[i] - R[1] * g, sp.p[i + 1] - R[4] * g, sp.p[i + 2] - R[7] * g], d.acc, [sp.v[i] * 0.5, sp.v[i + 1] * 0.5 - 0.08, sp.v[i + 2] * 0.5], L); d.acc = 0; } } if (d.t > d.T + 0.1) this.drop = null; return; }
+    const P = this.pet, S = this.sim, now = this.toys.time; if (this.drop) { if (letGo(S, this.drop, dt)) this.drop = null; return; }
     if (P.s.dead || P.s.bowel < 0.0016 * P.body || now - (this.went ?? -99) < 45 || this.mouthful) return; const since = now - (this.meal ?? -999), p = since > 7 && since < 70 ? 0.07 : P.s.bowel > 0.0085 * P.body ? 0.01 : 0; if (this.r() < p * dt) { const kg = Math.min(P.s.bowel, 0.006 * P.body); P.s.bowel -= kg; this.went = now; this.drop = { t: 0, T: 1.3 + 1.1 * this.r(), kg, out: 0 }; S.events.push({ k: 'dung', kg }); }
   }
   // ---------------- one step ----------------
