@@ -38,9 +38,8 @@ ring it herself, as lemon sharks did for Eugenie Clark in 1959.
 | Fed every day, never played with: off her food from day 3, refuses it from day 9, dies on day | 16 | 23 | 32 |
 
 Unfed, she burns the oil in her liver, and sinks more as it goes, which tags have shown in white sharks crossing an ocean (Del Raye 2013). Then she
-burns muscle, and dies when 30% of it is gone, which is a guess. The newborn loses 0.5% of her weight for each day of hers; young lemon sharks,
-smaller and in warmer water, lost 1.1% (Cortés & Gruber 1994). That having nothing to do puts her off her food is an invention. A minute or so with
-the ball mends it.
+burns muscle, and dies when 30% of it is gone, which is a guess. The newborn loses 0.5% of her weight for each day of hers; starved young lemon
+sharks lost 1.1% (Cortés & Gruber 1994). That having nothing to do puts her off her food is an invention. A minute or so with the ball mends it.
 
 **The little reef** (`src/eco.js`; built by `tools/reef.py`, grown and drawn in `src/reef.js`, `src/reefgl.js`, `src/sea.js`, `src/kelp.js`). A rock
 from the floor to 10 m below the surface, the cool kind found off California: giant kelp, strawberry anemones, hydrocorals, sea fans, red weed,
@@ -81,9 +80,10 @@ bank and trim with the pectoral fins, and keep them just short of stalling. For 
 
 **The hunt** (`src/hunt.js`). Nothing is a scripted scene. Eight seals swim loops from a raft. She sees one only if its contrast against the surface
 beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the time she
-could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then and feel
-the water she shoves ahead of her; one that notices in time jinks. In two hours of simulated hunting in calm water she struck 102 times and caught 48
-(47%), at 4.2 m/s on average. At Seal Island, wild sharks also caught 47% (Martin 2005). How watchful the seals are was fitted to that figure, so it is not a prediction.
+could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then and feel the
+water she shoves ahead of her; one that notices in time jinks. In two hours of simulated hunting in calm water, with the reef in the tank, she
+struck 97 times and caught 42 (43%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was
+fitted to that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
@@ -133,7 +133,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 - The reef's numbers are rough figures for such animals, set so that it thins and thickens over weeks. Strawberry anemones are drawn several times life size.
 - Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
-- She strikes at a flatter angle than tagged sharks do: about 50 degrees on average against about 75. Told simply to leap, she goes up at 76.
+- She strikes at a flatter angle than tagged sharks do: about 54 degrees on average against about 75. Told simply to leap, she goes up at 76.
 - Her head sways about three times too far as she swims.
 - The surface is linear: crests do not curl or break. Spray and foam are drawn where they would. A shove hard enough to
   send water over the rim is well past where linear waves are accurate.

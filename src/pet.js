@@ -24,7 +24,7 @@ export const FACTS = {
   effort: 0.22,       // G  share of the energy muscle burns that comes out as work
   birth: 1.40,        // W  smallest free-swimming sharks measured 1.25 to 1.35 m (Tricas & McCosker 1984)
   grow: { f: [6.07, 0.159], m: [4.55, 0.196] },    // W  fastest she can lengthen: k (Lmax - L) a year, from the growth curve of sharks caught off Japan (Tanaka 2011)
-  quick: 1.12,        // W  the aquarium's first shark went from 1.52 to 1.94 m in 198 days, a little faster than that curve
+  quick: 1.12,        // W  the aquarium's first shark went from 1.52 to 1.94 m in 198 days, a little faster than that curve. The two after her, which this was not set by, come out within 2 cm
   starve: 0.70,       // G  share of her flesh still there when hunger kills her
   dull: 4 * DAY,      // G  your days of nothing to do that put her two thirds of the way to giving up. Past half of it she picks at her food, near the end she will not touch it
   seals: 3.0,         // W  length at which mammals join the menu (Tricas & McCosker 1984)
