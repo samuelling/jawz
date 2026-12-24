@@ -4,7 +4,11 @@ Everything is in body lengths (nose tip at s = 0, upper tail tip at s = 1; y is 
 Outlines were traced from side-on photographs of free-swimming sharks and corrected for perspective with
 published landmark positions (snout to gills, pectoral, dorsal, pelvic and tail origins).
 
-  python3 tools/sculpt.py assets 0.0013 [shark|seal|both]
+  python3 tools/sculpt.py /tmp/out 0.0010 shark      (what is in assets; then copy the *.mesh.txt files over)
+  python3 tools/sculpt.py /tmp/out 0.0013 seal
+
+models.js, the numbers the physics uses, is copied over only when the shape itself has changed enough to matter: the
+detail added to her head and fins moved her volume by half a percent, so it was left as it was.
 
 Writes assets/*.mesh.txt (base64 of gzip of a small binary format, so any static host will serve it)
 and assets/models.js. Page frame: x forward from the centre of mass, y up, z to the animal's right.

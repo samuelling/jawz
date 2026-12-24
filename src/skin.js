@@ -56,7 +56,7 @@ void eye(vec2 e,vec3 n){ float r=length(e), R=1.24; vec3 d=vec3(e,sqrt(max(R*R-r
 
 void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   if(uGone>0.){ float w=texture(tN,vR.xy*1.9+vR.z*1.3).r*.62+texture(tN,vR.xy*8.+vR.z*5.).g*.38, soft=.17*smoothstep(.0,-.07,y)+.16*exp(-pow((s-.20)/.07,2.))+.12*exp(-pow((s-.06)/.05,2.))-.12*smoothstep(.75,.95,s)-.10*smoothstep(.06,.10,az), k=w-soft+.06-uGone*1.55; if(k<0.||vA.g>.9&&uGone>.06) discard; raw=smoothstep(.075,.0,k); }
-  if(uPeel>0.){ float e=s-uPeel*1.08+.04*(texture(tN,vR.xy*3.).r-.5); if(e<0.) discard; if(e<.010) { oC=vec4(vec3(.55,.9,1.)*(uSunE.g*.03+.03)*(1.-e/.010)*3.,1.); oG=vec4(vD-uD0,1,0,0); return; } }
+  if(uPeel>0.){ float e=s-(s<.56?.85*max(abs(vR.z)-.085,0.):0.)-uPeel*1.08+.04*(texture(tN,vR.xy*3.).r-.5); if(e<0.) discard; if(e<.010) { oC=vec4(vec3(.55,.9,1.)*(uSunE.g*.03+.03)*(1.-e/.010)*3.,1.); oG=vec4(vD-uD0,1,0,0); return; } }
   vec3 n=normalize(vN), V=toEye(); bool cap=vA.g>.9; vec2 ce=(vA.ra*2.-1.)/uEye; if(cap&&length(ce)<1.){ eye(ce,n); return; }
   vec3 Rn=normalize(vRN); W=pow(abs(Rn),vec3(4.)); W/=W.x+W.y+W.z; OFF=vR.z>0.?0.:.47;
   vec2 dsx=vec2(-dFdx(vR.x),dFdx(y)), dsy=vec2(-dFdy(vR.x),dFdy(y)); float px=.7*max(length(dsx),length(dsy)), fine=smoothstep(.0030,.0008,px);      // px: body lengths to a pixel
