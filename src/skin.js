@@ -35,11 +35,13 @@ float nostril(vec2 p,float px,out float sh){ vec2 a=vec2(.0350,-.0088), b=vec2(.
 // near the surface the sun comes through as a bright net. Red bends a little less than blue, so its lines have coloured edges
 vec3 beamRGB(vec3 X,float w){ float d=max(-X.y,0.), l=d/uSunW.y; vec2 q=top2(X,uSunW), e=uSunW.xz/uSunW.y*d*.0055; float s=shadeS(q,X.y,.03); vec3 c; if(vD<16.&&d<16.){ float r=caus(q-e,d,w), b=caus(q+e,d,w); c=vec3(r,.5*(r+b),b); } else c=vec3(caus(q,d,w)); return uSunE*fade(l)*c*s*inside(q,.12)*raftS(q,d); }
 vec3 white3(vec3 E,float k){ k*=exp(-vD*.085); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k); }
-vec3 light(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float occ,float thin){ float wl=abs(X.x)<A&&abs(X.z)<A?surf(X.xz).x:-99.; if(X.y>=wl) return lit(X,n,V,al,ro*.8,occ,0.);
+// out in the air she is wet: a film of water runs back along her and mirrors the light in the roof
+vec3 film(vec3 n,vec3 V,float occ){ vec2 q=vec2(vR.x*3.1+uTime*.55,atan(vR.y,abs(vR.z)+.004)*2.6), g=(texture(tN,q).ba-.5)*.80+(texture(tN,q*vec2(2.7,3.1)+.4).ba-.5)*.62; vec3 m=normalize(n+vF*g.x*.5+vUp*g.y), r=reflect(-V,m); float F=.022+.978*pow(1.-max(dot(m,V),0.),5.); return (uSunE*3.6*smoothstep(.925,.992,dot(r,uSunA))+uSkyE*1.3*smoothstep(-.1,.7,r.y))*F*occ; }
+vec3 light(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float occ,float thin){ float wl=abs(X.x)<A&&abs(X.z)<A?surf(X.xz).x:-99.; if(X.y>=wl) return lit(X,n,V,al*.86,ro*.8,occ,0.)+film(n,V,occ);
   vec3 b1=beamRGB(X+n*.02,vD*uPxL), b2=beamBack(X,.05), b3=beamSide(X), L2=vec3(-uSunW.x,uSunW.yz); float w1=dot(n,uSunW), wr=w1*.5+.5;
   vec3 D=b1*SUNK*(max(w1,0.)+max(-w1,0.)*thin*vec3(.42,.26,.20))+b2*max(dot(n,L2),0.)+b3*max(dot(n,uSunS),0.), Q=(ambient(X,n)+uSunE*fade(max(-X.y,0.)*1.5)*.13*wr*wr)*occ;
   float nv=max(dot(n,V),0.); vec3 lamp=uLampE*(nv*.85+.15)*exp(-(uAbs+uSca*.3)*vD)/(1.+vD*vD*.10)*mix(.4,1.,occ);
-  vec3 back=vec3(exp(.17*min(vD,7.)),1.,1.), E=white3(D+lamp,.72)*back+white3(Q,.45)*back;       // what is lit goes neutral close by; what lies in shade keeps the blue of the water
+  vec3 back=vec3(exp(.17*min(wet(),7.)),1.,1.), E=white3(D+lamp,.72)*back+white3(Q,.45)*back;       // what is lit goes neutral close by; what lies in shade keeps the blue of the water
   float a=ro*ro; vec3 h=normalize(V+uSunW); float nh=max(dot(n,h),0.), G=a/(PI*pow(nh*nh*(a-1.)+1.,2.)), GL_=a/(PI*pow(nv*nv*(a-1.)+1.,2.));
   float sheen=pow(1.-nv,3.)*(.35+.65*max(n.y,0.));                                             // scales stand in rows and catch the light at a grazing angle
   return al*E/PI+((b1*max(w1,0.)*G+lamp*GL_*.5)*.0030*occ+(D*.010+Q*.055)*sheen/PI*1.6)*SPEC; }

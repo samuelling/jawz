@@ -172,6 +172,7 @@ vec3 inWater(vec3 P,vec3 d,int face,float tE,float px,float cov,float dist){ vec
 // a cloud in the water: it covers what lies behind it, and only the part of the glowing water that lies behind it
 vec3 cloudy(vec3 far,vec3 vol,float tE,vec2 uv){ if(!uCloud) return far+vol; vec4 k=textureLod(tK,uv,0.), g=textureLod(tKG,uv,0.); // her nose's view of it: a faint glow with contour lines, like a map, so whatever is inside still shows
   vec2 px=1./vec2(textureSize(tKG,0)); float s0=textureLod(tKG,uv+px*vec2(-1.7,-.6),0.).b, s1=textureLod(tKG,uv+px*vec2(.6,-1.7),0.).b, s2=textureLod(tKG,uv+px*vec2(-.6,1.7),0.).b, s3=textureLod(tKG,uv+px*vec2(1.7,.6),0.).b; g.b=.2*(g.b+s0+s1+s2+s3); float lv=log2(1.+g.b*14.)*1.6, wd=max(32.3/(1.+g.b*14.)*length(vec2(s1+s3-s0-s2,s2+s3-s0-s1))*.11,1e-3), ln=smoothstep(1.7,.4,abs(fract(lv+.5)-.5)/wd)*smoothstep(.02,.12,g.b)*min(1.,.30/wd), gl=1.-exp(-g.b*.55); vec3 hue=mix(vec3(1.,.36,.03),vec3(1.,.74,.22),clamp(lv*.16,0.,1.)), nose=hue*(gl*.11+ln*.34); float dim=1.-.12*gl; if(g.g<.001) return (far+vol)*dim+nose; vec3 c=ext(); float s=max(g.r/g.g-tE,0.); vec3 f=1.-exp(-c*1.6*s); return (vol*f+k.rgb*exp(-c*s)+(1.-min(k.a,1.))*(far+vol*(1.-f)))*dim+nose; }
+vec3 hazed(vec3 c,float a,vec3 oW,vec3 dW,float d){ float k=exp(-d*uDust*.9); return c*k+a*((uAirE*.22+uGlow*.05)*(1.-k)+shaft(oW,dW,d)); }
 float outline(vec3 lo,vec3 hi,vec3 ad){ vec3 k=ad.xyz*ad.yzx/sqrt(ad.xyz*ad.xyz+ad.yzx*ad.yzx), a=(hi.xyz-lo.yzx)*k, b=(hi.yzx-lo.xyz)*k, c=min(a,b); return min(c.x,min(c.y,c.z)); }
 void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp); ivec2 fc=ivec2(gl_FragCoord.xy); vec4 a0=texelFetch(tL0,fc,0), g0=texelFetch(tG0,fc,0); float cov=clamp(g0.g,0.,1.), dist=cov>0.?g0.r/g0.g+uD0:1e6; vec3 col;
   bool top=cov>0.&&g0.b>.5*g0.g; float cA=top?0.:cov; if(top) a0=vec4(0);      // what was drawn as seen through flat water counts only for rays that go through the surface
@@ -179,7 +180,7 @@ void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp
   vec3 inv=1./rd, a=(vec3(-A-GT,-H-BASE,-A-GT)-ro)*inv, b=(vec3(A+GT,RIM,A+GT)-ro)*inv, lo=min(a,b), hi=max(a,b); float t0=max(lo.x,max(lo.y,lo.z)), t1=min(hi.x,min(hi.y,hi.z)); vec3 oW=toW(ro), dW=uTR*rd;
   // how far inside the outline of the glass this ray passes, in pixels: the outline is blended rather than stepped
   vec3 ad=abs(rd)+1e-6; float sd=outline(lo,hi,ad);
-  float tm=.5*(t0+t1), ca=t1<=0.?0.:t0<=0.?1.:clamp(sd/(uPx*tm)+.5,0.,1.); vec3 bg=vec3(0); float gl=uNight*1.5; if(ca<1.){ float th; bg=hall(oW,dW,uPx,th); vec3 fp=ro+rd*th; if(oW.y+dW.y*th<.05) bg=washed(bg,fp,uPx*th,gl); if(cA>0.&&dist<th){ bg=poured(bg*(1.-cA)+a0.rgb,ro,rd,dist,gl); } else bg=poured(bg,ro,rd,th,gl)*(1.-cA)+a0.rgb; if(ca<=0.){ o=vec4(bg,1); return; } } bool graze=t1<t0; if(graze) t0=t1=tm;
+  float tm=.5*(t0+t1), ca=t1<=0.?0.:t0<=0.?1.:clamp(sd/(uPx*tm)+.5,0.,1.); vec3 bg=vec3(0); float gl=uNight*1.5; if(ca<1.){ float th; bg=hall(oW,dW,uPx,th); vec3 fp=ro+rd*th; if(oW.y+dW.y*th<.05) bg=washed(bg,fp,uPx*th,gl); if(cA>0.&&dist<th){ bg=poured(bg*(1.-cA)+hazed(a0.rgb,cA,oW,dW,dist),ro,rd,dist,gl); } else bg=poured(bg,ro,rd,th,gl)*(1.-cA)+a0.rgb; if(ca<=0.){ o=vec4(bg,1); return; } } bool graze=t1<t0; if(graze) t0=t1=tm;
   vec3 n=vec3(0,1,0), pO=ro+rd*max(t0,0.); if(t0>0.){ if(graze){ vec3 e=abs(pO)-vec3(A+GT); n=e.x>e.z?vec3(-sign(rd.x),0,0):vec3(0,0,-sign(rd.z)); } else if(t0==lo.x) n=vec3(-sign(rd.x),0,0); else if(t0==lo.z) n=vec3(0,0,-sign(rd.z)); else n=vec3(0,-sign(rd.y),0); }
   float tE=max(t0,0.), tO=-1.; bool solid=false; float Fg=0.; vec3 refl=vec3(0), tint=vec3(1), eg=vec3(0); float ek=0.;
   if(t0>0.){ float lat=abs(n.x)>.5?abs(pO.z):abs(n.z)>.5?abs(pO.x):max(abs(pO.x),abs(pO.z));
@@ -198,8 +199,9 @@ void main(){ vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uFw+nd.x*uRt+nd.y*uUp
         vec4 fo=textureLod(tF,(P.xz+A)/(2.*A),0.); float fz=nz(P.xz+fo.yz*1.8,.31,pw).r*.42+nz(P.xz+fo.yz*1.8,.97,pw).r*.34+nz(P.xz,2.9,pw).g*.34; float fr=min(fo.r,.8), fm=smoothstep(.90-fr*.85,1.36-fr*.78,fz)*uFoam; vec3 Ef=uSunE*max(dot(q,uSunA),0.)+uSkyE*1.3+uAirE; col=mix(col,Ef*mix(.18,.52,smoothstep(.3,1.,fz))/PI,clamp(fm*1.1,0.,.88)); if(uNight>0.) col+=glowS(w,fo.r,nz(P.xz,.8,pw).g*1.4); }
       else { tO=1e5; vec3 X=ro+rd*u1; col=hallT(ro+rd*max(t1,0.),rd,uPx)*(u1>u0&&X.y<RIM-.01?vec3(.95,.99,.98):vec3(1)); vec2 c2=abs(X.xz); float fw=.05+uPx*u1; vec3 hi2=uSkyE*.22+uSunE*.012+uGlow*1.4; if(X.y<RIM-.005){ col=mix(col,hi2,.55*smoothstep(A-fw,A-fw*.2,min(c2.x,c2.y))); col=mix(col,hi2,.5*smoothstep(RIM-fw,RIM-fw*.2,X.y)); } } }
     if(he) col=mix(ec,col,cb); col=mix(mix(col*tint,refl,Fg),eg,ek); }
-  if(tO<0.) tO=tE-.02; if(cA>0.&&dist<tO) col=col*(1.-cA)+a0.rgb;
-  float k=exp(-tE*uDust*.9); col=mix(uAirE*.22+uGlow*.05,col,k)+shaft(oW,dW,tE); col=poured(col,ro,rd,cA>0.&&dist<t0?dist:max(t0,0.),gl); o=vec4(ca<1.?mix(bg,col,ca):col,1); }`;
+  if(tO<0.) tO=tE-.02; float k=exp(-tE*uDust*.9); col=mix(uAirE*.22+uGlow*.05,col,k)+shaft(oW,dW,tE);
+  if(cA>0.&&dist<tO) col=col*(1.-cA)+hazed(a0.rgb,cA,oW,dW,dist);      // whatever is up in the air wears only the haze in front of itself
+  col=poured(col,ro,rd,cA>0.&&dist<t0?dist:max(t0,0.),gl); o=vec4(ca<1.?mix(bg,col,ca):col,1); }`;
 
 // ---- things that are drawn as meshes, each seen through whichever flat face the eye looks through ----
 export const PLACE = `
@@ -245,7 +247,8 @@ void main(){ vec3 q=aPos, n=aNor; float s=X0-aPos.x; vA=aAttr; vR=aPos; vRN=aNor
 export const LIT = `
 uniform vec3 uLampE; uniform float uPxL;
 // a diver's lamp and a camera set for blue water: colours come back close by, and go again within a dozen metres
-vec3 near3(vec3 E){ float k=.62*exp(-vD*.085); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k)*vec3(exp(.17*min(vD,7.)),1.,1.); }
+float wet(){ return uFace==0?vD:max(vD-length(vP-uCam),0.); }      // how much water lies between it and the eye
+vec3 near3(vec3 E){ float k=.62*exp(-vD*.085); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k)*vec3(exp(.17*min(wet(),7.)),1.,1.); }
 vec3 lit(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float occ,float selfS){ float lw=max(dot(n,V)*.85+.15,0.); vec3 lamp=uLampE*lw*exp(-(uAbs+uSca*.3)*vD)/(1.+vD*vD*.10)*mix(.5,1.,occ); float wl=abs(X.x)<A&&abs(X.z)<A?surf(X.xz).x:-99.; 
   if(X.y<wl+.0){ vec3 b1=beamDown(X+n*.02,vD*uPxL,.03), b2=beamBack(X,.05), b3=beamSide(X); vec3 L2=vec3(-uSunW.x,uSunW.yz); float w1=dot(n,uSunW); vec3 E=b1*max(w1,0.)+b2*max(dot(n,L2),0.)+b3*max(dot(n,uSunS),0.)+ambient(X,n)*occ; float wr=dot(n,uSunW)*.5+.5; E+=uSunE*fade(max(-X.y,0.)*1.5)*.13*wr*wr*occ; E=near3(E+lamp); float a=ro*ro; vec3 h=normalize(V+uSunW); float nh=max(dot(n,h),0.), D=a/(PI*pow(nh*nh*(a-1.)+1.,2.)); float nv=max(dot(n,V),0.), DL=a/(PI*pow(nv*nv*(a-1.)+1.,2.)); return al*E/PI+(b1*max(w1,0.)*D+lamp*DL*.5)*.0105*.25*occ; }
   vec3 E=uSunE*max(dot(n,uSunA),0.)*.40+uSkyE*(.55+.65*n.y)*occ+uGlowC*1.6*(1.-n.y)*occ; float a=ro*ro*.25; vec3 h=normalize(V+uSunA); float nh=max(dot(n,h),0.), D=a/(PI*pow(nh*nh*(a-1.)+1.,2.)); float f=.02+.98*p5(1.-max(dot(n,V),0.)); vec3 r=reflect(-V,n); return al*E/PI+uSunE*max(dot(n,uSunA),0.)*D*.02*.12+uSkyE*f*smoothstep(.2,.95,r.y)*1.4; }
