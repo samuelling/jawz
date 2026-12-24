@@ -20,7 +20,9 @@ vec3 wo(vec2 u,float n,float j){ vec2 p=u*n, i=floor(p), f=p-i; float a=9.,b=9.,
 void main(){ vec2 u=vUV; vec2 w=u+.020*vec2(fb(u,6.,3),fb(u+.37,6.,3)); vec3 c1=wo(w,7.,.95), c2=wo(u+.013*vec2(fb(u,16.,2),fb(u+.6,16.,2)),23.,.95); float cr=smoothstep(.0,.11,c1.y-c1.x), cr2=smoothstep(.0,.14,c2.y-c2.x); float bil=1.-abs(fb(u,5.,6))*2.6; float rock=clamp(.22+.60*bil*bil+.75*fb(u+.2,14.,5),0.,1.)*mix(.42,1.,cr)*mix(.90,1.,cr2);
   vec3 k1=wo(u+.008*vec2(fb(u,20.,2),fb(u+.4,20.,2)),34.,.9), k2=wo(u+.5,72.,.9); float knob=sqrt(max(0.,1.-k1.x*k1.x*1.9))*.62+sqrt(max(0.,1.-k2.x*k2.x*1.9))*.26+.45*fb(u,48.,3); vec3 p1=wo(u+.25+.004*vec2(fb(u,30.,2),fb(u+.4,30.,2)),58.,.75); float r=p1.x*1.75, ring=sqrt(max(0.,1.-r*r))*(1.-.30*smoothstep(.30,.0,r));
   float lob=fb(u,3.,5)+.38*(.5-wo(u+.02*fb(u,9.,3),13.,.95).x)*.55; o=vec4(rock,clamp(knob,0.,1.),ring,clamp(.5+lob*1.05,0.,1.)); }`;
-export const ROCK_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr;` + WATER + PLACE + `out vec3 vN; out vec4 vA; void main(){ vN=aNor; vA=aAttr; gl_Position=place(within(aPos)); }`;
+export const ROCK_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr;` + WATER + PLACE + `invariant gl_Position; out vec3 vN; out vec4 vA; void main(){ vN=aNor; vA=aAttr; gl_Position=place(within(aPos)); }`;
+// the rock's shape alone, laid down first so that afterwards every dot of it is painted only once
+export const ROCK_Z = HEAD + WATER + CUT + `in vec3 vN; in vec4 vA; void main(){ cut(); if(max(abs(vX.x),abs(vX.z))>49.95&&(uCell.x!=0.||uCell.y!=0.)) discard; oC=vec4(0); oG=vec4(0); }`;
 export const ROCK_F = HEAD + WATER + CUT + LIT + LITR + `in vec3 vN; in vec4 vA; uniform sampler2D tG; uniform float uLush; uniform vec3 uAirE; uniform vec4 uWho[6];
 // where the glass cuts through the ground: bedded sand over tilted rock, dry-lit from the hall. a.r is how far under the ground it is, a.a how far above the solid rock
 vec3 section(vec3 p,vec3 n,vec4 a,float px){ vec2 q=abs(n.x)>.5?p.zy:p.xy; float dep=a.r*24., cov=(a.a-.5)*8.; vec4 m=nz(q,.017,px), g=mix(vec4(.5),nz(q,.61,px),smoothstep(.16,.03,px)), pb=nz(q*vec2(1.,1.25),.105,px); cov+=1.1*(nz(q,.052,px).r-.5)+.25*(g.r-.5);
@@ -28,12 +30,14 @@ vec3 section(vec3 p,vec3 n,vec4 a,float px){ vec2 q=abs(n.x)>.5?p.zy:p.xy; float
  
   float t=p.y+.25*p.x-.17*p.z+3.2*(m.g-.5), bd=nz(vec2(q.x*.045,t),.085,px).r, fi=nz(vec2(q.x*.16,t),.47,px).g; vec3 rk=mix(vec3(.060,.055,.052),vec3(.215,.196,.172),clamp(bd*.95+fi*.45-.22,0.,1.))*(.78+.44*g.r); float w=max(.07,px), j=abs(fract(t/4.7+.35*(m.b-.5))-.5)*4.7, x=abs(fract((q.x-.4*t)/7.3+.9*(nz(vec2(floor(t/4.7+.35*(m.b-.5)+.5)*3.7,.5),.13,.01).r))-.5)*7.3; j=2.35-j; x=3.65-x; rk*=1.-.72*(.07/w)*max(smoothstep(w*1.6,0.,j),smoothstep(w*1.6,0.,x)*.8);
   float k=smoothstep(-.10-px,.10+px,cov); vec3 al=mix(rk,sd,k)*(1.-.45*(1.-smoothstep(0.,.35+px,abs(cov)))); return al*(uAirE*3.6+uSunE*.060*(.5-.5*dot(n.xz,normalize(uSunA.xz)))*exp(-(p.y+H)/46.))/PI; }
-vec4 tex3(sampler2D t,vec3 p,vec3 w,float k){ vec3 dx=dFdx(p)*k, dy=dFdy(p)*k; p*=k; return textureGrad(t,p.zy+.31,dx.zy,dy.zy)*w.x+textureGrad(t,p.xz,dx.xz,dy.xz)*w.y+textureGrad(t,p.xy+.77,dx.xy,dy.xy)*w.z; }
+vec3 pX,pY;      // how the place changes from one dot to the next
+vec4 tex3(sampler2D t,vec3 p,vec3 w,float k){ vec3 dx=pX*k, dy=pY*k; p*=k; vec4 s=vec4(0); if(w.x>.015) s+=textureGrad(t,p.zy+.31,dx.zy,dy.zy)*w.x; if(w.y>.015) s+=textureGrad(t,p.xz,dx.xz,dy.xz)*w.y; if(w.z>.015) s+=textureGrad(t,p.xy+.77,dx.xy,dy.xy)*w.z; return s; }
 void main(){ cut(); if(max(abs(vX.x),abs(vX.z))>49.95){ if(uCell.x!=0.||uCell.y!=0.) discard; put(max(vX.x,vX.z)>49.95?litR(vX,vec3(0,1,0),toEye(),vec3(.50,.43,.33),.8,.9,1.,vec3(0)):section(vX,normalize(vN),vA,vD*uPxL),1.); return; }      // on the two near panes there is only a hand's breadth of sand to see
-   vec3 n0=normalize(vN), V=toEye(), p=vX, w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; float px=vD*uPxL; vec4 a=tex3(tN,p,w,.041), b=tex3(tN,p,w,.17), A1=tex3(tG,p,w,.115), B1=tex3(tG,p,w,.43);
+   vec3 n0=normalize(vN), V=toEye(), p=vX, w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; w*=step(vec3(.015),w); w/=w.x+w.y+w.z; pX=dFdx(p); pY=dFdy(p); float px=vD*uPxL; vec4 a=tex3(tN,p,w,.041), b=tex3(tN,p,w,.17), A1=tex3(tG,p,w,.115), avg=textureLod(tG,vec2(.5),12.), B1=avg, C1=avg; if(px<.09) B1=mix(avg,tex3(tG,p,w,.43),smoothstep(.09,.055,px)); if(px<.032) C1=mix(avg,tex3(tG,p,w,1.31),smoothstep(.032,.018,px));      // the finest patterns only from where they can be made out
+ 
   float open=vA.r, crack=vA.b, up=n0.y, D=-p.y, deep=smoothstep(17.,46.,D), sand=smoothstep(.38,.58,vA.a+.62*(b.r-.5)+.34*(a.g-.5)+.16*(A1.r-.5)), old=1.-sand;
   // who has the ground: brown and red turf where it is bright, pink crust between, sheets of tiny polyps and sponges on the steep and shaded sides, bare dark rock in the cracks
-  vec4 C1=tex3(tG,p,w,1.31); float steep=smoothstep(.80,.25,up), m0=a.r*.40+A1.a*.40+b.r*.20;
+  float steep=smoothstep(.80,.25,up), m0=a.r*.40+A1.a*.40+b.r*.20;
   float turf=smoothstep(.40,.54,m0+.10*up-.05*steep)*smoothstep(.30,.65,open)*(.45+.55*uLush)*(1.-deep)*old, red=smoothstep(.52,.62,a.g*.45+A1.a*.30+b.g*.25);
   float s1=a.b*.30+B1.a*.40+b.g*.30, mt=smoothstep(.520-.070*steep-.03*uLush,.550-.070*steep-.03*uLush,s1)*smoothstep(.05,.3,crack)*old*(1.-turf*.75)*(1.-deep*.5);
   vec3 cq=floor(p*1.15+(b.rgb-.5)*2.4); float hue=fract(sin(dot(cq,vec3(12.9898,78.233,37.719)))*43758.5453);
@@ -47,7 +51,7 @@ void main(){ cut(); if(max(abs(vX.x),abs(vX.z))>49.95){ if(uCell.x!=0.||uCell.y!
   // deeper down the rock wears a coat of pale silt wherever it is not too steep, and what lies loose is the same sand as on the tank's floor
   sd=mix(sd,mix(vec3(.50,.42,.31),vec3(.66,.60,.49),a.r)*(.80+.28*b.r)*(.84+.26*b.g)*.86,smoothstep(20.,44.,D)); al=mix(al,al*.6+vec3(.082,.075,.061)*(.55+.9*A1.r),deep*.80*smoothstep(.0,.75,up)); al=mix(al,sd,sand); al*=mix(mix(.38,1.08,cav),1.,sand*.7);
   // whoever walks here keeps the light off it: the sun behind the body, and a little of the sky all round
-  float sky=mix(.07,1.,open)*mix(.40,1.,crack), sun=vA.g; for(int i=0;i<6;i++){ vec4 w=uWho[i]; if(w.w<=0.) continue; vec3 d=w.xyz-vX; float r=w.w, t=dot(d,uSunW), o=length(d-t*uSunW)/r; if(dot(d,d)>r*r*9.) continue; sky*=1.-.60*exp(-dot(d,d)/(r*r*.34)); sun*=1.-.85*smoothstep(.62,.26,o)*step(0.,t)*exp(-t/r*.25); }
+  float sky=mix(.07,1.,open)*mix(.40,1.,crack), sun=vA.g; if(vD<14.) for(int i=0;i<6;i++){ vec4 w=uWho[i]; if(w.w<=0.) continue; vec3 d=w.xyz-vX; float r=w.w, t=dot(d,uSunW), o=length(d-t*uSunW)/r; if(dot(d,d)>r*r*9.) continue; sky*=1.-.60*exp(-dot(d,d)/(r*r*.34)); sun*=1.-.85*smoothstep(.62,.26,o)*step(0.,t)*exp(-t/r*.25); }
   vec3 cr=litR(vX,n,V,al,.75,sky,sun,sp*mt*(hue<.72?.42:.10)*(.3+.7*B1.b)); put(cr,1.); }`;
 
 // everything that grows on the rock or walks over it. Each stands on the surface: aInst place and size, aInst2 which way is out and how it is turned, aInst3 its colour and a number of its own, aInst4 shade, sun, and two for moving

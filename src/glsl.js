@@ -21,10 +21,10 @@ vec3 foldS(vec3 p){ vec2 m=mod(p.xz+A,4.*A); return vec3(m.x<2.*A?1.:-1.,1.,m.y<
 // sunlight focused by the surface, d metres down: broad lenses made by the tank's waves times the fine net made by the ripples. w is how wide a patch to average.
 float pick4(vec4 c,float k){ return k<1.?mix(c.r,c.g,k):k<2.?mix(c.g,c.b,k-1.):mix(c.b,c.a,min(k-2.,1.)); }
 float kfine(float d){ return d<4.?max(d-1.5,0.)/2.5:d<10.?1.+(d-4.)/6.:2.+(d-10.)/16.; }
-float caus(vec2 q,float d,float w){ float kb=d<25.?max(d-9.,0.)/16.:d<50.?1.+(d-25.)/25.:2.+(d-50.)/30., kf=kfine(d);
+float caus(vec2 q,float d,float w){ if(w>2.6) return 1.; float kb=d<25.?max(d-9.,0.)/16.:d<50.?1.+(d-25.)/25.:2.+(d-50.)/30., kf=kfine(d);
   float a=pick4(textureLod(tC,(q+A)/(2.*A),log2(max(w*1024./(2.*A),1.))),kb), l=log2(max(w*512./LT,1.)), b=pick4(textureLod(tD,q/LT+.5,l),kf), b2=pick4(textureLod(tD,mat2(.8,.6,-.6,.8)*q/(LT*1.31)+.17,l),kf); b=mix(b,b2,smoothstep(.35,.65,textureLod(tN,q*.021,2.).r)); float c=mix(1.,a,smoothstep(0.,9.,d))*mix(1.,b,smoothstep(0.,1.2,d));
   // ripples four times shorter with the same slopes focus at a quarter of the depth and throw the same net four times smaller
-  if(d<13.&&w<.2) c*=mix(1.,pick4(textureLod(tD,mat2(.6,.8,-.8,.6)*q*(4./LT)+.39,log2(max(w*2048./LT,1.))),kfine(d*4.)),smoothstep(.05,.5,d)*smoothstep(13.,5.,d)); return c; }
+  if(d<13.&&w<.2) c*=mix(1.,pick4(textureLod(tD,mat2(.6,.8,-.8,.6)*q*(4./LT)+.39,log2(max(w*2048./LT,1.))),kfine(d*4.)),smoothstep(.05,.5,d)*smoothstep(13.,5.,d)); return mix(c,1.,smoothstep(1.3,2.6,w)); }
 float shade1(vec2 q,float y){ vec3 s=vec3((q-uShC.xy)/uShC.z*.5+.5,(RIM-y-.022)/(H+RIM)); if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996)))) return 1.; return texture(tS,s); }
 float shadeS(vec2 q,float y,float r){ if(any(greaterThan(abs(q-uShC.xy),vec2(uShC.z)))) return 1.; float a=0.; for(int i=0;i<6;i++){ float t=float(i)*2.4; a+=shade1(q+r*sqrt((float(i)+.5)/6.)*vec2(cos(t),sin(t)),y); } return a/6.; }
 vec2 top2(vec3 X,vec3 s){ return X.xz-s.xz*(X.y/s.y); }
@@ -33,7 +33,7 @@ float inside(vec2 q,float w){ vec2 e=smoothstep(A+w,A-w,abs(q)); return e.x*e.y;
 vec3 fade(float l){ return exp(-(uAbs+uSca*.30)*l); }
 // sunlight that came in through the surface (with its focusing by the waves), once straight and once off a side wall, and through the side glass
 vec3 beamDown(vec3 X,float w,float r){ float l=max(-X.y,0.)/uSunW.y; vec2 q=top2(X,uSunW); float c=caus(q,-X.y,w); float s=r<0.?shade1(q,X.y):shadeS(q,X.y,r); return uSunE*fade(l)*c*s*inside(q,r<0.?.12:.12+.11*max(-X.y-5.,0.))*raftS(q,-X.y); }
-vec3 beamBack(vec3 X,float w){ float l=max(-X.y,0.)/uSunW.y; vec3 M=X; M.x=(uSunW.x>0.?-2.:2.)*A-X.x; vec2 q=top2(M,uSunW); return uSunE*fade(l)*caus(q,-X.y,w)*inside(q,.12)*.97; }
+vec3 beamBack(vec3 X,float w){ float l=max(-X.y,0.)/uSunW.y; vec3 M=X; M.x=(uSunW.x>0.?-2.:2.)*A-X.x; vec2 q=top2(M,uSunW); float i=inside(q,.12); return i<=0.?vec3(0):uSunE*fade(l)*caus(q,-X.y,w)*i*.97; }
 vec3 beamSide(vec3 X){ float w=uSunS.x>0.?A:-A, t=(w-X.x)/uSunS.x; vec3 e=X+uSunS*t; return uSunE*fade(t)*.17*smoothstep(1.,-7.,e.y)*smoothstep(A,A-5.,abs(e.z))*smoothstep(1.5,-3.5,-e.y*abs(uSunA.x)/uSunA.y-(AP-A)); }
 vec3 skyAt(float y){ return uSkyE*exp(-(uAbs*1.15+uSca*.12)*max(-y,0.)*1.12); }
 vec3 sideAt(vec3 X){ vec2 g=A-abs(X.xz); vec3 k=(uAbs+uSca*1.15)*1.3; return uSideL*(exp(-k*g.x)+exp(-k*g.y)); }

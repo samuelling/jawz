@@ -7,7 +7,7 @@ import { defaults } from './params.js';
 import { makeJaws } from './jaws.js';
 import { Hunt } from './hunt.js';
 import META from '../assets/models.js';
-import { DIM, SC } from './dim.js';
+import { DIM, SC, START } from './dim.js';
 export const { A, H, RIM, BASE } = DIM, DT = 1 / 720, NS = 49, RS = Math.sqrt(SC);          // RS: how much slower everything the size of the tank happens
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hyp = Math.hypot, nrm = v => { const l = hyp(...v) || 1; return v.map(x => x / l); };
 
@@ -15,7 +15,7 @@ export class Sim {
   constructor(over = {}, o = {}) {
     const P = this.P = { ...defaults(), ...over }; P.muscleStress = P.stress; this.b = new Body(P); this.n = new Nerve(this.b, P); this.sl = new Slosh(2 * A, H, o.modes ?? 144); this.jaws = makeJaws(META.shark, P); this.g = G0; this.time = 0; this.acc = 0; this.rate = 1; this.still = !!o.still;
     this.tank = { x: [0, 0], v: [0, 0], th: [0, 0], w: [0, 0], goal: null, hum: 0, lift: 0, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, H + BASE, 0], a: [0, 0, 0] }; this.pv = null; this.bite = 0; this.mode = 'roam'; this.aim = [0, -12, 0]; this.sprint = 0; this.events = []; this.way = [16, -20, -12]; this.wayT = 30; this.pace = 0.1; this.scare = 0; this.gw = [0, -G0, 0];
-    this.sp = { p: new Float64Array(NS * 3), t: new Float64Array(NS * 3), v: new Float64Array(NS * 3) }; this.fire = new Float32Array(34); this.pecB = [0, 0]; this.tailF = [0, 0]; const b = this.b; b.box = { A, H }; b.reset(-8, -22, 10, 1.2); this.fo = [0, 0, 0]; this.flowOn = true; this.wake = { rings: [], I: [0, 0, 0], p: [0, 0, 0], w: 0, sg: 0, t: 0 };
+    this.sp = { p: new Float64Array(NS * 3), t: new Float64Array(NS * 3), v: new Float64Array(NS * 3) }; this.fire = new Float32Array(34); this.pecB = [0, 0]; this.tailF = [0, 0]; const b = this.b; b.box = { A, H }; b.reset(...START, 1.2); this.fo = [0, 0, 0]; this.flowOn = true; this.wake = { rings: [], I: [0, 0, 0], p: [0, 0, 0], w: 0, sg: 0, t: 0 };
     b.waterY = (x, z) => Math.abs(x) < A && Math.abs(z) < A ? b.r[1] < -14 - this.sl.amp ? 0 : this.sl.height(x, z, 40) : -199; b.flow = (x, y, z) => this.water(clamp(x, -A, A), Math.max(y, -H), clamp(z, -A, A), this.fo);
     this.n.effort = 0.12; this.b.spine(NS, this.sp); this.st = this.b.state(); this.hunt = new Hunt(this, o.seed); this.pet = null;
   }
