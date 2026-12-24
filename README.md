@@ -65,7 +65,9 @@ slowly than she does, so a pup's look bigger.
 **Skin** (`src/skin.js`, `tools/skin.py`). The painting holds only broad shapes: tone, scars, where grey stops. The rest is worked out for each
 pixel, so it stays sharp with the camera against her: the ragged edge between grey and white, scales, pores on the snout, five gill slits that open
 as she breathes, nostrils, gums and teeth, frayed fin edges, a film of water when she is in the air. Her eye rolls back when she strikes, as in the
-films Tricas and McCosker described in 1984.
+films Tricas and McCosker described in 1984. She lifts her head about half as far for a fish as for a seal: they saw only slight lifts on small
+baits, and how slight is a guess. The *Close up* button, or scrolling in, brings the camera to her face; turn it and it goes round her the long way,
+from nose to tail.
 
 ## What is simulated
 
@@ -88,8 +90,8 @@ fitted to that figure, so it is not a prediction.
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
 no other knowledge of where the source is. She turns to the side that smells it first if the other follows within about half a second, swims up the
-current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks,
-mostly smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 16 of 20 tries, in 2 of 20 with her
+current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks, mostly
+smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 18 of 20 tries, in 1 of 20 with her
 lateral line switched off, and in 19 of 20 with one nostril plugged.
 
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
