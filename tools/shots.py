@@ -17,6 +17,7 @@ async def main():
             if s.get('ui'): await pg.wait_for_timeout(400); im = cv2.imdecode(np.frombuffer(await pg.screenshot(type='jpeg', quality=92), np.uint8), 1)
             else: im = cv2.imdecode(np.frombuffer(base64.b64decode(r[0].split(",")[1]), np.uint8), 1)
             ims.append(im); print(i, f"{time.time()-t:.1f}s", r[1])
+            if '--each' in sys.argv: cv2.imwrite(out.replace('.jpg', f'_{i}.jpg'), im, [cv2.IMWRITE_JPEG_QUALITY, 92])
         c = min(cols, len(ims))
         while len(ims) % c: ims.append(np.zeros_like(ims[0]))
         big = np.vstack([np.hstack(ims[i:i + c]) for i in range(0, len(ims), c)]); f = min(1.0, 1960 / big.shape[1]); cv2.imwrite(out, cv2.resize(big, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) if f < 1 else big, [cv2.IMWRITE_JPEG_QUALITY, 90]); print("log:", errs[:6]); await b.close()

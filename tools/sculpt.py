@@ -21,7 +21,7 @@ from skimage import measure
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'assets'
 H = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0013
 WHAT = sys.argv[3] if len(sys.argv) > 3 else 'both'
-X0, BIG, t0 = 0.42, 1.0, time.time()
+X0, BIG, TRIS, t0 = 0.42, 1.0, 250000, time.time()
 log = lambda *a: print(f'[{time.time() - t0:5.1f}s]', *a, flush=True)
 
 
@@ -173,14 +173,14 @@ def mesh_from(g, target, ao=True):
     return P, f, n, occ, vol
 
 
-def oct8(n):
+def octa(n, bits=8):
     n = n / np.maximum(np.abs(n).sum(1, keepdims=True), 1e-9); xy = n[:, :2].copy(); neg = n[:, 2] < 0
-    xy[neg] = (1 - np.abs(n[neg][:, 1::-1])) * np.where(n[neg][:, :2] >= 0, 1, -1)
-    return np.clip(np.round(xy * 127), -127, 127).astype(np.int8)
+    xy[neg] = (1 - np.abs(n[neg][:, 1::-1])) * np.where(n[neg][:, :2] >= 0, 1, -1); m = 2 ** (bits - 1) - 1
+    return np.clip(np.round(xy * m), -m, m).astype(np.int8 if bits == 8 else np.int16)
 
 
-def write(name, parts, order=True):
-    """parts: list of (P[s,y,z], F, N, C[n,4] in 0..1). Positions 16-bit, normals octahedral 8-bit, colours 8-bit."""
+def write(name, parts, bits=8):
+    """parts: list of (P[s,y,z], F, N, C[n,4] in 0..1). Positions 16-bit, normals octahedral (8 or 16 bits), colours 8-bit."""
     off = 0; Ps, Fs, Ns, Cs = [], [], [], []
     for P, F, N, C in parts:
         Ps.append(P); Fs.append(np.asarray(F) + off); Ns.append(N); Cs.append(C); off += len(P)
@@ -192,9 +192,9 @@ def write(name, parts, order=True):
     P, N, C, flat = P[perm], N[perm], C[perm], seen[flat]
     lo, hi = P.min(0), P.max(0); q = np.round((P - lo) / (hi - lo) * 65535).astype(np.uint16)
     d = np.diff(np.concatenate([[0], flat])).astype(np.int64); zz = ((d << 1) ^ (d >> 63)).astype(np.uint32)      # delta + zigzag indices
-    head = json.dumps(dict(n=len(P), m=len(flat), lo=lo.tolist(), hi=hi.tolist())).encode(); head += b' ' * (-len(head) % 4)
+    head = json.dumps(dict(n=len(P), m=len(flat), lo=lo.tolist(), hi=hi.tolist(), **({} if bits == 8 else dict(nb=bits)))).encode(); head += b' ' * (-len(head) % 4)
     planes = lambda a: np.frombuffer(a.tobytes(), np.uint8).reshape(-1, a.itemsize).T.tobytes()
-    blob = np.uint32(len(head)).tobytes() + head + planes(q.T.reshape(-1)) + oct8(N).T.tobytes() + np.clip(np.round(C * 255), 0, 255).astype(np.uint8).T.tobytes() + planes(zz)
+    blob = np.uint32(len(head)).tobytes() + head + planes(q.T.reshape(-1)) + (octa(N).T.tobytes() if bits == 8 else planes(octa(N, bits).T.reshape(-1))) + np.clip(np.round(C * 255), 0, 255).astype(np.uint8).T.tobytes() + planes(zz)
     txt = base64.b64encode(gzip.compress(blob, 9)).decode(); open(f'{OUT}/{name}.mesh.txt', 'w').write(txt)
     log('wrote', name, len(P), 'verts', len(flat) // 3, 'tris', f'{len(txt) / 1e6:.2f} MB')
 
@@ -245,14 +245,21 @@ def tube(pts, radii, n=6, flat=1.0, cap=True):
 MF, MC = 0.0655, 0.0975                                            # front of the mouth, corner of the mouth
 JOINT, HYO_TOP = (0.1240, 0.0480, -0.0215), (0.1070, 0.0300, 0.0045)
 LIG_SKULL, LIG_JAW, OCCIPUT = (0.0520, 0.0, -0.0085), (0.0590, 0.0, -0.0170), (0.1285, 0.0, 0.0085)
-EYE = (0.0500, 0.0100)                                             # s, z
-GILLS = [(0.2060, 0.0375), (0.2265, 0.0420), (0.2450, 0.0445), (0.2590, 0.0450), (0.2700, 0.0445)]
+EYE, EYE_R = (0.0500, 0.0100), 0.0086                                # s, z; radius of the cap that carries the eye and the skin around it
+GILLS = [(0.2060, 0.0375), (0.2265, 0.0420), (0.2450, 0.0445), (0.2590, 0.0450), (0.2700, 0.0445)]     # s, top
+GILL_LOW, GILL_BOW, GILL_SWEEP = (-0.0570, -0.0555, -0.0530, -0.0465, -0.0405), (0.0040, 0.0046, 0.0050, 0.0052, 0.0050), (0.0125, 0.0110, 0.0095, 0.0085, 0.0075)      # bottom, how far each bows back, and how far its lower end sweeps forward under the throat
+
+
+def gill(i, z):
+    """Station of slit i at height z, and how far up the slit that is (0 bottom, 1 top). src/skin.js draws the opening itself along the same curve."""
+    t = (z - GILL_LOW[i]) / (GILLS[i][1] - GILL_LOW[i]); c = np.clip(t, 0, 1)
+    return GILLS[i][0] + GILL_BOW[i] * 4 * c * (1 - c) - GILL_SWEEP[i] * (1 - c) ** 2.2 - 0.0025 * c * c, t
 
 
 def zocc(s):
-    """Height of the mouth line: low at the front, rising to the corner. That rise is the smile."""
+    """Height of the mouth line: low at the front, rising toward the back and dropping again at the very corner."""
     t = np.clip((np.asarray(s, float) - MF) / (MC - MF), 0, 2.0)
-    return -0.0290 + 0.0115 * np.where(t < 1, t ** 1.35, 1 + 0.35 * (1 - np.exp(-(t - 1) * 1.6)))
+    return -0.0290 + 0.0112 * np.where(t < 1, t ** 1.35, 1 + 0.35 * (1 - np.exp(-(t - 1) * 1.6))) - 0.0034 * smooth(0.62, 1.10, t)
 
 
 jaw_w = lambda s: 0.0525 * np.sqrt(np.clip(1 - (np.clip((0.1255 - np.asarray(s, float)) / 0.0600, 0, 1)) ** 2.15, 0, 1))      # half-width of the lower jaw, seen from below
@@ -264,14 +271,14 @@ def body():
     return Body(
         a=[(0, 0.0004), (0.0007, 0.0040), (0.003, 0.0082), (0.010, 0.0150), (0.020, 0.0212), (0.034, 0.0284), (0.050, 0.0354), (0.070, 0.0434), (0.095, 0.0526), (0.130, 0.0622), (0.170, 0.0705),
            (0.210, 0.0765), (0.255, 0.0810), (0.300, 0.0838), (0.350, 0.0845), (0.410, 0.0812), (0.470, 0.0735), (0.550, 0.0585), (0.620, 0.0440), (0.680, 0.0330), (0.730, 0.0262), (0.765, 0.0238), (0.795, 0.0262),
-           (0.820, 0.0275), (0.850, 0.0225), (0.880, 0.0120), (0.905, 0.005)],
+           (0.820, 0.0272), (0.844, 0.0206), (0.862, 0.0146), (0.879, 0.0086), (0.892, 0.0044), (0.902, 0.0020)],
         zt=[(0, -0.0016), (0.0007, 0.0012), (0.003, 0.0052), (0.010, 0.0110), (0.020, 0.0162), (0.034, 0.0222), (0.050, 0.0286), (0.070, 0.0360), (0.095, 0.0446), (0.130, 0.0535), (0.170, 0.0622),
-            (0.210, 0.0690), (0.255, 0.0742), (0.300, 0.0782), (0.350, 0.0812), (0.410, 0.0806), (0.470, 0.0735), (0.550, 0.0572), (0.620, 0.0420), (0.680, 0.0302), (0.730, 0.0222), (0.770, 0.0172), (0.797, 0.0140), (0.820, 0.0148), (0.860, 0.0130), (0.905, 0.010)],
+            (0.210, 0.0690), (0.255, 0.0742), (0.300, 0.0782), (0.350, 0.0812), (0.410, 0.0806), (0.470, 0.0735), (0.550, 0.0572), (0.620, 0.0420), (0.680, 0.0302), (0.730, 0.0222), (0.770, 0.0172), (0.797, 0.0140), (0.820, 0.0148), (0.860, 0.0130), (0.902, 0.0085)],
         zb=[(0, -0.0024), (0.0007, -0.0056), (0.003, -0.0096), (0.010, -0.0146), (0.020, -0.0184), (0.034, -0.0222), (0.050, -0.0252), (0.066, -0.0272), (0.080, -0.0300), (0.095, -0.0400), (0.112, -0.0520), (0.130, -0.0583), (0.170, -0.0655),
-            (0.210, -0.0712), (0.255, -0.0758), (0.300, -0.0796), (0.350, -0.0824), (0.410, -0.0812), (0.470, -0.0745), (0.550, -0.0575), (0.620, -0.0420), (0.680, -0.0295), (0.730, -0.0213), (0.770, -0.0163), (0.797, -0.0132), (0.820, -0.0142), (0.860, -0.0125), (0.905, -0.010)],
-        fw=[(0, 0.46), (0.05, 0.42), (0.10, 0.40), (0.16, 0.42), (0.30, 0.45), (0.60, 0.49), (0.905, 0.5)],
-        pt=[(0, 2.05), (0.05, 2.0), (0.12, 2.05), (0.25, 2.0), (0.36, 1.88), (0.5, 1.92), (0.70, 1.95), (0.78, 1.55), (0.83, 1.30), (0.905, 1.5)],
-        pb=[(0, 2.2), (0.03, 2.7), (0.06, 3.0), (0.09, 2.6), (0.13, 2.35), (0.22, 2.30), (0.36, 2.25), (0.6, 2.1), (0.70, 1.95), (0.78, 1.55), (0.83, 1.30), (0.905, 1.5)], s_end=0.905)
+            (0.210, -0.0712), (0.255, -0.0758), (0.300, -0.0796), (0.350, -0.0824), (0.410, -0.0812), (0.470, -0.0745), (0.550, -0.0575), (0.620, -0.0420), (0.680, -0.0295), (0.730, -0.0213), (0.770, -0.0163), (0.797, -0.0132), (0.820, -0.0142), (0.860, -0.0125), (0.902, -0.0085)],
+        fw=[(0, 0.46), (0.05, 0.42), (0.10, 0.40), (0.16, 0.42), (0.30, 0.45), (0.60, 0.49), (0.902, 0.5)],
+        pt=[(0, 2.05), (0.05, 2.0), (0.12, 2.05), (0.25, 2.0), (0.36, 1.88), (0.5, 1.92), (0.70, 1.95), (0.78, 1.55), (0.83, 1.30), (0.902, 1.35)],
+        pb=[(0, 2.2), (0.03, 2.7), (0.06, 3.0), (0.09, 2.6), (0.13, 2.35), (0.22, 2.30), (0.36, 2.25), (0.6, 2.1), (0.70, 1.95), (0.78, 1.55), (0.83, 1.30), (0.902, 1.35)], s_end=0.902)
 
 
 def fins(B):
@@ -341,19 +348,20 @@ def blade(base, tip, wdir, w, t, outward):
 
 def teeth():
     out = []
-    def row(poly, sizes, crown, wf, up, bone, back, lean):
+    rt = np.random.default_rng(9)
+    def row(poly, sizes, crown, wf, up, bone, back, lean, sunk=0.0, gap=1.05):
         p = np.array(poly); cum = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; pos = 0.0004
         for i, sz in enumerate(sizes):
-            hgt, w = crown * sz, crown * sz * wf; c = pos + w / 2; pos += w * 1.05
+            hgt, w = crown * sz, crown * sz * wf; c = pos + w * gap / 2.1; pos += w * gap
             if c > cum[-1] - 0.02: break
             k = min(np.searchsorted(cum, c) - 1, len(p) - 2); t = (c - cum[k]) / (cum[k + 1] - cum[k]); s, y = p[k] + t * (p[k + 1] - p[k]); tg = (p[k + 1] - p[k]) / np.linalg.norm(p[k + 1] - p[k]); nr = np.array([-tg[1], tg[0]])
-            z = float(zocc(s)); sg = -1 if up else 1; rec = 0.10 * hgt * i / 6                     # crowns lean toward the corner, more so further back
+            z = float(zocc(s)); sg = -1 if up else 1; rec = 0.10 * hgt * i / 6; hgt *= rt.uniform(0.92, 1.05); lean_ = lean + rt.normal(0, 0.05); rec += rt.normal(0, 0.05) * hgt      # crowns lean toward the corner, more so further back; no two stand quite alike
             for side in (1, -1):
-                b = (s + nr[0] * -back, side * (y + nr[1] * -back), z - sg * 0.0044)
-                e = (s + nr[0] * (-back - lean * hgt) + rec * tg[0], side * (y + nr[1] * (-back - lean * hgt) + rec * tg[1]), z - sg * 0.0044 + sg * hgt)
+                b = (s + nr[0] * -back, side * (y + nr[1] * -back), z - sg * (0.0044 + sunk))
+                e = (s + nr[0] * (-back - lean_ * hgt) + rec * tg[0], side * (y + nr[1] * (-back - lean_ * hgt) + rec * tg[1]), z - sg * (0.0044 + sunk) + sg * hgt)
                 V, F, N = blade(b, e, (tg[0], side * tg[1], 0), w, 0.0011 * max(sz, 0.45), (nr[0], side * nr[1], 0)); C = np.zeros((len(V), 4)); C[:, 0] = bone / 10; C[:, 1] = 1; C[:, 2] = np.clip((V[:, 2] - b[2]) * sg / hgt, 0, 1); C[:, 3] = 1; out.append((V, F, N, C))
-    row(UP, UPPER_T, 0.0084, 0.86, True, 1, 0.0002, -0.02); row(LO, LOWER_T, 0.0076, 0.62, False, 2, 0.0006, 0.10)
-    row(UP, UPPER_T[:9], 0.0070, 0.84, True, 1, 0.0040, 0.55); row(LO, LOWER_T[:9], 0.0064, 0.60, False, 2, 0.0040, 0.60)           # the next row, waiting behind
+    row(UP, UPPER_T, 0.0108, 0.80, True, 1, 0.0030, -0.02, 0.0070); row(LO, LOWER_T, 0.0092, 0.52, False, 2, 0.0004, 0.06, 0.0, 1.16)      # the tallest upper crown is about 1.1% of her length (Gottfried et al. 1996)
+    row(UP, UPPER_T[:9], 0.0080, 0.88, True, 1, 0.0072, 1.35, 0.0092); row(LO, LOWER_T[:9], 0.0076, 0.50, False, 2, 0.0040, 1.05, 0.0010, 1.16)           # the next row, waiting behind
     return out
 
 
@@ -480,6 +488,30 @@ def muscle(B):
     return parts
 
 
+def outer(g, s_, z_):
+    """Half-width of the skin at station s, height z: the outermost crossing of zero, between grid lines too."""
+    i, k = (s_ - g.xs[0]) / g.h, (z_ - g.zs[0]) / g.h; i0, k0 = int(i), int(k); fi, fk = i - i0, k - k0
+    c = (g.D[i0, :, k0] * (1 - fi) + g.D[i0 + 1, :, k0] * fi) * (1 - fk) + (g.D[i0, :, k0 + 1] * (1 - fi) + g.D[i0 + 1, :, k0 + 1] * fi) * fk; j = np.nonzero(c < 0)[0]
+    if not len(j): return 0.0
+    j = j[-1]; return float(g.ys[j] + g.h * c[j] / (c[j] - c[j + 1]))
+
+
+def thin(P, F, N, B, FN):
+    """The grid cannot hold an edge thinner than itself, so the fins come out with fat rims. Pinch them toward their own middle plane.
+    Also says, for every vertex, how far it is from the outline (0 at the rim, 1 from two hundredths of a body length in, and 1 on the body) and whether that rim trails."""
+    P = P.copy(); s, ay, z = P[:, 0].copy(), np.abs(P[:, 1]), P[:, 2].copy(); sg = np.where(P[:, 1] < 0, -1.0, 1.0); edge, trail = np.ones(len(P)), np.zeros(len(P)); touched = np.zeros(len(P), bool)
+    a, zt, zb, zw, pt, pb = B.sec(np.clip(s, 0, B.s_end)); up = z >= zw; nz = np.where(up, (z - zw) / np.maximum(zt - zw, 1e-5), (zw - z) / np.maximum(zw - zb, 1e-5)); p_ = np.where(up, pt, pb)
+    off = ((np.abs(ay / a) ** p_ + np.maximum(nz, 0) ** p_) ** (1 / p_) - 1) * np.minimum(a, 0.5 * (zt - zb)); off = np.where(s > B.s_end - 0.012, np.maximum(off, 0.004 + (s - B.s_end) * 0.3), off)      # height above the bare body
+    for name, f in FN.items():
+        u, v, w = f.uvw(s, ay, z); sd, u0, v0, res = f.sd; smp = lambda a_, b_: ndi.map_coordinates(sd, [(b_ - v0) / res, (a_ - u0) / res], order=1, mode='nearest'); din = smp(u, v); poly = f.poly
+        on = (din > -0.004) & (np.abs(w) < 0.022) & (off > 0.0004) & (u > poly[:, 0].min() - 0.004) & (u < poly[:, 0].max() + 0.004) & (v > -0.004) & (v < f.vmax + 0.004) & (s > 0.24)
+        if name == 'caudal': on = (din > -0.004) & (np.abs(w) < 0.022) & (off > 0.0004) & (s > 0.80)
+        k = smooth(0.0004, 0.0075, off) * on; eps, e2 = 1.15 * H, 0.00035; core = f.hm * (1 - 0.55 * np.clip(v / f.vmax, 0, 1)) * (1 - np.exp(-np.maximum(din, 0) / f.ell)); r = 1 + ((e2 + core) / (eps + core) - 1) * k
+        d = (w * (r - 1))[:, None] * f.ew; d[:, 1] *= sg; P += d; h_ = 0.0015; back = -(smp(u + h_, v) - smp(u - h_, v)) / (2 * h_)
+        ed = 1 - k * (1 - np.clip(din / 0.020, 0, 1)); tr = smooth(0.15, 0.60, back) * k; edge = np.where(on, np.minimum(edge, ed), edge); trail = np.where(on, np.maximum(trail, tr), trail); touched |= on & (k > 0.02)
+    m = trimesh.Trimesh(P, F, process=False); vn = np.array(m.vertex_normals); vn *= np.sign((vn * N).sum(1).mean()); N = np.where(touched[:, None], vn, N); log('fins thinned', int(touched.sum()), 'vertices'); return P, N, edge, trail
+
+
 def shark():
     B = body(); FN = fins(B)
     g = Grid((-0.010, 1.016), 0.262, (-0.150, 0.188)); B.field(g); log('body loft', g.D.shape)
@@ -498,20 +530,20 @@ def shark():
     for f in FN.values(): f.add(g)
     log('fins')
 
-    # brow: a faint shelf over the eye so it sits in shade
-    ey = float(B.side(EYE[0], EYE[1])); sl, X, Y, Z = g.box((0.030, 0.012, 0.0), (0.075, 0.05, 0.035))
-    g.D[sl] -= (0.0010 * np.exp(-((X - 0.052) / 0.012) ** 2 - ((Z - EYE[1] - 0.0085) / 0.0040) ** 2)).astype(np.float32)
-    g.D[sl] += (0.0008 * np.exp(-((X - EYE[0]) / 0.0085) ** 2 - ((Z - EYE[1]) / 0.0070) ** 2) - 0.0007 * np.exp(-((np.sqrt((X - EYE[0]) ** 2 + (Z - EYE[1]) ** 2) - 0.0062) / 0.0012) ** 2)).astype(np.float32)
-    # nostrils: a slanted slit low on the side of the snout, with a small flap
-    sl, X, Y, Z = g.box((0.018, 0.005, -0.028), (0.044, 0.034, 0.006)); u = (X - 0.0300) + 0.35 * (Z + 0.0125); v = (Z + 0.0125) - 0.35 * (X - 0.0300)
-    g.D[sl] += (0.0052 * np.exp(-(u / 0.0013) ** 2 - np.abs(v / 0.0052) ** 3) - 0.0011 * np.exp(-((u + 0.0030) / 0.0022) ** 2 - np.abs(v / 0.0050) ** 2)).astype(np.float32) * smooth(0.008, 0.013, Y)
-    # gill slits: long, nearly upright, crowding together above the pectoral
-    sl, X, Y, Z = g.box((0.180, 0.012, -0.085), (0.300, 0.11, 0.075)); carve = np.zeros(np.broadcast_shapes(X.shape, Y.shape, Z.shape), np.float32)
-    for i, (s0, ztop) in enumerate(GILLS):
-        zlow = -0.0480 - 0.0020 * i; t = np.clip((Z - zlow) / (ztop - zlow), -0.3, 1.3); win = smooth(-0.02, 0.10, t) * smooth(1.02, 0.86, t)
-        sc = s0 + (0.0030 * (1 - i / 4) - 0.0065 * i / 4) * (1 - t) * 0.9 + 0.0045 * np.sin(np.pi * t) * (0.6 + 0.1 * i); dx = X - sc
-        carve += (win * (0.0056 * np.exp(-(dx / 0.0014) ** 2) * (dx > -0.0006) + 0.0056 * np.exp(-(dx / 0.0008) ** 2) * (dx <= -0.0006) - 0.0017 * np.exp(-((dx + 0.0055) / 0.0050) ** 2))).astype(np.float32)
+    # brow: a faint shelf over the eye so it sits in shade, and the shallow dish the eye lies in
+    ey = float(B.side(EYE[0], EYE[1])); sl, X, Y, Z = g.box((0.026, 0.012, -0.010), (0.080, 0.06, 0.038))
+    g.D[sl] -= (0.0009 * np.exp(-((X - 0.0515) / 0.0135) ** 2 - ((Z - EYE[1] - 0.0100) / 0.0048) ** 2)).astype(np.float32)
+    g.D[sl] += (0.0009 * np.exp(-((X - EYE[0]) / 0.0092) ** 2 - ((Z - EYE[1]) / 0.0080) ** 2)).astype(np.float32)
+    # nostrils: a dimple with a small flap in front of it. The slit in it is drawn in the shader
+    sl, X, Y, Z = g.box((0.018, 0.005, -0.030), (0.048, 0.036, 0.004)); u, v = (X - 0.0335) + 0.25 * (Z + 0.0130), Z + 0.0130
+    g.D[sl] += (0.0022 * np.exp(-(u / 0.0024) ** 2 - np.abs(v / 0.0058) ** 3) - 0.0009 * np.exp(-((u + 0.0046) / 0.0030) ** 2 - (v / 0.0056) ** 2)).astype(np.float32) * smooth(0.008, 0.013, Y)
+    # gills: five flaps lying one over the next like slates. Each swells a little toward its free edge, and the skin behind starts a step lower
+    sl, X, Y, Z = g.box((0.180, 0.012, -0.088), (0.310, 0.11, 0.075)); carve = np.zeros(np.broadcast_shapes(X.shape, Y.shape, Z.shape), np.float32)
+    for i in range(5):
+        sc, t = gill(i, Z); dx = X - sc; win = smooth(-0.04, 0.14, t) * smooth(1.05, 0.82, t)
+        carve += (win * (0.0024 / (1 + np.exp(-np.clip(dx / 0.0007, -30, 30))) * np.exp(-np.maximum(dx, 0) / 0.0070) - 0.0017 * np.exp(-((dx + 0.0050) / 0.0042) ** 2))).astype(np.float32)
     g.D[sl] += carve * smooth(0.015, 0.035, Y)
+    whole = g.D.copy()                                             # as she is with her mouth sewn shut: how deep a point lies in this tells lip from gum from throat
 
     # the mouth: a gap that follows the jaw outline, then the hollow behind the teeth
     sl, X, Y, Z = g.box((0.045, 0, -0.062), (0.165, 0.075, 0.012)); Xd, Yd, Zd = (v.astype(np.float64) for v in (X, Y, Z)); zo = zocc(Xd); bf = bones(Xd, Yd, Zd)
@@ -520,22 +552,28 @@ def shark():
     edge = wj - np.abs(Yd); roof = np.maximum(ellipsoid(Xd, Yd, Zd, (0.1080, 0, -0.0250), (0.0410, 0.0370, 0.0195)), np.maximum(zo - Zd - 0.001, 0.0095 - edge)); roof = np.maximum(roof, np.maximum(0.0034 - bf['upper'], 0.0036 - bf['cranium'])); roof = np.maximum(roof, 0.0036 - bf['hyomandibula'])
     floor = np.maximum(ellipsoid(Xd, Yd, Zd, (0.1080, 0, -0.0260), (0.0370, 0.0320, 0.0135)), np.maximum(Zd - zo - 0.001, 0.0100 - edge)); floor = np.maximum(floor, np.maximum(0.0034 - bf['lower'], 0.0040 - bf['hyoid']))
     hole = np.minimum(roof, floor); g.D[sl] = np.maximum(g.D[sl], -hole).astype(np.float32)
-    # eye socket
-    sl, X, Y, Z = g.box((EYE[0] - 0.012, 0.015, EYE[1] - 0.012), (EYE[0] + 0.012, 0.055, EYE[1] + 0.012)); er, ec = 0.0050, ey - 0.0033
-    g.D[sl] = np.maximum(g.D[sl], -(np.sqrt((X - EYE[0]) ** 2 + (Y - ec) ** 2 + (Z - EYE[1]) ** 2) - er - 0.0003)).astype(np.float32); log('head')
+    log('head')
 
     # how much cartilage would break the skin (should be none)
     sl, X, Y, Z = g.box((0.0, 0, -0.065), (0.145, 0.07, 0.04)); b2 = bones(X.astype(np.float64), Y.astype(np.float64), Z.astype(np.float64)); print('cartilage outside skin, voxels:', {k: int(((v < 0) & (g.D[sl] > 0.0004)).sum()) for k, v in b2.items()})
 
-    P, F, N, occ, vol = mesh_from(g, 230000); s, y, z = P.T; ay = np.abs(y); zo = zocc(s); wj = np.where(s < 0.1255, jaw_w(s), 0.0525)
-    below = z < zo; back = smooth(0.168, 0.112, s); ramp = np.clip((s - MC) * 0.9, 0.0004, 0.03)
-    wl = np.where(s < MC, below * 1.0, smooth(ramp, -ramp, z - (zo - 0.35 * np.clip(s - MC, 0, 1)))) * back * (s > MF - 0.0035) * smooth(0.012, 0.003, ay - wj); wl *= np.where((s < MC) & (ay > wj + 0.0035), 0, 1)
-    wu = np.where(below, 0, 1) * smooth(0.0145, 0.0050, bones(s, y, z)['upper']) * smooth(0.130, 0.100, s) * smooth(0.0160, 0.0070, z - zo) * (s > 0.054)
-    inmouth = (ay < wj - 0.0012) & (np.abs(z - zo) < 0.022) & (s < 0.150) & (s > MF - 0.0015) & (occ < 0.62); gum = inmouth & (np.abs(z - zo) < 0.0060) & (ay > wj - 0.0095)
-    C = np.stack([wl, np.where(gum, 0.35, np.where(inmouth, 0.2, 0.0)), occ, wu], 1); parts = [(P, F, N, C)]
-    for side in (1, -1):
-        e = trimesh.creation.icosphere(subdivisions=4); V = e.vertices * er * np.array([1, 1, 1]) + np.array([EYE[0], side * ec, EYE[1]]); c = np.zeros((len(V), 4)); c[:, 1] = 1; c[:, 2] = np.clip((e.vertices[:, 1] * side + 1) / 2, 0, 1); parts.append((V, np.array(e.faces), np.array(e.vertices), c))
-    write('shark', parts)
+    P, F, N, occ, vol = mesh_from(g, TRIS); P, N, edge, trail = thin(P, F, N, B, FN); s, y, z = P.T; ay = np.abs(y); zo = zocc(s); wj = np.where(s < 0.1255, jaw_w(s), 0.0525)
+    # how the skin follows the jaws. The lips meet in a web of skin at the corner of the mouth, so near it they lag behind the jaw; deeper flesh goes with it all the way
+    deep = -ndi.map_coordinates(whole, [(s - g.xs[0]) / g.h, ay / g.h, (z - g.zs[0]) / g.h], order=1, mode='nearest'); mouth = np.clip(deep / 0.014, 0, 1) * smooth(0.158, 0.150, s) * (s > MF - 0.0045) * 0.85
+    below = z < zo; dz = zo - z; back = smooth(0.168, 0.112, s); c = smooth(MC + 0.005, MC - 0.026, s)
+    wl = np.where(s < MC, below * (c + (1 - c) * smooth(0.0010, 0.0170, dz)), smooth(0.0010, 0.0170 + 0.9 * np.clip(s - MC, 0, 1), dz)) * back * (s > MF - 0.0035) * (1 - smooth(0.0015, 0.0060, ay - wj) * smooth(0.090, 0.079, s)) * smooth(0.024, 0.012, ay - wj)      # ahead of the cheeks, whatever lies outside the lower jaw is snout and stays put
+    wu = np.where(below, 0, 1) * smooth(0.0145, 0.0050, bones(s, y, z)['upper']) * smooth(0.130, 0.094, s) * smooth(0.0160, 0.0070, z - zo) * (s > 0.054) * (0.46 + 0.54 * smooth(0.0004, 0.0024, deep))      # the lip slides back over the gums as the upper jaw swings out
+    fin = s > 0.200; C = np.stack([np.where(fin, trail, wl), mouth, occ, np.where(fin, edge, wu)], 1); parts = [(P, F, N, C)]      # r, a: jaw weights on the head; behind the gills, trailing edge and distance from a fin's outline
+    # the eyes: caps lying on the skin, a little proud of it. r, a: place across the cap
+    skin_y = lambda s_, z_: np.array([outer(g, a_, b_) for a_, b_ in zip(np.ravel(s_), np.ravel(z_))]).reshape(np.shape(s_)); e_ = 0.002
+    ns = np.array([-(skin_y([EYE[0] + e_], [EYE[1]]) - skin_y([EYE[0] - e_], [EYE[1]]))[0] / (2 * e_), 1.0, -(skin_y([EYE[0]], [EYE[1] + e_]) - skin_y([EYE[0]], [EYE[1] - e_]))[0] / (2 * e_)]); ns /= np.linalg.norm(ns)
+    e1 = np.array([1.0, 0, 0]) - ns[0] * ns; e1 /= np.linalg.norm(e1); e2 = np.cross(ns, e1); e2 *= np.sign(e2[2]); nr, na = 13, 56; an = np.arange(na) * 2 * np.pi / na
+    U = np.concatenate([[[0, 0]]] + [np.stack([np.cos(an), np.sin(an)], 1) * (i / nr) for i in range(1, nr + 1)]); Q = U[:, :1] * EYE_R * e1 + U[:, 1:] * EYE_R * e2 + np.array([EYE[0], 0, EYE[1]]); Q[:, 1] = skin_y(Q[:, 0], Q[:, 2]); r2 = (U ** 2).sum(1); V0 = Q + ns * ((0.0015 * np.clip(1 - r2, 0, 1) ** 1.5 - 0.00025)[:, None]); N0 = np.stack([-(skin_y(Q[:, 0] + e_, Q[:, 2]) - skin_y(Q[:, 0] - e_, Q[:, 2])) / (2 * e_), np.ones(len(Q)), -(skin_y(Q[:, 0], Q[:, 2] + e_) - skin_y(Q[:, 0], Q[:, 2] - e_)) / (2 * e_)], 1); N0 /= np.linalg.norm(N0, axis=1, keepdims=True)
+    T = np.array([(0, 1 + j, 1 + (j + 1) % na) for j in range(na)] + [t for i in range(nr - 1) for j in range(na) for t in ((1 + i * na + j, 1 + (i + 1) * na + j, 1 + i * na + (j + 1) % na), (1 + i * na + (j + 1) % na, 1 + (i + 1) * na + j, 1 + (i + 1) * na + (j + 1) % na))])
+    if (np.cross(V0[T[0, 1]] - V0[T[0, 0]], V0[T[0, 2]] - V0[T[0, 0]]) @ ns) < 0: T = T[:, ::-1]
+    for side in (1, -1): m_ = np.array([1, side, 1]); parts.append((V0 * m_, T if side > 0 else T[:, ::-1], N0 * m_, np.stack([0.5 + 0.5 * U[:, 0], np.ones(len(U)), np.ones(len(U)), 0.5 + 0.5 * U[:, 1]], 1)))
+    er, ec = 0.0052, float(skin_y([EYE[0]], [EYE[1]])[0]) - 0.0036; print('eye faces', ns.round(3))
+    write('shark', parts, 16)
 
     tt = teeth(); write('teeth', tt)
     hb = ((0.002, 0.146), 0.060, (-0.062, 0.034)); sk = []

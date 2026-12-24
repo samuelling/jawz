@@ -27,7 +27,7 @@ export function makeJaws(meta, P) {
   const out = { L: [1, 0, 0, 0], U: [1, 0, 0, 0], H: [1, 0, 0, 0], hyo: [1, 0, 0, 0], hyd: [1, 0, 0, 0], ang: [0, 0, 0], gape: 0, lift: 0, protrude: 0, strain: 0, phase: -1 };
   // u runs 0 to 1 through one bite; rest is the slightly open cruising mouth
   // lower jaw: a flap in water, turned by an opener and the closing muscle
-  const A = meta.adductor, REST = rad(2.5), lf = fibreLengthFit(meta, P);
+  const A = meta.adductor, REST = rad(8), lf = fibreLengthFit(meta, P);
   const dyn = { th: REST, om: 0, aO: 0, aC: 0, tOpen: null, tClose: null, t0: null, t1: null, force: 0 };
   const inertia = TL => (8.15e-5 + 2.1e-4) * TL ** 5, dragK = TL => 1.57e-4 * TL ** 5;
   const closer = (TL, om) => { const F0 = 2 * (A.volume / lf) * P.muscleStress * 1000 * TL * TL, v = -om * A.armIn * TL, vmax = P.fibreSpeed * lf * TL, x = v / vmax;
