@@ -101,16 +101,16 @@ bank and trim with the pectoral fins, and keep them just short of stalling. For 
 surface beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the
 time she could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then
 and feel the water she shoves ahead of her; one that notices in time jinks. Their loops keep to deep water, and she leaves alone what swims over
-the reef, where she could not come up from the dark. In two hours of simulated hunting in calm water, with the reef in the tank, she struck 97
-times and caught 42 (43%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
+the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 175
+times and caught 85 (49%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
 that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
 no other knowledge of where the source is. She turns to the side that smells it first if the other follows within about half a second, swims up the
 current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks, mostly
-smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 18 of 20 tries, in 1 of 20 with her
-lateral line switched off, and in 19 of 20 with one nostril plugged.
+smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 19 of 20 tries, in 2 of 20 with her
+lateral line switched off, and in 15 of 20 with one nostril plugged.
 
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
 oscillator, so waves have the right speed, bounce off the glass, and drive the right flow underneath. Tilting
@@ -153,7 +153,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 - The reef's numbers are rough figures for such animals, set so that it thins and thickens over weeks. Strawberry anemones are drawn several times life size.
 - Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
-- She strikes at a flatter angle than tagged sharks do: about 54 degrees on average against about 75. Told simply to leap, she goes up at 76.
+- She strikes at a flatter angle than tagged sharks do: about 52 degrees on average against about 75. Told simply to leap, she goes up at 76.
 - Her head sways about three times too far as she swims.
 - The surface is linear: crests do not curl or break. Spray and foam are drawn where they would. A shove hard enough to
   send water over the rim is well past where linear waves are accurate.
