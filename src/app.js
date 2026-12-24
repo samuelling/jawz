@@ -245,21 +245,22 @@ try {
 } catch (e) { window.fail = String(e.message || e); console.error(e); $('#wt').textContent = `The tank would not start. ${window.fail.split('\n')[0]} Try a recent Chrome, Safari or Firefox on a computer with a graphics card.`; document.body.classList.remove('on'); }
 // Keep it smooth. Each rung of the ladder costs less than the one above. Frame times are judged forty at a time with the worst
 // tenth left out, so one hiccup changes nothing, and a rung that proved too much is tried again later, after longer each time.
-const LADDER = low ? [[1.25, 1], [1.05, 1], [0.9, 2], [0.75, 2], [0.62, 2]] : [[1.5, 0], [1.3, 0], [1.15, 0], [1, 1], [0.88, 1], [0.76, 2], [0.64, 2]];
-let rung = low ? 1 : 2, prev = rung, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45, slow = 0;
+// A phone saving its battery shows thirty frames a second whatever is drawn, and one that cannot keep up with sixty gets an even thirty, with a finer picture.
+const LADDER = low ? [[1.35, 1], [1.2, 1], [1.05, 1], [0.9, 2], [0.75, 2], [0.62, 2]] : [[1.5, 0], [1.3, 0], [1.15, 0], [1, 1], [0.88, 1], [0.76, 2], [0.64, 2]];
+let rung = 2, prev = rung, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45, slow = 0, every = 1, base_ = 1, odd = 0;
 // the next rung that makes a difference: on a screen with one dot to the pixel, the finest few all draw the same picture
 const rungTo = d => { const v = k => Math.min(devicePixelRatio || 1, LADDER[k][0]) * 10 + LADDER[k][1]; let k = rung + d; while (LADDER[k] && v(k) === v(rung)) k += d; return LADDER[k] ? k : rung; };
 const go = k => { rung = k; scale = LADDER[k][0]; view.lite = LADDER[k][1]; bin = []; good = bad = 0; rest = 12; };
 function tune(ms) {
   if (ms > 400) { bin = []; rest = 20; return; } if (rest-- > 0) return; bin.push(ms); if (bin.length < 40) return;
-  const s = bin.sort((a, b) => a - b).slice(0, 36), m = s.reduce((a, b) => a + b, 0) / 36; bin = []; trial = Math.max(0, trial - 1);
-  // a coarser picture that is no faster means the machine is busy with something else: take the resolution back and wait a while
-  if (slow) { const same = m > slow * 0.93 && m > 19.6; slow = 0; if (same) { go(prev); rest = 900; return; } }
-  if (m > 19.6) { good = 0; bad += m > 27 ? 2 : 1; const k = rungTo(1); if (bad > 1 && k !== rung) { if (trial) need = Math.min(24, need * 2); prev = rung; go(k); slow = m; } }
-  else { bad = 0; const k = rungTo(-1); if (m < 17.6 && k !== rung && ++good >= need) { go(k); trial = 6; } }
+  const s = bin.sort((a, b) => a - b).slice(0, 36), n = Math.max(every, base_), m = s.reduce((a, b) => a + b, 0) / 36 / n; bin = []; trial = Math.max(0, trial - 1);
+  // a coarser picture that is no faster means the machine is busy with something else, or shows no more than thirty: take the resolution back and wait a while
+  if (slow) { const same = m > slow * 0.93 && m > 19.6; slow = 0; if (same) { if (low && Math.abs(m * n - 33.4) < 1.6 && s[35] - s[0] < 6) base_ = 2; go(prev); rest = base_ > 1 ? 60 : 900; return; } }
+  if (m > 19.6) { good = 0; bad += m > 27 ? 2 : 1; const k = rungTo(1); if (bad > 1 && k !== rung) { if (trial) need = Math.min(24, need * 2); prev = rung; go(k); slow = m; } else if (bad > 1 && low && n === 1) { every = 2; go(2); } }
+  else { bad = 0; const k = rungTo(-1); if (m < 17.6 && k !== rung && ++good >= need) { go(k); trial = 6; } if (base_ > 1 && m * n < 24) base_ = 1; }
 }
 // screens faster than about 90 a second get every other frame, evenly, instead of an uneven mix
-if (!test && window.ready) { go(rung); rest = 60; const loop = t => { requestAnimationFrame(loop); const ms = t - last || 16; if (ms < 10.5) return; last = t; tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); }; requestAnimationFrame(loop); }
+if (!test && window.ready) { go(rung); rest = 60; const loop = t => { requestAnimationFrame(loop); if (every > 1 && (odd ^= 1)) return; const ms = t - last || 16; if (ms < 10.5) return; last = t; tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); }; requestAnimationFrame(loop); }
 // on the Home Screen, and without a connection: once the tank is running, have the browser keep every file it took
 if (!test && window.ready && 'serviceWorker' in navigator && /^http/.test(location.protocol) && window.top === window) setTimeout(async () => { try { await navigator.serviceWorker.register('./sw.js'); const r = await navigator.serviceWorker.ready, base_ = new URL('./', location.href).href, L = performance.getEntriesByType('resource').map(q => q.name.split('#')[0]).filter(q => q.startsWith(base_) && !/\/(sw\.js|v06\/)/.test(q)); r.active.postMessage({ keep: [...new Set([base_, ...L, ...['app.webmanifest', 'assets/icon-180.png', 'assets/icon-192.png'].map(q => base_ + q)])] }); } catch { /* the page works without it */ } }, 4000);
-api.glide = glide; api.scale = () => [scale, rung, need]; if (test) api.run3 = s => { for (let t = 0; t < s; t += 1 / 30) { glide(1 / 30); frame(1 / 30); life.drift(1 / 30, sim.sl.amp, look.night); } }; if (test) api.run2 = s => { for (let t = 0; t < s; t += 1 / 60) { glide(1 / 60); frame(1 / 60); } };
+api.glide = glide; api.scale = () => [scale, rung, need, every, base_]; if (test) api.run3 = s => { for (let t = 0; t < s; t += 1 / 30) { glide(1 / 30); frame(1 / 30); life.drift(1 / 30, sim.sl.amp, look.night); } }; if (test) api.run2 = s => { for (let t = 0; t < s; t += 1 / 60) { glide(1 / 60); frame(1 / 60); } };

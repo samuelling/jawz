@@ -73,12 +73,14 @@ export class Lives {
     const E = this.E, S = E.sim, r = this.r, L = E.swim; dt *= Math.min(2.5, k); this.t += dt; this.cur = S.water(this.c[0] + 2, this.c[1] + 3, this.c[2], this.cu_ ??= [0, 0, 0]).slice(); const m = this.mean ??= [0.05, 0, 0.02]; for (const i of [0, 2]) m[i] += (this.cur[i] - m[i]) * Math.min(1, dt * 0.25); this.cur = [m[0] + 0.02, 0, m[2] + 0.01]; this.night = (E.dark ?? 0) > 0.55; let male = null, big = -1; for (const q of L) { if (q.act === undefined) this.born(q); q.L = this.long(q); if (q.k === 'gar') q.kin = q.size < 0.62 ? 'kid' : 'gar'; if (q.k === 'head' && q.size + q.seed * 0.01 > big) { big = q.size + q.seed * 0.01; male = q; } } for (const q of L) if (q.k === 'head') q.kin = q === male ? 'head' : 'hen'; this.male = male;
     this.drift(dt); if ((this.look = (this.look ?? 0) - dt) < 0) { this.look = 0.2; this.watch(); }
     const she = S.st.p, sv = S.st.v, U = S.st.U, TL = S.P.TL, fear = S.shown !== false && !S.n.dead;
-    for (const q of L) {
+    // on a phone, those too far from the eye to tell are moved every other frame, by twice as much
+    const all = dt, I = this.eye; this.odd = !this.odd; let turn = this.odd; for (const q of L) {
+      if (this.thrift && !(q.dread > 0) && !(I && hyp(q.p[0] - I[0], q.p[1] - I[1], q.p[2] - I[2]) < 9)) { turn = !turn; if (turn) { q.late = (q.late || 0) + all; continue; } } dt = all + (q.late || 0); q.late = 0;
       q.ph += dt; q.t -= dt; const p = q.p, dx = p[0] - she[0], dy = p[1] - she[1], dz = p[2] - she[2], ds = hyp(dx, dy, dz) - TL * 0.42, toward = -(dx * sv[0] + dy * sv[1] + dz * sv[2]) < 0, reach = (0.9 + 0.95 * U + 0.45 * TL) * (1.25 - 0.5 * q.bold) * (toward ? 1 : 0.6); q.dread = fear ? clamp(1 - ds / reach, 0, 1) : 0;
       if (q.dread > 0 && q.act !== 'hide' && !q.under) { this.set(q, 'hide', 0); q.fl = q.food = null; if (q.k !== 'gar' && q.k !== 'goby') q.den = this.pick(this.dens, p, 3); q.away = nrm([dx, Math.abs(dy) * 0.2, dz]); }
       if (q.k === 'goby') this.goby(q, dt, ds); else if (q.act === 'hide') this.hide(q, dt, ds, reach); else if (q.act === 'flee') { if (q.t < 0) this.set(q, 'idle', 0.3); this.swim(q, q.g, 1.7, dt); } else if (this.night && q.k !== 'bass') this.bed(q, dt); else if (q.under) this.rise(q, dt); else if (!this.meal(q, dt)) this[q.kin === 'kid' ? 'kid' : q.kin === 'hen' ? 'head' : q.kin](q, dt); this.pose(q, dt);
     }
-    this.apart(dt); if (this.news.length > 20) this.news.splice(0, 10);
+    dt = all; this.apart(dt); if (this.news.length > 20) this.news.splice(0, 10);
   }
   // nobody swims through anybody
   apart(dt) { const L = this.E.swim, n = L.length, X = this.srt ??= []; X.length = 0; for (const q of L) if (q.k !== 'goby' && !q.under) X.push(q); X.sort((a, b) => a.p[0] - b.p[0]); for (let i = 0; i < X.length; i++) { const a = X[i]; for (let j = i + 1; j < X.length; j++) { const b = X[j], m = 0.30 * (a.L + b.L) + 0.02, dx = b.p[0] - a.p[0]; if (dx > m) break; const dy = b.p[1] - a.p[1], dz = b.p[2] - a.p[2], d = hyp(dx, dy, dz); if (d > m || d < 1e-5) continue; const w = b.L * b.L / (a.L * a.L + b.L * b.L), k = (m - d) / d * Math.min(1, dt * 6); a.p[0] -= dx * k * w; a.p[1] -= dy * k * w; a.p[2] -= dz * k * w; b.p[0] += dx * k * (1 - w); b.p[1] += dy * k * (1 - w); b.p[2] += dz * k * (1 - w); } } }
