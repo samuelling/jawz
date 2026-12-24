@@ -24,7 +24,7 @@ export function makeJaws(meta, P) {
   const L0 = Math.hypot(E[0] - S0[0], E[1] - S0[1]);
   const rot = (p, c, a) => { const dx = p[0] - c[0], dy = p[1] - c[1], cs = Math.cos(a), sn = Math.sin(a); return [c[0] + cs * dx - sn * dy, c[1] + sn * dx + cs * dy]; };
   const about = (a, from, to) => { const cs = Math.cos(a), sn = Math.sin(a); return [cs, sn, to[0] - (cs * from[0] - sn * from[1]), to[1] - (sn * from[0] + cs * from[1])]; };
-  const out = { L: [1, 0, 0, 0], U: [1, 0, 0, 0], H: [1, 0, 0, 0], hyo: [1, 0, 0, 0], hyd: [1, 0, 0, 0], ang: [0, 0, 0], gape: 0, lift: 0, protrude: 0, strain: 0, phase: -1 };
+  const out = { L: [1, 0, 0, 0], U: [1, 0, 0, 0], H: [1, 0, 0, 0], hyo: [1, 0, 0, 0], hyd: [1, 0, 0, 0], ang: [0, 0, 0], gape: 0, lift: 0, protrude: 0, strain: 0, phase: -1, k: 1 };
   // u runs 0 to 1 through one bite; rest is the slightly open cruising mouth
   // lower jaw: a flap in water, turned by an opener and the closing muscle
   const A = meta.adductor, REST = rad(8), lf = fibreLengthFit(meta, P);
@@ -62,7 +62,7 @@ export function makeJaws(meta, P) {
     return out.set(u);
   };
   out.set = u => {
-    const B = BITE_U, lift = rad(P.snoutLift) * (ss(B.lift[0], B.lift[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u));
+    const B = BITE_U, lift = rad(P.snoutLift) * out.k * (ss(B.lift[0], B.lift[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u));
     const drop = dyn.th;
     const pro = ss(B.protrude[0], B.protrude[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u);       // retracts as the snout drops
     // swing the suspension forward and tip the upper jaw, as far as the ligament allows

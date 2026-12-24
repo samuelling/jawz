@@ -4,15 +4,18 @@ import { A, H, RIM } from './sim.js';
 import { DIM } from './dim.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, NW = 1.333;
 export class Camera {
-  constructor() { this.az = 0.72; this.el = 0.07; this.dist = 260; this.want = { az: 0.72, el: 0.07, dist: 260 }; this.tgt = [0, TANK_Y - H * 0.28, 0]; this.sh = null; this.pos = [0, 0, 0]; this.right = [1, 0, 0]; this.up = [0, 1, 0]; this.fwd = [0, 0, -1]; this.fov = 0.6; this.k = 1; this.wasIn = false; this.follow = 0; this.shake = 0; this.aspect = 1.6; this.chase = 0; this.shift = [0, 0]; this.off = [0, 0]; this.inK = 0; this.lift = 0; this.liftTo = 0; this.duck = 0; this.focus = null; }
+  constructor() { this.az = 0.72; this.el = 0.07; this.dist = 260; this.want = { az: 0.72, el: 0.07, dist: 260 }; this.tgt = [0, TANK_Y - H * 0.28, 0]; this.sh = null; this.pos = [0, 0, 0]; this.right = [1, 0, 0]; this.up = [0, 1, 0]; this.fwd = [0, 0, -1]; this.fov = 0.6; this.k = 1; this.wasIn = false; this.follow = 0; this.shake = 0; this.aspect = 1.6; this.chase = 0; this.shift = [0, 0]; this.off = [0, 0]; this.inK = 0; this.lift = 0; this.liftTo = 0; this.duck = 0; this.focus = null; this.hers = 0; this.least = 1.6; }
   spin(dx, dy) { this.want.az -= dx; this.want.el = clamp(this.want.el + dy, -1.2, 1.45); this.auto = 0; this.hand?.(); }
-  zoom(f) { this.want.dist = clamp(this.want.dist * f, 1.6, 480); this.auto = 0; this.hand?.(); }
+  zoom(f) { this.want.dist = clamp(this.want.dist * f, this.least, 480); this.auto = 0; this.hand?.(); }
   // jump there at once, as a film cuts from one camera to another
   cut(o) { this.go(o); for (const k of ['az', 'el', 'dist']) if (o[k] !== undefined) this[k] = o[k]; this.sh = null; this.fresh = true; }
   go(o) { Object.assign(this.want, o); if (o.az !== undefined) { const d = o.az - this.az; this.az += Math.round(d / 6.28318) * 6.28318; } }
   step(dt, sim, under) {
     const w = this.want, k = 1 - Math.exp(-dt * (this.slow || 6.5)); if (this.auto) w.az += this.auto * dt; this.az += (w.az - this.az) * k; this.el += (w.el - this.el) * k; this.dist *= Math.pow(w.dist / this.dist, k);
-    const T = sim.tank, p = this.focus ?? sim.st.p, q = mulR(T.R, p).map((v, i) => v + T.p[i]); if (!this.sh) this.sh = [...q]; const ks = 1 - Math.exp(-dt * 7); for (let i = 0; i < 3; i++) this.sh[i] += (q[i] - this.sh[i]) * ks;
+    // From close by, the eye goes round her the long way, never through her: from ahead it looks at her head, from beside her at her
+    // middle, from behind at her tail
+    const T = sim.tank, TL = sim.P.TL, hers = this.focus ? this.hers : 1; let p = this.focus ?? sim.st.p, lead = 0; this.least = hers > 0.5 ? 0.26 * TL : 0.5; { const n = hers * (1 - ss(0.7 * TL, 1.6 * TL, this.dist)); if (n > 0) { lead = n * sim.rate / 7; const f = mulR(T.R, sim.st.f), c = Math.cos(this.el), k = Math.sin(this.az) * c * f[0] + Math.sin(this.el) * f[1] + Math.cos(this.az) * c * f[2], s = k > 0 ? 0.42 - 0.32 * ss(0, 0.62, k) : 0.42 + 0.36 * ss(0, 0.8, -k), P = sim.sp.p, i = s * 44, j = Math.floor(i) * 3, t = i - Math.floor(i); p = [0, 1, 2].map(a => p[a] + (P[j + a] + (P[j + 3 + a] - P[j + a]) * t - p[a]) * n); } }
+    const V = sim.st.v, q = mulR(T.R, lead ? p.map((x, i) => x + V[i] * lead) : p).map((v, i) => v + T.p[i]); if (!this.sh) this.sh = [...q]; const ks = 1 - Math.exp(-dt * 7); for (let i = 0; i < 3; i++) this.sh[i] += (q[i] - this.sh[i]) * ks;
     if (this.chase) { const f = mulR(T.R, sim.st.f), a = Math.atan2(-f[0], -f[2]), d = Math.atan2(Math.sin(a - this.az), Math.cos(a - this.az)); w.az = this.az + d * Math.min(1, dt * 1.7 * this.chase) / Math.max(k, 1e-3) * 1; const e = 0.16 - Math.asin(clamp(f[1], -1, 1)) * 0.45; w.el += (e - w.el) * Math.min(1, dt * 1.2); }
     this.lift += (this.liftTo - this.lift) * (1 - Math.exp(-dt * 2.2)); const near = 1 - ss(30, 130, this.dist), c = [T.p[0] * 0.6, TANK_Y - H * (0.28 + 0.10 * ss(150, 350, this.dist)) + this.lift, T.p[2] * 0.6]; for (let i = 0; i < 3; i++) this.tgt[i] = c[i] + (this.sh[i] - c[i]) * near;
     // over the rock instead of into it: the least extra height from which the view is clear, eased
