@@ -4,7 +4,7 @@ from playwright.async_api import async_playwright
 out, shots = sys.argv[1], json.loads(sys.argv[2]); W, H = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (800, 480); cols = int(sys.argv[5]) if len(sys.argv) > 5 else 2
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]); pg = await b.new_page(viewport={"width": W, "height": H}); errs = []
+        phone = '--phone' in sys.argv; b = await (p.webkit.launch() if '--webkit' in sys.argv else p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])); pg = await b.new_page(viewport={"width": W, "height": H}, **(dict(is_mobile=True, has_touch=True, device_scale_factor=1) if phone else {})); errs = []
         pg.on("console", lambda e: errs.append(e.text[:1500]) if e.type in ("error", "warning") else None); pg.on("pageerror", lambda e: errs.append("PE " + str(e)[:1500]))
         await pg.goto("http://localhost:8770/index.html?test=1&plank=256" + ('' if '--rough' in sys.argv else '&calm=1') + ('&pet=1' if '--pet' in sys.argv else ''))
         try: await pg.wait_for_function("window.ready===true||window.fail", timeout=120000)

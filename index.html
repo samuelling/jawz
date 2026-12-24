@@ -6,6 +6,14 @@
 <meta name="description" content="Name a newborn white shark and look after her in a glass cube of sea water 100 meters wide. Feed her, give her things to do, teach her to ring for fish, and she grows while you are away. Or open the simulator and watch a grown one hunt.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1114">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JAWZ">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./assets/icon-180.png">
+<link rel="icon" type="image/png" href="./assets/icon-192.png">
 <style>
 @font-face{font-family:Archivo;src:url(./assets/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 @font-face{font-family:Mega;src:url(./assets/mega.woff2) format("woff2");font-display:block}
@@ -103,7 +111,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:24px;background:var(--coat
 #hint.done{opacity:0}
 
 #eye{right:var(--gap);top:var(--gap);display:flex;gap:18px;font-size:15px;line-height:1.45}
-#rest{display:contents}#slow{order:1}#snd{order:2}#pic{order:3}#hide{order:4}#more{display:none}
+#rest{display:contents}#more{display:none}#what{font-weight:650}
 #eye button{text-shadow:0 1px 8px rgba(5,14,20,.8);opacity:.9;padding:4px 0}#eye button:hover{opacity:1}#eye button[aria-pressed=true]{box-shadow:0 2px 0 var(--coat);opacity:1}
 body.bare #eye button:not(#hide){display:none}body.bare #eye{opacity:.4}
 
@@ -132,7 +140,7 @@ body.on #mark{opacity:0}body.on #mark.show{opacity:.95}
 
 /* on the first pages only: whose production this is */
 #mega{display:none;z-index:3;right:var(--gap);bottom:calc(var(--gap) - 1px);padding:8px 0 6px;color:var(--paper);text-decoration:none;font-weight:600;font-size:14px;line-height:1;text-shadow:0 0 14px #000;white-space:nowrap}
-body:not(.on) #mega,body[data-sec=adopt] #mega,body[data-sec=care] #mega,body[data-sec=shark] #mega{display:block}
+body:not(.on) #mega,body[data-sec=adopt] #mega,body[data-sec=feed] #mega,body[data-sec=shark] #mega{display:block}
 #mega b{font:400 25px/1 Mega,'Arial Black',Impact,sans-serif;letter-spacing:-.01em;margin:0 3px 0 4px;color:#ecebe5;text-shadow:1.6px 1.2px 0 #f2369b;vertical-align:-3px}
 #mega i{font:600 .6em/1 Zine,Archivo,system-ui;letter-spacing:-.04em;vertical-align:.62em;margin-left:.08em;color:#7db0ff;text-shadow:1.2px .9px 0 #f2369b}
 #mega:hover b{text-shadow:-1.6px 1.2px 0 #f2369b}
@@ -144,29 +152,81 @@ body:not(.on) #mega,body[data-sec=adopt] #mega,body[data-sec=care] #mega,body[da
 @media (max-height:790px) and (min-width:761px){#label{padding:13px 18px 12px}#label h1{font-size:26px;margin-bottom:5px}#label p.id br{display:none}#who::after{content:", "}#label .live{margin-top:4px}#gauges{gap:2px;margin-top:6px}.head{padding-top:9px;padding-bottom:9px}#say{margin-bottom:11px}#body{padding-bottom:15px}#label #ask{font-size:16px;margin-bottom:9px}}
 @media (max-height:660px) and (min-width:761px){#mode{top:calc(var(--gap) - 14px)}#dock{top:calc(var(--gap) + 31px);max-height:calc(100dvh - var(--gap) - 41px)}#label .live{min-height:0}.head{padding-top:7px;padding-bottom:7px}.head b{font-size:15px}}
 
-/* a phone on its side: the sections are tabs across the top of the column */
-@media (max-height:480px) and (min-width:761px){#label{padding:9px 18px 9px}#label h1{font-size:22px;margin-bottom:2px}#label p.id,#gauges{display:none}#label .live{margin:0}body[data-sec=adopt] #label p.id{display:block}#panel{flex-flow:row wrap;overflow:auto}.sec,.sec.open{display:contents}.head{order:1;flex:1 1 auto;width:auto;justify-content:center;padding:9px 5px 8px}.head span{display:none}.sec.open .head{box-shadow:inset 0 -3px 0 var(--coat)}.sec.open .head b{font-stretch:108%}#body{order:2;flex:0 0 100%;padding-top:11px;overflow:visible}#body.cut{-webkit-mask-image:none;mask-image:none}#name{font-size:24px;margin-bottom:6px}}
+/* a small tag that names whatever was clicked, and swims along with it */
+#tag{left:0;top:0;max-width:230px;padding:7px 11px 7px;background:var(--glass);font-size:13.5px;line-height:1.3;opacity:0;pointer-events:none;box-shadow:inset 3px 0 0 var(--coat);transition:opacity .25s;will-change:transform}
+#tag b{display:block;font-size:14.5px;font-weight:700}
+body.on #tag.show{opacity:1;pointer-events:auto;cursor:pointer}body.on #tag:not(.show){opacity:0}
+/* what all this is */
+#about{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(4,14,22,.55);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#about.open{opacity:1;visibility:visible}
+#about>div{width:min(640px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 48px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--paper);color:var(--ink);padding:30px 34px 30px;box-shadow:0 18px 60px rgba(0,0,0,.45);position:relative}
+#about h2{font-size:30px;line-height:1.05;font-stretch:122%;font-weight:800;letter-spacing:-.01em;margin:0 60px 12px 0}
+#about h3{font-size:16.5px;font-stretch:112%;font-weight:750;margin:22px 0 4px}
+#about p{margin:0 0 9px;font-size:15.5px;line-height:1.5}#about p.big{font-size:18px;line-height:1.42;font-weight:500}
+#about ul{margin:4px 0 0;padding:0;list-style:none}#about li{padding:8px 0;border-top:1px solid #d6dcdb;font-size:15px;line-height:1.42}#about li b{font-weight:700}
+#about a{color:var(--deep)}#about .x{position:sticky;float:right;top:0;font-weight:650;font-size:15px;padding:6px 0 6px 14px;background:var(--paper)}
+#about .go{margin:20px 0 0;background:var(--ink);color:var(--paper);padding:12px 18px 11px}#about .go:hover{background:#24333a}
 
-/* a phone: the four sections are tabs under the thumb, and the open one stands on them */
-@media (max-width:760px){
-  #mode{left:14px;top:calc(7px + env(safe-area-inset-top));gap:15px}#mode button{font-size:18px}
-  #eye{top:calc(9px + env(safe-area-inset-top));right:12px;gap:14px;font-size:14.5px}#eye button{padding:6px 0}#more{display:block;order:9;width:30px;text-align:right}
-  #rest{display:none;position:absolute;right:0;top:36px;flex-direction:column;align-items:stretch;background:rgba(8,27,41,.92);padding:4px 0}#eye.more #rest{display:flex}#rest button{padding:11px 18px;text-align:left;white-space:nowrap;opacity:1}#rest button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--coat)}body.bare #rest{display:flex;position:static;background:none;padding:0}
-  #dock{display:contents}
-  #label{position:fixed;z-index:2;left:14px;top:calc(48px + env(safe-area-inset-top));width:min(244px,63vw);padding:10px 12px 10px;box-shadow:0 8px 24px rgba(0,0,0,.3)}#label h1{font-size:21px;margin:0 0 3px}#label p{font-size:12.5px;line-height:1.36}#label p.id{display:none}#label .live{margin-top:0;min-height:2.72em}
-  #gauges{gap:3px;margin-top:5px}#gauges div{grid-template-columns:41px 1fr 96px;gap:7px;font-size:12px}.bar{height:4px}
-  body[data-sec=adopt] #label{width:auto;right:14px;padding:13px 15px 13px}body[data-sec=adopt] #label p.id{display:block}#label #ask{font-size:16px;margin-bottom:9px}#name{font-size:25px;margin-bottom:9px}
-  #panel{position:fixed;z-index:2;left:0;right:0;bottom:0;flex-flow:row wrap;background:rgba(8,27,41,.84);-webkit-backdrop-filter:none;backdrop-filter:none;padding-bottom:env(safe-area-inset-bottom)}
-  .sec,.sec.open{display:contents}
-  .head{order:2;flex:1 1 0;min-width:0;justify-content:center;padding:14px 3px 14px;border-top:1px solid var(--line)}.head b{font-size:15px}.head span{display:none}.sec.open .head{box-shadow:inset 0 3px 0 var(--coat)}.sec.open .head b{font-stretch:108%}
-  #body{order:1;flex:0 0 100%;max-height:min(41vh,340px);padding:13px 16px 13px}#say{font-size:14.5px;margin-bottom:11px}#top:not(:empty){margin:0 0 11px}
-  .b{padding:10px 13px 9px}
-  #views{left:auto;right:12px;bottom:calc(var(--ph,220px) + 10px);transform:none;background:rgba(8,27,41,.62);-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 3px}#views span{display:none}#views button{padding:11px 9px 10px;font-size:13.5px}
-  #hint{display:block;left:auto;right:14px;bottom:calc(var(--ph,220px) + 52px);transform:none;font-size:13px}
-  #note{left:50%;top:32%;width:min(88vw,15em);font-size:clamp(22px,6.4vw,30px)}
-  #mega{right:14px;bottom:calc(var(--ph,220px) + 8px)}body[data-sec=care] #mega,body[data-sec=shark] #mega{display:none}body:not(.on) #mega{display:block;bottom:18px}
-}
-@media (max-width:760px) and (max-height:520px){#label .live,#label #gauges{display:none}}
+/* in the hand: a phone or a tablet. The tank has the whole screen. What there is to press lies along the edges, opens only when it is
+   touched, takes a quarter of the screen at most, and goes away again when it is let alone */
+body.hand{--e:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:env(safe-area-inset-bottom);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hand button{touch-action:manipulation}.hand input,.hand #about,.hand #shop{-webkit-user-select:text;user-select:text}
+body.hand::before,body.hand::after{content:"";position:fixed;z-index:1;left:0;right:0;pointer-events:none;transition:opacity .45s}
+body.hand::before{top:0;height:calc(var(--t) + 128px);background:linear-gradient(rgba(5,16,24,.62),rgba(5,16,24,.30) 55%,transparent)}
+body.hand::after{bottom:0;height:calc(var(--b) + 104px);background:linear-gradient(transparent,rgba(5,16,24,.34) 45%,rgba(5,16,24,.66))}
+body.hand:not(.on)::before,body.hand:not(.on)::after,body.hand[data-sec=adopt]::after{opacity:0}
+.hand .ui,.hand #label,.hand #panel{transition:opacity .45s}
+body.hand.rest::before,body.hand.rest::after,body.hand.rest .ui:not(#note):not(#mark):not(#tag),body.hand.rest #label,body.hand.rest #panel{opacity:0;pointer-events:none}
+.hand:not([data-sec=adopt]) #mode,.hand #hint,.hand #hide{display:none}
+/* who she is, straight on the water. Touch it for the rest */
+.hand #dock{display:contents}
+.hand #label{position:fixed;z-index:2;left:var(--e);top:calc(var(--t) - 1px);right:calc(var(--r) + 124px);max-width:340px;background:none;color:var(--paper);padding:0;text-shadow:0 1px 8px rgba(5,14,20,.8)}
+.hand #label h1{font-size:25px;margin:0 0 3px}.hand #label p{font-size:14px;line-height:1.34}.hand #label p.id{display:none}
+.hand #label .live{margin:0;color:var(--paper);min-height:0}
+.hand #gauges{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:9px;max-width:222px}.hand #gauges div{display:block;font-size:12px;line-height:1.25}.hand #gauges b{font-weight:550}.hand #gauges span{display:none;text-align:left;white-space:normal}
+.hand .bar{height:3px;margin-top:4px;background:rgba(243,245,244,.30)}.hand .bar::after{background:var(--paper)}.hand .low b{color:var(--coat)}.hand .low .bar::after{background:var(--coat)}
+.hand #label.all{right:var(--r)}.hand #label.all p.id{display:block;margin-bottom:5px}.hand #label.all p.id br{display:none}.hand #label.all #who::after{content:", "}.hand #label.all #gauges{max-width:none}.hand #label.all #gauges span{display:block;margin-top:4px;opacity:.9}
+/* top right: what this is, and the rest behind three dots */
+.hand #eye{right:calc(var(--r) - 12px);top:calc(var(--t) - 10px);gap:0;font-size:16px}
+.hand #eye>button{height:44px;min-width:44px;padding:0 10px;font-weight:600;opacity:1}
+.hand #more{display:block;font-size:0}.hand #more::before{content:"";display:block;width:24px;height:6px;margin:auto;background:radial-gradient(circle 2.6px at 3px 3px,currentColor 98%,transparent) 0 0/9px 6px repeat-x;filter:drop-shadow(0 1px 4px rgba(5,14,20,.8))}
+.hand #rest{display:none;position:absolute;right:12px;top:48px;flex-direction:column;align-items:stretch;background:rgba(8,27,41,.93);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.hand #eye.more #rest{display:flex}.hand #rest button{height:48px;padding:0 20px;text-align:left;white-space:nowrap;opacity:1;text-shadow:none;border-top:1px solid var(--line)}.hand #rest button:first-child{border-top:0}.hand #rest button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--coat)}
+#other{display:none}.hand #other{display:block}
+/* along the bottom: one row of words, and over it whichever of them is open */
+.hand #panel{position:fixed;z-index:2;left:0;right:0;bottom:0;flex-flow:row wrap;background:rgba(8,27,41,.80);-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 calc(var(--r) - 16px) var(--b) calc(var(--e) - 16px);touch-action:pan-x}
+.hand.shut #panel{background:none}.hand #panel{transform:translateY(var(--pull,0))}
+.hand .sec,.hand .sec.open{display:contents}
+.hand .head{order:2;flex:1 1 0;min-width:0;height:52px;padding:0 2px;justify-content:center;align-items:center;background:none!important}
+.hand .head b,.hand .sec.open .head b{position:relative;font-size:16px;font-weight:600;font-stretch:100%;text-shadow:0 1px 8px rgba(5,14,20,.8)}.hand .head span{display:none}
+.hand:not(.shut) .sec.open .head{box-shadow:inset 0 3px 0 var(--coat)}.hand:not(.shut) .sec.open .head b{font-weight:750}
+.hand .head.asks b::after{content:"";position:absolute;right:-9px;top:1px;width:6px;height:6px;border-radius:50%;background:var(--coat)}
+.hand #body{order:1;flex:0 0 100%;max-height:min(27.5dvh,236px);padding:13px 16px 11px;touch-action:pan-y;animation:rise .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{transform:translateY(26px);opacity:0}}
+.hand #say{font-size:15px;line-height:1.36;margin-bottom:11px}.hand #top:not(:empty){margin:0 0 10px}.hand #acts{gap:8px}
+.hand .b{min-height:44px;padding:0 15px;font-size:15.5px;display:inline-flex;align-items:center;justify-content:center}.hand .b[hidden]{display:none}.hand .seg .b{padding:0 4px;line-height:1.15}
+.hand .lab{font-size:14px;margin-top:4px}.hand .ticks{height:26px;font-size:13.5px}.hand .ticks button{padding:2px 4px 8px}.hand input[type=range]{height:34px}.hand input[type=range]::-webkit-slider-thumb{width:16px;height:28px;margin-top:-12.5px}
+.hand #house{order:9;grid-template-columns:repeat(3,1fr);gap:7px 16px;margin:8px 0 4px}.hand[data-sec=reef] .lab{display:none}.hand #house div{font-size:13px}
+/* where from: the place it is now, and the others when that is touched */
+.hand #views{left:auto;right:var(--r);bottom:calc(var(--ph,52px) + 10px);transform:none;flex-direction:column;align-items:stretch;padding:0;background:rgba(8,27,41,.66);-webkit-backdrop-filter:none;backdrop-filter:none}
+.hand #views span,.hand #views:not(.up) button:not(.now){display:none}.hand #views button{height:44px;padding:0 16px;font-size:15px;font-weight:600;text-align:left;box-shadow:none}.hand #views.up button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--coat)}
+#views .now{display:none}.hand #views:not(.up) .now{display:block}#views .now::after{content:"";display:inline-block;margin-left:9px;border:4.5px solid transparent;border-top:0;border-bottom:6px solid currentColor;vertical-align:2px}
+.hand[data-sec=adopt] #views,.hand:not(.shut) #views{display:none}
+.hand #note{left:50%;top:26%;width:min(86vw,17em);font-size:clamp(21px,5.6vw,30px)}
+.hand #shop{width:min(420px,100vw);padding:calc(var(--t) + 12px) calc(var(--r) + 4px) calc(var(--b) + 40px) 20px}.hand #shop .x{top:calc(var(--t) + 6px);right:var(--r);padding:8px 0 8px 14px}
+.hand #about{place-items:end center}.hand #about>div{width:min(640px,100vw);max-height:calc(100dvh - var(--t) - 28px);padding:24px max(22px,var(--r)) calc(var(--b) + 26px) max(22px,var(--e))}
+body.hand #mega{right:var(--r);bottom:calc(var(--b) + 12px)}body.hand.on:not([data-sec=adopt]) #mega{display:none}
+/* naming her: one card at the top, clear of the keyboard, and the pup below it */
+.hand[data-sec=adopt] #mode{left:var(--e);top:calc(var(--t) - 9px)}.hand[data-sec=adopt] #mode button{font-size:19px;padding:12px 0 9px}
+.hand[data-sec=adopt] #dock{display:block;left:var(--e);right:var(--r);top:calc(var(--t) + 44px);width:auto;max-width:440px;max-height:none;background:var(--paper);color:var(--ink);padding:15px 16px 16px}
+.hand[data-sec=adopt] #label{position:static;max-width:none;color:var(--ink);text-shadow:none}.hand[data-sec=adopt] #label p.id{display:none}.hand[data-sec=adopt] #label #ask{font-size:16.5px;line-height:1.3;margin-bottom:9px}.hand[data-sec=adopt] #name{font-size:26px;margin-bottom:13px}
+.hand[data-sec=adopt] #panel{position:static;display:block;background:none;padding:0}.hand[data-sec=adopt] #body{max-height:none;padding:0;overflow:visible;animation:none}.hand[data-sec=adopt] #acts{gap:10px}
+.hand[data-sec=adopt] .b.q{background:#dfe5e4;color:var(--ink);font-size:14px}.hand[data-sec=adopt] .b.q[aria-pressed=true]{background:var(--coat)}.hand[data-sec=adopt] #acts>.b{flex:1 0 100%;min-height:50px;background:var(--ink);color:var(--paper);font-size:17px}
+.hand[data-sec=adopt] .seg .b{font-size:13.5px;font-stretch:90%;padding:0 2px}.hand[data-sec=adopt] .seg:first-child{flex:1 0 28%!important}.hand[data-sec=adopt] .seg:nth-child(2){flex:1 0 62%!important}
+/* on its side there is little height: the row keeps to the left, with what opens over it */
+@media (max-height:500px){.hand:not([data-sec=adopt]) #panel{right:auto;width:min(480px,62vw)}.hand #body{max-height:44dvh;padding-top:11px}.hand .head{height:46px}.hand #label h1{font-size:22px}body.hand::before{height:92px}body.hand::after{height:76px}.hand #views{bottom:calc(var(--b) + 6px)}.hand:not(.shut) #views{display:flex}.hand[data-sec=adopt] #dock{max-width:430px;top:calc(var(--t) + 36px);padding:12px 15px}.hand #about>div{max-height:calc(100dvh - 12px)}}
+/* a tablet: the same, in the middle */
+@media (min-width:760px) and (min-height:501px){.hand:not([data-sec=adopt]) #panel{left:50%;right:auto;width:600px;transform:translate(-50%,var(--pull,0));padding-left:0;padding-right:0}.hand #label h1{font-size:32px}.hand #label p{font-size:16px}.hand #gauges{max-width:300px}.hand #gauges div{font-size:13.5px}.hand #body{max-height:240px}.hand #about{place-items:center}.hand #about>div{padding:32px 36px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -182,9 +242,11 @@ body:not(.on) #mega,body[data-sec=adopt] #mega,body[data-sec=care] #mega,body[da
 </div>
 <nav id="views" class="ui" aria-label="Look from"></nav>
 <p id="hint" class="ui"></p>
-<div id="eye" class="ui"><div id="rest"><button id="slow" aria-pressed="false">Slow motion</button><button id="pic">Save picture</button><button id="hide">Hide</button></div><button id="snd" aria-pressed="false">Sound</button><button id="more" aria-label="More" aria-expanded="false">More</button></div>
+<div id="eye" class="ui"><button id="what" aria-haspopup="dialog">What?</button><div id="rest"><button id="other"></button><button id="snd" aria-pressed="false">Sound</button><button id="slow" aria-pressed="false">Slow motion</button><button id="pic">Save picture</button><button id="hide">Hide</button></div><button id="more" aria-label="More" aria-expanded="false">More</button></div>
+<div id="tag" class="ui" role="status"><b></b><span></span></div>
 <a id="mega" class="ui" href="https://megazine.org/" target="_blank" rel="noopener" aria-label="A MEGAzine production">a <b>MEGA<i>zine</i></b> production</a>
 <aside id="shop" class="ui" aria-label="Every number"></aside>
+<div id="about" role="dialog" aria-modal="true" aria-label="What is this?"><div></div></div>
 <script type="module" src="./src/app.js"></script>
 </body>
 </html>

@@ -47,7 +47,8 @@ export class Hunt {
   float(dt) {
     const R = this.raft, W = this.W, q = DECK * 0.8, y = (a, b) => W.height(clamp(R.p[0] + a, -A, A), clamp(R.p[2] + b, -A, A)), h = [y(q, 0), y(-q, 0), y(0, q), y(0, -q)], m = (h[0] + h[1] + h[2] + h[3]) / 4 + FREE, sx = (h[0] - h[1]) / (2 * q), sz = (h[2] - h[3]) / (2 * q), fl = W.flow(R.p[0], 0, R.p[2]), g = W.g;
     for (const i of [0, 2]) { const a = -0.05 * (R.p[i] - R.home[i / 2]) - 0.9 * (R.v[i] - fl[i]); R.a[i] += (a - R.a[i]) * Math.min(1, dt * 8); R.v[i] += a * dt; R.p[i] = clamp(R.p[i] + R.v[i] * dt, -A + DECK + 1, A - DECK - 1); }
-    const y0 = R.p[1], v0 = R.v[1], k = Math.min(1, dt * 9); R.p[1] += (m - R.p[1]) * k; R.v[1] = (R.p[1] - y0) / dt; R.a[1] += (clamp((R.v[1] - v0) / dt, -g, 30) - R.a[1]) * Math.min(1, dt * 8); const t = nrm([-sx, 1, -sz]); for (let i = 0; i < 3; i++) R.n[i] += (t[i] - R.n[i]) * Math.min(1, dt * 6); R.n = nrm(R.n);
+    // it goes up, down and over with the water, and what lag there is it makes up
+    const y0 = R.p[1], v0 = R.v[1], k = Math.min(1, dt * 9), go = clamp(m - (R.m ?? m), -40 * dt, 40 * dt) * 0.92; R.m = m; R.p[1] += go + (m - R.p[1] - go) * k; R.v[1] = (R.p[1] - y0) / dt; R.a[1] += (clamp((R.v[1] - v0) / dt, -g, 30) - R.a[1]) * Math.min(1, dt * 8); const t = nrm([-sx, 1, -sz]), t0 = R.t ?? t; R.t = t; for (let i = 0; i < 3; i++) { const w = clamp(t[i] - t0[i], -3 * dt, 3 * dt) * 0.9; R.n[i] += w + (t[i] - R.n[i] - w) * Math.min(1, dt * 6); } R.n = nrm(R.n);
   }
   deckY(x, z) { const R = this.raft; return R.p[1] - ((x - R.p[0]) * R.n[0] + (z - R.p[2]) * R.n[2]) / R.n[1]; }
   over(p, m = 0) { const R = this.raft; return Math.abs(p[0] - R.p[0]) < DECK + m && Math.abs(p[2] - R.p[2]) < DECK + m; }

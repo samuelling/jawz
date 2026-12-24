@@ -16,18 +16,25 @@ https://linglab.org/jawz/#simulator goes straight there.
 
 ## The page
 
-Two modes, switched at the top left and built alike: a card that says who she is and how she is, and four sections under it, one of them open. A
+Two modes, switched at the top left and built alike: a card that says who she is and how she is, and a few sections under it, one of them open. A
 closed section says how things stand in it.
 
 | Pet shark | | Simulator | |
 | --- | --- | --- | --- |
-| Care | fish and toys; the button for what she wants is the white one | Behavior | hunt, smell or steer; make her leap; skip the waiting |
-| Bell | lessons | Tank | shove, grab, shake, gravity, light |
-| Reef | who lives there; drop it a fish; follow one of them | Body | take the skin off |
-| Growth | how long she is; let time go by; let her go | Workshop | what if she were different, and every number |
+| Feed | throw her a fish | Behavior | hunt, smell or steer; make her leap; skip the waiting |
+| Play | toys, waves and, once she is big enough, seals | Tank | shove, grab, shake, gravity, light |
+| Bell | lessons | Body | take the skin off |
+| Reef | who lives there; drop it a fish; keep one of them company | Workshop | what if she were different, and every number |
+| Growth | how long she is; let time go by; let her go | | |
 
-Where you look from has its own row at the bottom and never changes anything else. What you set in the simulator stays set from section to section, so
-she can be steered at dusk under the Moon's gravity with her skin off. Going back to your own shark puts it all back.
+*What?* at the top explains the whole thing. Click any fish, crab or seal and a tag says who it is and what it is up to; click the tag to go along with
+it. Where you look from has its own row at the bottom and never changes anything else. What you set in the simulator stays set from section to section,
+so she can be steered at dusk under the Moon's gravity with her skin off. Going back to your own shark puts it all back.
+
+**On a phone or a tablet** the tank has the whole screen. Her name sits at the top and one row of words at the bottom, and after a few quiet seconds both
+go. A touch brings them back. A word opens its menu, which takes about a quarter of the screen and leaves by itself; flick it down to be rid of it
+sooner. Drag to look around, pinch to go in or out, touch her to stroke her. With Feed open, a touch on the water throws a fish there. In Safari, Share
+and *Add to Home Screen* gives it the full screen and an icon, and after that it also opens without a connection (`sw.js`).
 
 ## A shark of your own
 
@@ -60,10 +67,17 @@ sharks lost 1.1% (Cortés & Gruber 1994). That having nothing to do puts her off
 drowned headland that fills a third of the tank. Its crest stands 10 m below the surface toward the back; from there spurs, gullies and ledges run
 down to boulders and sand, and the deep half is left to her and the seals. The script lays out the ridges, wears them with running water and sliding
 stones, breaks them into blocks along tilted beds, and lets the loose sand settle. It is the cool kind of reef found off California: giant kelp,
-strawberry anemones, hydrocorals, sea fans, red weed, urchins, bat stars, rock crabs, garibaldi and smaller fish. It lives on light, on what she
+strawberry anemones, hydrocorals, sea fans, red weed, urchins, bat stars, rock crabs and seven kinds of fish. It lives on light, on what she
 drops and on her dung. Every animal has to walk or swim to its dinner; those that find some breed and those that find none waste away. Left to
 itself for a month it keeps about nine crabs and nine stars; with one good feed a day, twenty and forty. Urchins stay in their cracks while the kelp
 sheds enough for them and come out to graze the living plants when it does not (Harrold & Reed 1985).
+
+**Its fish** (`src/shoal.js`). Blacksmiths hang up in the water by day, picking plankton, and sleep each in its own crack at night, where their dung
+feeds the reef (Bray, Miller & Geesey 1981). Señoritas pick over the kelp and clean the blacksmiths. A garibaldi keeps one patch of rock, and a male
+weeds and guards a nest of red algae (Clarke 1970). Sheephead crack urchins (Hamilton & Caselle 2015), opaleyes graze in a band, kelp bass stand among
+the fronds and mostly miss, and gobies the size of a thumb sit under the urchins (Hartney & Grorud 2002). They fear her by how fast and how near she
+comes. Who does what comes from those papers, of which only the abstracts were read; how often and how fast is chosen to look right. The 640 mackerel of
+the big school (`src/school.js`) each mind only their neighbours and her.
 
 **Dung.** Within a minute of a meal she lets go what is left of the last one, in a cloud. Small fish take what they can and the rest feeds the rock.
 Grey reef sharks at one atoll were worked out to drop up to 51 kg of nitrogen a day (Williams 2018, corrected 2019).
@@ -85,6 +99,12 @@ as she breathes, nostrils, gums and teeth, frayed fin edges, a film of water whe
 films Tricas and McCosker described in 1984. She lifts her head about half as far for a fish as for a seal: they saw only slight lifts on small
 baits, and how slight is a guess. The *Close up* button, or scrolling in, brings the camera to her face; turn it and it goes round her the long way,
 from nose to tail.
+
+**The seals** (`tools/seal.py`, `src/sealrig.js`, `src/seals.js`). One sculpted fur seal on eighteen bones: they sit up on their fore flippers, sleep,
+scratch and look about on the raft, and row with both fore flippers in the water. Fur is short shells of hair, plush when dry and sleek when wet.
+
+**The fish and the ground** (`tools/fish.py`, `tools/ground.py`). Ten fish bodies are modelled and painted by a script from proportions in photographs and
+field guides. What covers the rock is five tiles of thousands of small modelled things laid on one another: turf, pink crusts, anemones, silt, shelly sand.
 
 ## What is simulated
 
@@ -127,9 +147,9 @@ exactly that momentum. The rings carry the plankton. At night plankton flash whe
 **Light** (`src/glsl.js`, `src/view.js`). Every pixel is traced through glass and water: Snell's law at each face,
 total internal reflection off the side walls and the underside of the surface, partial reflection inside the
 critical angle, absorption that takes the reds first, which is why blood looks red near the surface and dark green below. Sunlight is bent through the
-moving surface and gathered into the bright net on the sand; the same map lights the shafts and her back, and she and the raft cast shadows through it. The water scatters light as well, so the net on the rock and the edges of shadows soften with depth. Raw WebGL2, no libraries.
+moving surface and gathered into the bright net on the sand; the same map lights the shafts and her back, and she and the raft cast shadows through it. The water scatters light as well, so the net on the rock and the edges of shadows soften with depth. One liberty is taken: seen from inside, a wall more than some 11 m off is not drawn, and the sea seems to go on. Raw WebGL2, no libraries.
 
-**Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984).
+**Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984). When she closes on nothing the snout comes down sooner than it does over prey, which is a guess.
 
 **The camera** (`src/director.js`). Under her while she stalks, at the surface for the strike, below again for what follows. Drag the picture, or pick another view, and it lets go. `src/follow.js` is the one that keeps her company.
 
@@ -167,13 +187,13 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
     python3 -m http.server          # then open http://localhost:8000
     npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; the reef's books. About five minutes
     node test/measure.mjs           # every number quoted above
-    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/people.py assets
-    python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills
+    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets
+    python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills; add --pet, --phone (393 852) or --webkit (Safari's engine)
 
 Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
 
-`?low` asks for the lighter settings used on phones. Keys: 1 to 4 for the sections, space to throw a fish or leap, arrows to look
-around, S for slow motion, M for sound, H to hide the controls. Sound starts with the first click, since browsers allow it no sooner.
+`?low` asks for the lighter settings used on phones. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
+around, S for slow motion, M for sound, H to hide the controls, ? for what all this is. Sound starts with the first click, since browsers allow it no sooner.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
 

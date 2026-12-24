@@ -27,7 +27,7 @@ export function makeJaws(meta, P) {
   const out = { L: [1, 0, 0, 0], U: [1, 0, 0, 0], H: [1, 0, 0, 0], hyo: [1, 0, 0, 0], hyd: [1, 0, 0, 0], ang: [0, 0, 0], gape: 0, lift: 0, protrude: 0, strain: 0, phase: -1, k: 1 };
   // u runs 0 to 1 through one bite; rest is the slightly open cruising mouth
   // lower jaw: a flap in water, turned by an opener and the closing muscle
-  const A = meta.adductor, REST = rad(8), lf = fibreLengthFit(meta, P);
+  const A = meta.adductor, REST = rad(6), lf = fibreLengthFit(meta, P);
   const dyn = { th: REST, om: 0, aO: 0, aC: 0, tOpen: null, tClose: null, t0: null, t1: null, force: 0 };
   const inertia = TL => (8.15e-5 + 2.1e-4) * TL ** 5, dragK = TL => 1.57e-4 * TL ** 5;
   const closer = (TL, om) => { const F0 = 2 * (A.volume / lf) * P.muscleStress * 1000 * TL * TL, v = -om * A.armIn * TL, vmax = P.fibreSpeed * lf * TL, x = v / vmax;
@@ -59,10 +59,13 @@ export function makeJaws(meta, P) {
     for (let i = 0; i < nsub; i++) { stepJaw(dyn, h, TL, open, close, openK * TL ** 3, prey ? rad(11) : 0);
       if (dyn.t0 !== null) { dyn.t0 += h; if (dyn.tOpen === null && dyn.th >= REST + 0.9 * rad(P.gapeMax)) dyn.tOpen = dyn.t0;
         if (close) { if (dyn.t1 === null) dyn.t1 = 0; dyn.t1 += h; if (dyn.tClose === null && (dyn.th <= REST * 0.5 + (prey ? rad(11) : 0) + 0.01)) dyn.tClose = dyn.t1; } } }
-    return out.set(u);
+    return out.set(u, prey);
   };
-  out.set = u => {
-    const B = BITE_U, lift = rad(P.snoutLift) * out.k * (ss(B.lift[0], B.lift[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u));
+  // With prey between the jaws the snout stays up as long as it did in the films, where every bite was on bait. With nothing there it comes
+  // straight down again: that part is a guess
+  const EMPTY = [0.455, 0.72].map(t => t / FILM.total);
+  out.set = (u, prey = true) => {
+    const B = prey ? BITE_U : { ...BITE_U, snoutDrop: EMPTY }, lift = rad(P.snoutLift) * out.k * (ss(B.lift[0], B.lift[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u));
     const drop = dyn.th;
     const pro = ss(B.protrude[0], B.protrude[1], u) - ss(B.snoutDrop[0], B.snoutDrop[1], u);       // retracts as the snout drops
     // swing the suspension forward and tip the upper jaw, as far as the ligament allows

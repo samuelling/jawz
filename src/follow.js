@@ -4,8 +4,8 @@ import { A } from './sim.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
 
 export class Follow {
-  constructor(sim, cam) { Object.assign(this, { sim, cam, on: false, hold: 0, mul: 1, side: 1, F: null, w: 0, up: 0, auto: 4, size: null }); }
-  start(o = {}) { this.on = true; this.hold = 0; this.F = null; this.mul = 1; this.w = 0; Object.assign(this, o); }
+  constructor(sim, cam) { Object.assign(this, { sim, cam, on: false, hold: 0, mul: 1, side: 1, F: null, w: 0, up: 0, auto: 4, size: null, pace: 0.9 }); }
+  start(o = {}) { this.on = true; this.hold = 0; this.F = null; this.mul = 1; this.w = 0; this.pace = 0.9; Object.assign(this, o); }
   stop() { if (!this.on) return; this.on = false; this.cam.focus = null; this.cam.slow = 0; this.cam.hers = 0; }
   // the person took hold of the view
   hand() { if (!this.on) return; this.hold = 9; this.mul = clamp(this.cam.want.dist / this.auto, 0.12, 90); }
@@ -16,7 +16,7 @@ export class Follow {
     if (m.st === 'ball' && T.ball) return { p: T.ball.p, w: 0.40, air: m.pn === 'rise' && T.ball.p[1] > 0.6 }; if (m.st === 'kelp' && T.kelp) return { p: [T.kelp.at[0], S.st.p[1] * 0.8, T.kelp.at[1]], w: 0.28, wide: 0.5 * T.kelp.k }; if ((m.st === 'come' || m.st === 'push') && T.bell) return { p: T.bell.p, w: 0.45 }; if (m.st === 'school' && m.school) return { p: m.school, w: 0.35, wide: 2 }; return null;
   }
   step(dt) {
-    if (!this.on) return; const { sim: S, cam } = this, st = S.st, p = st.p, f = st.f, TL = this.size ?? S.P.TL, w = cam.want, K = cam.aspect < 1 ? 1.35 : 1, o = this.other(), slow = this.fly > 0 ? 0.9 : 3; if (this.fly > 0) this.fly -= dt;
+    if (!this.on) return; const { sim: S, cam } = this, st = S.st, p = st.p, f = st.f, TL = this.size ?? S.P.TL, w = cam.want, K = cam.aspect < 1 ? 1.35 : 1, o = this.other(), slow = this.fly > 0 ? this.pace : 3; if (this.fly > 0) this.fly -= dt;
     this.leapt = S.sp.p[1] > 0.08 ? 1.3 : Math.max(0, (this.leapt || 0) - dt); const sep = o ? hyp(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) : 0, far = sep > 14, ww = o && !far ? o.w * clamp((this.mul - 0.4) / 0.4, 0, 1) : 0;          // up close, only she matters
     this.w += (ww - this.w) * Math.min(1, dt * 1.6); if (o && !far) this.op = this.op ? this.op.map((v, i) => v + (o.p[i] - v) * Math.min(1, dt * 5)) : [...o.p]; else if (this.w < 0.02) this.op = null;
     const g = [0, 1, 2].map(i => p[i] + ((this.op?.[i] ?? p[i]) - p[i]) * this.w); this.F = this.F ? this.F.map((v, i) => v + (g[i] - v) * Math.min(1, dt * 9)) : g; const air = o?.air ? 1 : 0; this.up += (air - this.up) * Math.min(1, dt * 2.2);

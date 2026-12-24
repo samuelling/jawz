@@ -5,7 +5,8 @@ Outlines were traced from side-on photographs of free-swimming sharks and correc
 published landmark positions (snout to gills, pectoral, dorsal, pelvic and tail origins).
 
   python3 tools/sculpt.py /tmp/out 0.0010 shark      (what is in assets; then copy the *.mesh.txt files over)
-  python3 tools/sculpt.py /tmp/out 0.0013 seal
+  python3 tools/sculpt.py assets 0.0010 teeth        (only her teeth)
+The seals have a script of their own now, tools/seal.py.
 
 models.js, the numbers the physics uses, is copied over only when the shape itself has changed enough to matter: the
 detail added to her head and fins moved her volume by half a percent, so it was left as it was.
@@ -364,8 +365,8 @@ def teeth():
                 b = (s + nr[0] * -back, side * (y + nr[1] * -back), z - sg * (0.0044 + sunk))
                 e = (s + nr[0] * (-back - lean_ * hgt) + rec * tg[0], side * (y + nr[1] * (-back - lean_ * hgt) + rec * tg[1]), z - sg * (0.0044 + sunk) + sg * hgt)
                 V, F, N = blade(b, e, (tg[0], side * tg[1], 0), w, 0.0011 * max(sz, 0.45), (nr[0], side * nr[1], 0)); C = np.zeros((len(V), 4)); C[:, 0] = bone / 10; C[:, 1] = 1; C[:, 2] = np.clip((V[:, 2] - b[2]) * sg / hgt, 0, 1); C[:, 3] = 1; out.append((V, F, N, C))
-    row(UP, UPPER_T, 0.0108, 0.80, True, 1, 0.0030, -0.02, 0.0070); row(LO, LOWER_T, 0.0092, 0.52, False, 2, 0.0004, 0.06, 0.0, 1.16)      # root to tip, part of it hidden in the gum. For the crown alone Shimada 2019 gives 0.85% of her length (length in cm = 11.8 x crown in mm)
-    row(UP, UPPER_T[:9], 0.0080, 0.88, True, 1, 0.0072, 1.35, 0.0092); row(LO, LOWER_T[:9], 0.0076, 0.50, False, 2, 0.0040, 1.05, 0.0010, 1.16)           # the next row, waiting behind
+    row(UP, UPPER_T, 0.0122, 0.90, True, 1, 0.0030, -0.02, 0.0052, 1.02); row(LO, LOWER_T, 0.0100, 0.66, False, 2, 0.0004, 0.05, 0.0, 1.06)      # root to tip, part of it hidden in the gum. For the crown alone Shimada 2019 gives 0.85% of her length (length in cm = 11.8 x crown in mm)
+    row(UP, UPPER_T[:9], 0.0086, 0.92, True, 1, 0.0072, 1.35, 0.0088, 1.04); row(LO, LOWER_T[:9], 0.0080, 0.62, False, 2, 0.0040, 1.05, 0.0010, 1.10)           # the next row, waiting behind
     return out
 
 
@@ -624,6 +625,7 @@ def seal():
 
 try: M = json.loads(open(f'{OUT}/models.js').read().split('export default ', 1)[1].rstrip().rstrip(';'))
 except Exception: M = {}
+if WHAT == 'teeth': write('teeth', teeth()); sys.exit()      # just these
 if WHAT in ('shark', 'both'): M['shark'] = shark()
 if WHAT in ('seal', 'both'): M['seal'] = seal()
 open(f'{OUT}/models.js', 'w').write('// written by tools/sculpt.py\nexport default ' + json.dumps(M) + ';\n')

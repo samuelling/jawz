@@ -34,8 +34,9 @@ export class Camera {
   // where a point in the tank shows up on screen, 0..1 across and down, when nothing bends the view on the way
   where(P, sim) { const T = sim.tank, d = mulR(T.R, P).map((v, i) => v + T.p[i] - this.pos[i]), z = d[0] * this.fwd[0] + d[1] * this.fwd[1] + d[2] * this.fwd[2]; if (z < 0.5) return null; const ty = Math.tan(this.fov / 2), x = (d[0] * this.right[0] + d[1] * this.right[1] + d[2] * this.right[2]) / (z * ty * this.aspect), y = (d[0] * this.up[0] + d[1] * this.up[1] + d[2] * this.up[2]) / (z * ty); return [(x + this.shift[0] + 1) / 2, (1 - y - this.shift[1]) / 2, z]; }
   // what a pixel touches: the hall, a glass wall (and the bent ray behind it), or the water surface
-  pick(u, v, sim, under) {
-    const { o, d } = this.ray(u, v, sim); if (under) return { hit: 'water', P: o, d, t: 0 }; let t0 = -1e9, t1 = 1e9, ax = -1; const lo = [-A, -H, -A], hi = [A, RIM, A]; for (let i = 0; i < 3; i++) { const a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i], n = Math.min(a, b), f = Math.max(a, b); if (n > t0) { t0 = n; ax = i; } t1 = Math.min(t1, f); } if (t1 < Math.max(t0, 0)) return { hit: 'hall', o, d };
+  pick(u, v, sim, under) { const ray = this.ray(u, v, sim), q = this.meets(ray, sim, under); q.ray = ray; return q; }
+  meets({ o, d }, sim, under) {
+    if (under) return { hit: 'water', P: o, d, t: 0 }; let t0 = -1e9, t1 = 1e9, ax = -1; const lo = [-A, -H, -A], hi = [A, RIM, A]; for (let i = 0; i < 3; i++) { const a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i], n = Math.min(a, b), f = Math.max(a, b); if (n > t0) { t0 = n; ax = i; } t1 = Math.min(t1, f); } if (t1 < Math.max(t0, 0)) return { hit: 'hall', o, d };
     const t = Math.max(t0, 0), P = o.map((x, i) => x + d[i] * t), bend = (n) => { const c = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), e = 1 / NW, k = 1 - e * e * (1 - c * c); return d.map((x, i) => e * x + (e * c - Math.sqrt(Math.max(k, 0))) * n[i]); };
     if (t0 > 0 && ax !== 1 && P[1] < sim.sl.height(P[0], P[2], 16)) { const n = [0, 0, 0]; n[ax] = -Math.sign(d[ax]); return { hit: 'glass', P, d: bend(n), t, n }; }
     for (let s = t; s < t1; s += 0.25 + (s - t) * 0.03) { const Q = o.map((x, i) => x + d[i] * s); if (Q[1] < sim.sl.height(Q[0], Q[2], 12)) return { hit: 'surface', P: Q, d: bend([0, 1, 0]), t: s }; } return { hit: 'air', P, d, t };

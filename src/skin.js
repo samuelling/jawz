@@ -35,26 +35,27 @@ float gills(float s,float y,float px,out float sl,out float sh){ float op=0.; sl
 float nostril(vec2 p,float px,out float sh){ vec2 a=vec2(.0350,-.0088), b=vec2(.0322,-.0186), e=b-a, q=p-a; float t=clamp(dot(q,e)/dot(e,e),0.,1.); vec2 c=a+e*t+vec2(-.0011,0.)*sin(PI*t); float d=length((p-c)*vec2(1.,.92)), r=mix(.00125,.00030,smoothstep(.02,.50,t)); sh=exp(-max(d-r,0.)/.0016); return smoothstep(r+px,max(r-px,0.),d)*min(1.,2.*r/px); }
 // ---- light ----
 // near the surface the sun comes through as a bright net. Red bends a little less than blue, so its lines have coloured edges
-vec3 beamRGB(vec3 X,float w){ float d=max(-X.y,0.), l=d/uSunW.y; vec2 q=top2(X,uSunW), e=uSunW.xz/uSunW.y*d*.0055; float s=shadeS(q,X.y,.03); vec3 c; if(vD<16.&&d<16.){ float r=caus(q-e,d,w), b=caus(q+e,d,w); c=vec3(r,.5*(r+b),b); } else c=vec3(caus(q,d,w)); return uSunE*fade(l)*c*s*inside(q,.12)*raftS(q,d); }
-vec3 white3(vec3 E,float k){ k*=exp(-vD*.085); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k); }
+float NETK=.62;
+vec3 beamRGB(vec3 X,float w){ float d=max(-X.y,0.), l=d/uSunW.y; vec2 q=top2(X,uSunW), e=uSunW.xz/uSunW.y*d*.0055; float s=shadeS(q,X.y,.03); vec3 c; if(vD<16.&&d<16.){ float r=caus(q-e,d,w), b=caus(q+e,d,w); c=vec3(r,.5*(r+b),b); } else c=vec3(caus(q,d,w)); c=mix(vec3(1),min(c,2.4),NETK); return uSunE*fade(l)*c*s*inside(q,.12)*raftS(q,d); }
+vec3 white3(vec3 E,float k){ k*=exp(-vD*.055); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k); }
 // out in the air she is wet: a film of water runs back along her and mirrors the light in the roof
 vec3 film(vec3 n,vec3 V,float occ){ vec2 q=vec2(vR.x*3.1+uTime*.55,atan(vR.y,abs(vR.z)+.004)*2.6), g=(texture(tN,q).ba-.5)*.80+(texture(tN,q*vec2(2.7,3.1)+.4).ba-.5)*.62; vec3 m=normalize(n+vF*g.x*.5+vUp*g.y), r=reflect(-V,m); float F=.022+.978*pow(1.-max(dot(m,V),0.),5.); return (uSunE*3.6*smoothstep(.925,.992,dot(r,uSunA))+uSkyE*1.3*smoothstep(-.1,.7,r.y))*F*occ; }
-vec3 light(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float occ,float thin){ float wl=abs(X.x)<A&&abs(X.z)<A?surf(X.xz).x:-99.; if(X.y>=wl) return lit(X,n,V,al*.86,ro*.8,occ,0.)+film(n,V,occ);
-  vec3 b1=beamRGB(X+n*.02,vD*uPxL), b2=beamBack(X,.05), b3=beamSide(X), L2=vec3(-uSunW.x,uSunW.yz); float w1=dot(n,uSunW), wr=w1*.5+.5;
+vec3 light(vec3 X,vec3 n,vec3 V,vec3 al,float ro,float occ,float thin){ float wl=abs(X.x)<A&&abs(X.z)<A?surf(X.xz).x:-99.; if(X.y>=wl){ vec3 E=uSunE*max(dot(n,uSunA),0.)*.40+uSkyE*(.55+.65*n.y)*occ+mix(vec3(dot(uGlowC,vec3(.2,.5,.3))),uGlowC,.38)*.72*(1.-n.y)*occ; return al*.86*E/PI+film(n,V,occ); }
+  float w1=dot(n,uSunW), wr=w1*.5+.5; NETK=mix(.12,.70,smoothstep(.10,.85,w1)); vec3 b1=beamRGB(X+n*.02,vD*uPxL), b2=beamBack(X,.05), b3=beamSide(X), L2=vec3(-uSunW.x,uSunW.yz);
   vec3 D=b1*SUNK*(max(w1,0.)+max(-w1,0.)*thin*vec3(.42,.26,.20))+b2*max(dot(n,L2),0.)+b3*max(dot(n,uSunS),0.), Q=(ambient(X,n)+uSunE*fade(max(-X.y,0.)*1.5)*.13*wr*wr)*occ;
   float nv=max(dot(n,V),0.); vec3 lamp=uLampE*(nv*.85+.15)*exp(-(uAbs+uSca*.3)*vD)/(1.+vD*vD*.10)*mix(.4,1.,occ);
-  vec3 back=vec3(exp(.17*min(wet(),7.)),1.,1.), E=white3(D+lamp,.72)*back+white3(Q,.45)*back;       // what is lit goes neutral close by; what lies in shade keeps the blue of the water
+  vec3 back=vec3(exp(.070*min(wet(),14.)),1.,1.), E=white3(D+lamp,.72)*back+white3(Q,.45)*back;       // what is lit goes neutral close by; what lies in shade keeps the blue of the water
   float a=ro*ro; vec3 h=normalize(V+uSunW); float nh=max(dot(n,h),0.), G=a/(PI*pow(nh*nh*(a-1.)+1.,2.)), GL_=a/(PI*pow(nv*nv*(a-1.)+1.,2.));
   float sheen=pow(1.-nv,3.)*(.35+.65*max(n.y,0.));                                             // scales stand in rows and catch the light at a grazing angle
   return al*E/PI+((b1*max(w1,0.)*G+lamp*GL_*.5)*.0030*occ+(D*.010+Q*.055)*sheen/PI*1.6)*SPEC; }
 // ---- the eye: a dark ball with a wide pupil, that can be rolled back until only the white shows ----
-void eye(vec2 e,vec3 n){ float r=length(e), R=1.24; vec3 d=vec3(e,sqrt(max(R*R-r*r,.05)))/R; float a=uRoll*1.15-.05; vec3 ax=vec3(sin(a),.05,cos(a)); ax/=length(ax); float an=acos(clamp(dot(d,ax),-1.,1.)), li=asin(1./R)*.985, pu=li*.66;
+void eye(vec2 e,vec3 n){ float r=length(e), R=1.24; vec3 d=vec3(e,sqrt(max(R*R-r*r,.05)))/R; float a=uRoll*1.50-.05; vec3 ax=vec3(sin(a),.05,cos(a)); ax/=length(ax); float an=acos(clamp(dot(d,ax),-1.,1.)), li=asin(1./R)*.985, pu=li*.66;
   vec3 t1=normalize(cross(vec3(0,1,0),ax)), t2=cross(ax,t1); float ph=atan(dot(d,t2),dot(d,t1)), str=texture(tN,vec2(ph*.6366,an*.35)).g; float px=max(fwidth(an),.004);
-  vec3 iris=mix(vec3(.0045,.0055,.0080),vec3(.012,.0165,.0235),smoothstep(pu,li*.92,an)*(.35+1.0*str)); iris*=1.-.80*smoothstep(li*.80,li,an); vec3 al=mix(vec3(.0025,.0028,.0035),iris,smoothstep(pu-px,pu+px,an));
-  float ve=smoothstep(.62,.80,texture(tN,vec2(ph*1.3,an*1.7)).r); vec3 scl=mix(vec3(.50,.47,.43),vec3(.38,.20,.18),ve*.5)*mix(.45,1.,smoothstep(li,li+.25,an)); al=mix(al,scl,smoothstep(li-px,li+px,an)); al*=1.-.85*smoothstep(.80,1.02,r);
+  vec3 iris=mix(vec3(.007,.008,.011),vec3(.024,.027,.034),smoothstep(pu,li*.92,an)*(.35+1.0*str)); iris+=vec3(.012,.007,.003)*str; iris*=1.-.80*smoothstep(li*.80,li,an); vec3 al=mix(vec3(.0025,.0028,.0035),iris,smoothstep(pu-px,pu+px,an));
+  float ve=smoothstep(.62,.80,texture(tN,vec2(ph*1.3,an*1.7)).r); vec3 scl=mix(vec3(.235,.225,.215),vec3(.20,.115,.105),ve*.5)*mix(.55,1.,smoothstep(li,li+.25,an)); al=mix(al,scl,smoothstep(li-px,li+px,an)); al*=1.-.85*smoothstep(.80,1.02,r);
   vec3 b=normalize(n+(-vF*e.x+vUp*e.y)*.75), V=toEye(); SPEC=.06; vec3 c=light(vX,b,V,al,.25,mix(1.,.45,smoothstep(.6,1.,r)*step(0.,e.y)),0.);
   // the wet front of it gives back a little of the bright water overhead
-  vec3 rf=reflect(-V,b); float up=smoothstep(.62,.98,rf.y), f=.006+.20*p5(1.-max(dot(b,V),0.)); c+=(skyAt(min(vX.y,0.))*up*f*.8+uSunE*fade(max(-vX.y,0.))*pow(max(dot(rf,uSunW),0.),700.)*.05)*(1.-smoothstep(.80,.98,r)); put(c,1.); }
+  vec3 rf=reflect(-V,b); float win=smoothstep(.84,.93,rf.y+.05*(texture(tN,rf.xz*.7+uTime*.02).r-.5)), up=smoothstep(.10,.98,rf.y), f=.024+.60*p5(1.-max(dot(b,V),0.)); vec3 W=skyAt(min(vX.y,0.)); c+=((W*(up*.55+win*2.6)+uDeep)*f+uSunE*fade(max(-vX.y,0.))*(pow(max(dot(rf,uSunW),0.),380.)*.75+pow(max(dot(rf,uSunW),0.),40.)*.02)+uLampE*pow(max(dot(b,V),0.),900.)*.035/(1.+vD*vD*.1))*(1.-smoothstep(.84,1.,r)); put(c,1.); }
 
 void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   if(uGone>0.){ float w=texture(tN,vR.xy*1.9+vR.z*1.3).r*.62+texture(tN,vR.xy*8.+vR.z*5.).g*.38, soft=.17*smoothstep(.0,-.07,y)+.16*exp(-pow((s-.20)/.07,2.))+.12*exp(-pow((s-.06)/.05,2.))-.12*smoothstep(.75,.95,s)-.10*smoothstep(.06,.10,az), k=w-soft+.06-uGone*1.55; if(k<0.||vA.g>.9&&uGone>.06) discard; raw=smoothstep(.075,.0,k); }
@@ -71,9 +72,9 @@ void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   // the trailing edges of old fins are nicked and frayed
   if(tr>.3&&ed<.6){ float f1=texture(tN,vR.xy*7.+vR.z*3.).g, f2=texture(tN,vR.xy*23.+vR.z*17.).r; if(ed<uWear*(.10*smoothstep(.42,.70,f2)+.34*smoothstep(.70,.86,f1))) discard; }
   // ---- grey above, white below ----
-  float d=(k.g-.5)*.05; vec2 q=vec2(s*.88+y*.47,y*.88-s*.47); float rag=mix(.42,1.,smoothstep(.095,.150,s))*mix(.5,1.,smoothstep(.0,.03,s)), f1=texture(tN,vec2(q.x*19.,q.y*10.)+OFF).r-.5, f2=texture(tN,vec2(q.x*34.,q.y*19.)+OFF).g-.5, f3=texture(tN,vec2(s,y)*6.3+OFF).r-.5, f4=texture(tN,vec2(q.x*90.,q.y*60.)).g-.5;
-  d+=rag*(.0135*f1+.0075*f2+.0110*f3+.0020*f4)+.034*exp(-dot(vec2((s-.352)/.015,(y+.046)/.0085),vec2((s-.352)/.015,(y+.046)/.0085)))*step(az,.092)*step(s,.40);      // and the dark blot in the armpit of the fin
-  float soft=mix(.0017,.00045,smoothstep(.080,.125,s)), wh=smoothstep(soft+px,-soft-px,d);
+  float d=(k.g-.5)*.05; vec2 q=vec2(s*.88+y*.47,y*.88-s*.47); float rag=mix(.42,1.,smoothstep(.095,.150,s))*mix(.5,1.,smoothstep(.0,.03,s)), f1=texture(tN,vec2(q.x*12.,q.y*13.)+OFF).r-.5, f2=texture(tN,vec2(q.x*26.,q.y*29.)+OFF).g-.5, f3=texture(tN,vec2(s,y)*6.3+OFF).r-.5, f4=texture(tN,vec2(q.x*90.,q.y*60.)).g-.5;
+  float calm=smoothstep(.36,.66,texture(tN,vec2(s*1.9+OFF,.37)).g*.65+texture(tN,vec2(s*4.7+OFF,.71)).r*.35); rag*=mix(.10,1.35,calm); d+=rag*(.0105*f1+.0055*f2+.0170*f3+.0016*f4)+.010*(texture(tN,vec2(s*2.7,.13)+OFF).r-.5)+.034*exp(-dot(vec2((s-.352)/.015,(y+.046)/.0085),vec2((s-.352)/.015,(y+.046)/.0085)))*step(az,.092)*step(s,.40);      // and the dark blot in the armpit of the fin
+  float soft=mix(.0021,mix(.0019,.0007,calm),smoothstep(.080,.125,s)), wh=smoothstep(soft+px,-soft-px,d);
   float pec=smoothstep(.0005,.0060,az-.0845+.50*max(-.022-y,0.))*step(.235,s)*step(s,.43)*step(y,-.024);
   if(pec>0.){ float und=smoothstep(.15,-.25,Rn.y+.30*n1), tip=smoothstep(-.0035-px,.0035+px,az-.197+.30*(s-.33)+.030*f1+.016*f2)+smoothstep(.16+.55*f2,.06+.55*f2,ed)*smoothstep(.10,.16,az)*step(.01,tr); wh=mix(wh,und*(1.-min(tip,1.)),pec); }
   float t0=k.r+.10*n1*side+.17*n2+.10*n3*fine; t0=mix(.5+.24*n1+.20*n2+.10*n3*fine,t0,.35+.65*side);
@@ -102,5 +103,5 @@ void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   // At night the water she shears lights her up: a sheen drawn out along the flow, strongest where her nose and the edges of her fins part it, and
   // single plankton that flash once as they are swept past
   if(uNight>0.){ vec3 p=vec3(vR.x+uTime*uSpd/uTL*.8,y,vR.z), q=vec3(p.x*.13,p.yz); float rim=pow(1.-max(dot(normalize(vN),V),0.),1.7), first=smoothstep(.16,.0,s)+.8*smoothstep(.86,1.,s), fl=tri(tN,q,8.).g*.55+tri(tN,q+.4,21.).b*.45, st=smoothstep(.46,.78,fl); st*=st;
-    float sp=spark(p,.0125,px)+spark(mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.)*p+.27,.0082,px)*.7; c+=vec3(.03,.34,1.)*uNight*smoothstep(.35,2.6,uSpd)*(.020+.045*first+(.07+.20*first)*st*(.35+rim)+.62*rim*rim+4.2*sp)*smoothstep(-.2,.05,surf(vX.xz).x-vX.y); }
+    float sp=spark(p,.0125,px)+spark(mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.)*p+.27,.0082,px)*.7; float cutw=max(first*first,fin?smoothstep(.22,.02,ed)*smoothstep(.215,.30,s):0.); c+=vec3(.03,.34,1.)*uNight*smoothstep(.35,2.6,uSpd)*(.004+.05*cutw+(.012+.24*cutw)*st*(.35+rim)+.50*rim*rim*cutw+(.35+2.6*cutw)*sp)*smoothstep(-.2,.05,surf(vX.xz).x-vX.y); }
   put(c,1.); }`;

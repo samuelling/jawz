@@ -18,7 +18,8 @@ export function readMesh(buf) {
   for (let a = 0; a < 4; a++) for (let i = 0; i < n; i++) col[i * 4 + a] = buf[o + a * n + i];
   o += 4 * n;
   for (let i = 0, p = 0; i < m; i++) { const z = (buf[o + i] | buf[o + m + i] << 8 | buf[o + 2 * m + i] << 16 | buf[o + 3 * m + i] << 24) >>> 0; p += (z >>> 1) ^ -(z & 1); idx[i] = p; }
-  return { pos, nor, col, idx };
+  let bone, wt; if (head.bones) { o += 4 * m; bone = new Uint8Array(n * 4); wt = new Uint8Array(n * 4); for (let a = 0; a < 4; a++) for (let i = 0; i < n; i++) { bone[i * 4 + a] = buf[o + a * n + i]; wt[i * 4 + a] = buf[o + (4 + a) * n + i]; } }      // for bodies with a skeleton: which bones, and how firmly
+  return { pos, nor, col, idx, head, bone, wt };
 }
 
 // A coarser version for when she is small on screen: every vertex moves to one chosen vertex of its little cube, front and
