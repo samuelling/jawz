@@ -102,11 +102,11 @@ export class Mind {
   }
   snap(d) { const S = this.sim; if (!S.biteT && this.ahead > 0.3 && d / Math.max(S.st.U, 0.7) < 0.42 * Math.sqrt(this.TL / 4) + 0.05) S.biteT = 1e-6; }
   reach() { return this.sim.P.reach * 0.9 * Math.sqrt(this.TL / 4); }
-  gulp(b) { const S = this.sim, P = this.pet, T = this.toys, now = T.time; b.held = 1e-6; S.biteT = Math.max(S.biteT || 0, 0.24); this.mouthful = b; P.place(b.p[0], b.p[2]); P.thrill(0.05); if (now - this.rangAt < 60) { if (this.rangBy === 'you' || P.s.come < 0.3) P.learn('come', true); if (this.rangBy === 'her') P.learn('push', true); this.rangAt = -99; } S.events.push({ k: 'got', fish: b, left: P.appetite }); }
+  gulp(b) { const S = this.sim, P = this.pet, T = this.toys, now = T.time; b.held = 1e-6; S.biteT = Math.max(S.biteT || 0, 0.24); this.mouthful = b; P.place(b.p[0], b.p[2]); P.thrill(0.05); if (now - this.rangAt < 45) { if (this.rangBy === 'you' || P.s.come < 0.3) P.learn('come', true); if (this.rangBy === 'her') P.learn('push', true); this.rangAt = -99; } this.owed = null; S.events.push({ k: 'got', fish: b, left: P.appetite }); }
   // ---------------- what she notices ----------------
   see() { const h = this.sim.hunt, m = h.mouth(); let b = null, bd = 1e9; for (const f of this.toys.fish) { if (f.held || !f.wet || f.floor) continue; const d = hyp(f.p[0] - m[0], f.p[1] - m[1], f.p[2] - m[2]), c = 0.8 * Math.exp(-(h.clear.c + 0.01) * d); if (c < 0.05 || d > 60 * f.L + 8) continue; if (d < bd) { bd = d; b = f; } } return b; }
   heard(x, z) { this.sound = { p: [x, z], t: this.toys.time }; }
-  ring(by) { const P = this.pet, S = this.sim, T = this.toys, now = T.time; if (this.rangAt > 0 && now - this.rangAt < 60 && now - this.rangAt > 12 && by === 'you' && this.rangBy === by) P.learn('come', false); this.rangAt = now; this.rangBy = by; if (by === 'her') { P.s.rang++; this.pushed = now; P.thrill(0.04); return; }
+  ring(by) { const P = this.pet, S = this.sim, T = this.toys, now = T.time; if (this.owed && now - this.owed.t > 12) P.learn(this.owed.k, false); this.owed = { k: by === 'you' ? 'come' : 'push', t: now }; this.rangAt = now; this.rangBy = by; if (by === 'her') { P.s.rang++; this.pushed = now; P.thrill(0.04); return; }
     const near = hyp(S.st.p[0] - T.bell.at[0], S.st.p[2] - T.bell.at[1]); if (P.s.come < 0.22 && P.s.fright > 0.45 && near < 14 && this.st !== 'eat') { P.s.fright *= 0.55; S.scare = 1.1; const d = [S.st.p[0] - T.bell.p[0], S.st.p[2] - T.bell.p[2]], l = hyp(...d) || 1, m = A - 4; S.way = [clamp(S.st.p[0] + d[0] / l * 9, -m, m), S.st.p[1] - 1.5, clamp(S.st.p[2] + d[1] / l * 9, -m, m)]; S.wayT = 5; S.pace = 0.3; this.go('idle'); S.events.push({ k: 'startled' }); return; }
     P.s.fright *= 0.7; if (this.r() < 0.25 + P.s.come * 1.3 && P.s.come > 0.2) { this.called = now; if (this.st !== 'eat') this.go('come'); S.events.push({ k: 'coming' }); } }
   // a hand on her side. New sharks bolt from it; with gentle repeats she lets you
@@ -161,7 +161,8 @@ export class Mind {
   }
   // a new meal moves the last one along: within a minute of eating she lets go what is ready, in a cloud behind her
   relieve(dt) {
-    const P = this.pet, S = this.sim, now = this.toys.time; if (this.drop) { if (letGo(S, this.drop, dt)) this.drop = null; return; }
+    const P = this.pet, S = this.sim, now = this.toys.time; if (this.owed && now - this.owed.t > 45) { P.learn(this.owed.k, false); this.owed = null; }          // a bell that brought no fish means a little less next time
+    if (this.drop) { if (letGo(S, this.drop, dt)) this.drop = null; return; }
     if (P.s.dead || P.s.bowel < 0.0016 * P.body || now - (this.went ?? -99) < 45 || this.mouthful) return; const since = now - (this.meal ?? -999), p = since > 7 && since < 70 ? 0.07 : P.s.bowel > 0.0085 * P.body ? 0.01 : 0; if (this.r() < p * dt) { const kg = Math.min(P.s.bowel, 0.006 * P.body); P.s.bowel -= kg; this.went = now; this.drop = { t: 0, T: 1.3 + 1.1 * this.r(), kg, out: 0 }; S.events.push({ k: 'dung', kg }); }
   }
   // ---------------- one step ----------------

@@ -39,6 +39,10 @@ body.pet[data-step=reef] #house,body.pet[data-step=gone] #house{display:grid;gri
 #needs i::after,#house i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--v,0)*100%);background:var(--deep);transition:width .6s}
 #needs .low i::after{background:var(--coat)}
 
+/* over pale sand the words need something darker behind them */
+body::after{content:"";position:fixed;inset:auto 0 0;height:52vh;z-index:1;pointer-events:none;opacity:0;transition:opacity .9s;background:linear-gradient(rgba(3,16,28,0),rgba(3,16,28,.30) 45%,rgba(3,16,28,.62))}
+body[data-step=reef]:not(.bare)::after,body[data-step=gone]:not(.bare)::after{opacity:1}
+
 /* one step at a time */
 #step{left:calc(var(--gap)*2 + 252px);right:var(--gap);bottom:calc(var(--gap) + 58px);display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-shadow:0 1px 10px rgba(5,14,20,.75);pointer-events:none}
 #step>*{pointer-events:auto}
@@ -48,7 +52,7 @@ body.pet[data-step=reef] #house,body.pet[data-step=gone] #house{display:grid;gri
 .b:hover{background:#fff}.b[aria-pressed=true]{background:var(--coat)}
 .lab{font-size:15px;font-weight:500}
 #acts i{flex-basis:100%;height:0}
-.b.q{background:rgba(243,245,244,.16);color:var(--paper);backdrop-filter:blur(8px)}.b.q:hover{background:rgba(243,245,244,.28)}.b.q[aria-pressed=true]{background:var(--coat);color:var(--ink)}
+.b.q{background:rgba(46,76,98,.56);color:var(--paper);backdrop-filter:blur(8px)}.b.q:hover{background:rgba(66,100,124,.70)}.b.q[aria-pressed=true]{background:var(--coat);color:var(--ink)}
 /* a toy's button carries a line: how new it is to her */
 .b.toy{position:relative}.b.toy::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--new,1)*100%);background:var(--coat);transition:width .6s}.b.toy[aria-pressed=true]::after{background:var(--ink)}
 #name{background:var(--paper);color:var(--ink);border:0;border-radius:0;padding:9px 13px 8px;font-size:19px;font-weight:650;width:min(250px,60vw);line-height:1.2}#name::placeholder{color:#6d7a7e;font-weight:450}

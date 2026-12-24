@@ -45,6 +45,8 @@ export class Eco {
   bite(f, kg) { kg = Math.min(kg, f.kg); f.kg -= kg; if (f.body) { f.body.kg = f.kg; } this.s.rot += kg * 0.05; return kg; }
   // flesh first, then the soft skeleton: a shark's is cartilage, and goes too. The jaws, hard with mineral, and the teeth stay
   waste(b, d) { if (b.kg < 0.02 * b.kg0) { b.kg = 0; b.bare = (b.bare ?? 0) + d; if (b.bare > 21) { const j = b.pose; this.s.jaws.push({ name: b.name, L: b.L, p: j.p.slice(0, 3), f: j.f, u: j.u, t: this.s.t }); if (this.s.jaws.length > 5) this.s.jaws.shift(); this.s.body = null; this.items = this.items.filter(f => f.body !== b); this.sim.events.push({ k: 'jaws', name: b.name }); } } }
+  // about how many of your days until only the jaws are left: a steady appetite, and rot that takes a share of what there is
+  eats(b) { return 5.9 * Math.log(1 + 0.17 * b.kg / 3) + 3; }
   // ---------------- things that come down to it ----------------
   // a dead fish, or part of one, comes to rest at p
   land(p, kg, L, kind = 'fish', f = [1, 0, 0]) { const v = this.rock.near(p[0], p[1], p[2], 2), it = { p: [...p], kg, kg0: kg, L, kind, f, v, t: 0, D: v < 0 ? null : this.rock.field([v], 26), who: 0, seed: this.r() }; if (v >= 0) { const j = v * 3; it.n = [this.rock.N[j], this.rock.N[j + 1], this.rock.N[j + 2]]; } else it.n = [0, 1, 0]; this.items.push(it); this.s.given += kg; if (this.items.length > 14) { const o = this.items.find(q => !q.body); if (o) { this.s.rot += o.kg; this.items.splice(this.items.indexOf(o), 1); } } return it; }
