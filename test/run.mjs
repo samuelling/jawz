@@ -1,5 +1,5 @@
-// npm test: does the water behave like water, does she swim, hunt and smell like a shark, does yours eat, grow and learn, and does the reef keep its books? Takes a few minutes.
-import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { reefTests } from './reef.mjs';
+// npm test: does the water behave like water, does she swim, hunt and smell like a shark, does yours eat, grow and learn, does the reef keep its books, and do the gulls come and go? Takes a few minutes.
+import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { reefTests } from './reef.mjs'; import { gullTests } from './gulls.mjs'; import fs from 'node:fs';
 let bad = 0; const ok = (name, v, lo, hi, u = '') => { const pass = v >= lo && v <= hi; if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${v.toFixed(3)} ${u} (expected ${lo} to ${hi})`); };
 const L = 2 * A, period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / L * Math.tanh(Math.PI * H / L));
 // --- water ---
@@ -25,4 +25,8 @@ ok('sculpted volume against tagged mass', 0.00959 * 64 * 1025 * 1.015 / 579, 0.8
 petTests(ok);
 // --- the reef under them ---
 reefTests(ok);
+// --- gulls ---
+gullTests(ok);
+// --- every sound asked for is there ---
+{ const map = JSON.parse(fs.readFileSync(new URL('../assets/sounds.json', import.meta.url))), src = fs.readFileSync(new URL('../src/sound.js', import.meta.url), 'utf8'), want = new Set([...src.matchAll(/(?:S|both|shot)\('([a-z]+)'/g), ...src.matchAll(/, '([a-z]+)', \{ v: 0\.5 \}/g)].map(m => m[1])), beds = [...src.match(/const BEDS = \{([^}]*)\}/)[1].matchAll(/([a-z]+): \[/g)].map(m => m[1]); ok('sounds the page asks for and does not have', [...want].filter(k => !map.once[k]).length + beds.filter(k => !map.loops[k]).length, 0, 0); ok('and sounds that it has and never plays', Object.keys(map.once).filter(k => !src.includes(`'${k}'`)).length, 0, 0); }
 console.log(bad ? `${bad} failed` : 'all good'); process.exit(bad ? 1 : 0);

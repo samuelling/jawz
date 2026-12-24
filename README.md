@@ -103,8 +103,17 @@ from nose to tail.
 **The seals** (`tools/seal.py`, `src/sealrig.js`, `src/seals.js`). One sculpted fur seal on eighteen bones: they sit up on their fore flippers, sleep,
 scratch and look about on the raft, and row with both fore flippers in the water. Fur is short shells of hair, plush when dry and sleek when wet.
 
-**The fish and the ground** (`tools/fish.py`, `tools/ground.py`). Ten fish bodies are modelled and painted by a script from proportions in photographs and
+**The gulls** (`tools/gull.py`, `src/gulls.js`). Every minute or three one western gull, or a pair, comes down through the roof and settles on the rim,
+the raft or the water, where it rides the waves. It preens, naps, calls, and may steal a small fish that floats too long. It leaves by itself, or in a
+hurry when she comes up under it. Tagged white sharks do look into birds and floating things (Hammerschlag and others 2012).
+
+**The fish and the ground** (`tools/fish.py`, `tools/ground.py`). Twelve fish bodies are modelled and painted by a script from proportions in photographs and
 field guides. What covers the rock is five tiles of thousands of small modelled things laid on one another: turf, pink crusts, anemones, silt, shelly sand.
+
+**Sound** (`tools/sounds.py`, `src/sound.js`). Nothing is a recording. Splashes and wash are thousands of ringing bubbles, each at the pitch its size gives it;
+gulls, seals and pups are a buzz through a throat with moving resonances; a reef crackles because snapping shrimp do. A sound-recognition network
+(YAMNet) served as a second ear while they were tuned: it hears the wash as ocean, the gurgle as gurgling, the bell as a bell. The beds follow the
+water that is really moving, single sounds come from where they happen, late if far off, and the ear goes dull when the camera crosses the surface.
 
 ## What is simulated
 
@@ -185,9 +194,9 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 ## Working on it
 
     python3 -m http.server          # then open http://localhost:8000
-    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; the reef's books. About five minutes
+    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; the reef's books; the gulls. About ten minutes
     node test/measure.mjs           # every number quoted above
-    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets
+    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets ; python3 tools/gull.py assets ; python3 tools/sounds.py assets
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills; add --pet, --phone (393 852) or --webkit (Safari's engine)
 
 Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
