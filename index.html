@@ -26,7 +26,7 @@ body.bare .ui:not(#eye){opacity:0;pointer-events:none}
 #label h1{font-size:30px;line-height:1;font-stretch:125%;font-weight:800;margin:0 0 9px;letter-spacing:-.01em}
 #label p{margin:0;font-size:13.5px;line-height:1.42}
 #label .live{margin-top:9px;color:var(--deep);font-variant-numeric:tabular-nums;min-height:3.9em}
-body.pet #label .live{min-height:2.9em}body.pet #label h1{overflow-wrap:anywhere}
+body.pet #label .live{min-height:2.9em}body.pet #label .live:empty{display:none}body.pet #label h1{overflow-wrap:anywhere}
 
 /* how she is: what is in her belly, how much fat is in her liver, how much there is to do */
 #needs,#house{display:none;margin-top:10px;gap:8px}
@@ -111,6 +111,7 @@ body[data-step=look] #mega,body[data-step=adopt] #mega,body[data-step=feed] #meg
 @media (max-width:1370px){body[data-step=look] #mega{bottom:calc(var(--gap) + 42px)}body[data-step=look] #step{bottom:calc(var(--gap) + 92px)}}
 
 @media (max-width:760px){
+  #name{width:44vw}
   #label{top:14px;left:14px;bottom:auto;width:auto;max-width:calc(100vw - 150px);padding:10px 12px 9px}#label h1{font-size:21px;margin:0}#label p:not(.live){display:none}#label .live{margin-top:4px;font-size:12.5px;min-height:0}
   #step,#bar{left:16px;right:16px}#step{bottom:calc(62px + env(safe-area-inset-bottom))}#bar{bottom:calc(8px + env(safe-area-inset-bottom));gap:17px}#say{font-size:16px}body #mega,body[data-step=look] #mega{right:14px;bottom:calc(52px + env(safe-area-inset-bottom))}body[data-step=look] #step,body[data-step=adopt] #step,body[data-step=feed] #step{bottom:calc(98px + env(safe-area-inset-bottom))}body.pet #label{width:min(218px,56vw)}body.pet #label .live{min-height:2.7em}#needs{margin-top:7px;gap:5px}#needs div{font-size:12px;gap:2px 8px}#needs i{height:3px}#eye{top:12px;right:14px;gap:13px;font-size:14px;flex-direction:column;align-items:flex-end;gap:2px}
 }
