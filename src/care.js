@@ -78,7 +78,7 @@ export class Care {
   ahead(k) { const S = this.sim, p = S.st.p, f = S.st.f, l = hyp(f[0], f[2]) || 1, m = A - 6, d = k * S.P.TL; return [clamp(p[0] + f[0] / l * d, -m, m), clamp(p[2] + f[2] / l * d, -m, m)]; }
   ring() { const T = this.mind.toys; if (T.time - T.bell.rung < 0.5) return; T.ring(); }
   aim(u, v) { this.aimed = [u, v]; this.moved = true; }
-  face(v) { const f = this.follow; f.mul = v ? 0.27 : 1; f.hold = 0; f.fly = 2.5; }
+  face(v) { const f = this.follow; f.mul = v ? (this.cam.aspect < 1 ? 0.36 : 0.27) : 1; f.hold = 0; f.fly = 2.5; }
   wide() { const f = this.follow; f.mul = clamp((innerWidth < innerHeight ? 470 : 262) / f.auto, 1, 200); f.hold = 1e9; this.cam.go({ el: 0.12 }); }
   // the tab is out of sight: she lives on, and the tab's title says if she wants something
   title() { const p = this.pet; if (!p || p.s.dead) return; const q = Pet.load(JSON.stringify(p.s)); if (!q) return; q.away(); if (q.s.dead) { document.title = `${this.name} has died`; return; } if (q.flesh < 0.93 && q.fat < 0.06) { document.title = `${this.name} is starving`; return; } const n = this.name; document.title = q.appetite > 0.5 ? (p.s.push > 0.4 ? `${n} is ringing the bell` : `${n} is hungry`) : q.s.mind < 0.15 ? `${n} is bored` : `${n}, a white shark`; }
