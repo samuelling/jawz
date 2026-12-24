@@ -29,12 +29,14 @@ body.bare .ui:not(#eye){opacity:0;pointer-events:none}
 body.pet #label .live{min-height:2.9em}body.pet #label h1{overflow-wrap:anywhere}
 
 /* how she is: what is in her belly, how much fat is in her liver, how much there is to do */
-#needs{display:none;margin-top:10px;gap:8px}
+#needs,#house{display:none;margin-top:10px;gap:8px}
 body.pet:not([data-step=adopt]) #needs{display:grid}
-#needs div{display:grid;grid-template-columns:auto 1fr;font-size:13px;line-height:1.25;gap:3px 10px}
-#needs b{font-weight:650}#needs span{text-align:right}
-#needs i{grid-column:1/-1;height:4px;background:#d2dad9;position:relative}
-#needs i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--v,0)*100%);background:var(--deep);transition:width .6s}
+body.pet[data-step=reef] #needs,body.pet[data-step=gone] #needs{display:none}
+body.pet[data-step=reef] #house,body.pet[data-step=gone] #house{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+#needs div,#house div{display:grid;grid-template-columns:auto 1fr;font-size:13px;line-height:1.25;gap:3px 10px}
+#needs b,#house b{font-weight:650}#needs span,#house span{text-align:right}
+#needs i,#house i{grid-column:1/-1;height:4px;background:#d2dad9;position:relative}
+#needs i::after,#house i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--v,0)*100%);background:var(--deep);transition:width .6s}
 #needs .low i::after{background:var(--coat)}
 
 /* one step at a time */
@@ -117,7 +119,7 @@ body[data-step=look] #mega,body[data-step=adopt] #mega,body[data-step=feed] #meg
 <div id="wait"><b>Jawz</b><i></i><p id="wt">Filling the tank</p></div>
 <div id="mark" class="ui"></div>
 <div id="note" class="ui" role="status"></div>
-<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br><span id="where">Sea water, glass, sunlight<br>100 by 100 m, 80 m deep</span></p><p class="live" id="live"></p><div id="needs"><div id="belly"><b>Belly</b><span></span><i></i></div><div id="liver"><b>Liver</b><span></span><i></i></div><div id="mind"><b>Mind</b><span></span><i></i></div></div></section>
+<section id="label" class="ui"><h1>Jawz</h1><p><span id="who">Great white shark, 4.0 m, 579 kg</span><br><span id="where">Sea water, glass, sunlight<br>100 by 100 m, 80 m deep</span></p><p class="live" id="live"></p><div id="needs"><div id="belly"><b>Belly</b><span></span><i></i></div><div id="liver"><b>Liver</b><span></span><i></i></div><div id="mind"><b>Mind</b><span></span><i></i></div></div><div id="house"><div id="h-crab"><b>Crabs</b><span></span><i></i></div><div id="h-star"><b>Stars</b><span></span><i></i></div><div id="h-urchin"><b>Urchins</b><span></span><i></i></div><div id="h-fish"><b>Small fish</b><span></span><i></i></div><div id="h-kelp"><b>Kelp</b><span></span><i></i></div><div id="h-coral"><b>Corals</b><span></span><i></i></div></div></section>
 <section id="step" class="ui" aria-live="polite"><p id="say"></p><div id="acts"></div></section>
 <nav id="bar" class="ui" aria-label="Things to do"></nav>
 <div id="eye" class="ui"><button id="slow" aria-pressed="false">Slow motion</button><button id="snd" aria-pressed="false">Sound</button><button id="pic">Save picture</button><button id="hide">Hide</button></div>

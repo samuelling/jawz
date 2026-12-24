@@ -3,7 +3,7 @@
 // Each is a body of its own, with weight, float and drag, moved by the same water as everything else. When she runs into one,
 // momentum passes between them, so what the ball does after she has nosed it comes out of the collision.
 import { DIM } from './dim.js';
-import { prof, massOf } from './body.js';
+import { massOf } from './body.js';
 const { A, H, RIM } = DIM, RHO = 1025, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const nrm = v => { const l = hyp(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // what she is fed: a sixth of what her stomach holds at a time, so the fish grows as she does. Length follows weight as in any plump fish
@@ -21,14 +21,12 @@ export class Toys {
     b.t += dt; if (b.held) { b.held += dt; return; } const { p, v } = b, y = this.y(p[0], p[2]);
     if (!b.wet) { v[1] -= Math.max(0.5, -this.sim.gw[1]) * dt; for (let i = 0; i < 3; i++) p[i] += v[i] * dt; if (p[1] < y) { b.wet = true; b.in = this.time; this.sim.sl.poke(p[0], p[2], 0.8, v[1] * 0.10 * Math.cbrt(b.kg)); this.say('plop', { p: [p[0], y, p[2]], v: v[1], kg: b.kg, fish: b }); } return; }
     const w = this.flow(p), k = Math.min(1, dt * 1.6); v[0] += (w[0] - v[0]) * k; v[2] += (w[2] - v[2]) * k; v[1] += (w[1] - b.sink - v[1]) * Math.min(1, dt * 2.4); for (let i = 0; i < 3; i++) p[i] += v[i] * dt;                  // it plunges, slows, and then sinks at its own pace
-    b.a += b.spin * dt * 0.35; const roll = 0.45 * Math.sin(b.t * 0.7 + b.a), q = nrm([Math.cos(b.a), clamp(v[1] * 0.35, -0.9, 0) - 0.12 + 0.10 * roll, Math.sin(b.a)]), e = Math.min(1, dt * 1.5); for (let i = 0; i < 3; i++) b.f[i] += (q[i] - b.f[i]) * e; if (p[1] < -H + 0.1) { p[1] = -H + 0.1; b.floor = (b.floor ?? 0) + dt; } for (const i of [0, 2]) p[i] = clamp(p[i], -A + 0.3, A - 0.3);
+    b.a += b.spin * dt * 0.35; const roll = 0.45 * Math.sin(b.t * 0.7 + b.a), q = nrm([Math.cos(b.a), clamp(v[1] * 0.35, -0.9, 0) - 0.12 + 0.10 * roll, Math.sin(b.a)]), e = Math.min(1, dt * 1.5); for (let i = 0; i < 3; i++) b.f[i] += (q[i] - b.f[i]) * e; if (p[1] < -H + 0.1) { p[1] = -H + 0.1; this.settle(b, dt); } else if (this.sim.rock && p[1] < -7 && this.sim.rock.d(p[0], p[1], p[2]) < 0.6) { const n = this.rn ??= [0, 1, 0], o = this.sim.rock.over(p[0], p[1], p[2], n), m = 0.045 * b.L; if (o < m) { for (let i = 0; i < 3; i++) p[i] += n[i] * (m - o); const vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; if (vn < 0) for (let i = 0; i < 3; i++) v[i] -= n[i] * vn; const g = Math.exp(-dt * (n[1] > 0.55 ? 6 : 0.6)); v[0] *= g; v[1] *= g; v[2] *= g; if (n[1] > 0.45 || hyp(...v) < 0.05) this.settle(b, dt); } }                    // it slides off anything steep, and lies where it is flat for (const i of [0, 2]) p[i] = clamp(p[i], -A + 0.3, A - 0.3);
   }
+  // on the bottom: from here it belongs to the reef
+  settle(b, dt) { b.floor = (b.floor ?? 0) + dt; if (b.floor > 0.6 && !b.gone && this.sim.eco) { b.gone = true; const f = nrm([b.f[0], 0, b.f[2]]); this.sim.eco.land(b.p, b.kg, b.L, 'fish', f); this.say('landed_', { fish: b }); } }
   // ---------------- her body as something to bump into ----------------
-  // nearest place on her to a point: how far outside her skin it is, which way is out, how fast that part of her moves, and where along her it is
-  near(q, r = 0) {
-    const S = this.sim, sp = S.sp, TL = S.P.TL, G = S.P.girth, R = S.b.Rm, U = [R[1], R[4], R[7]]; let best = 1e9, k = 0; for (let i = 0; i < 45; i++) { const j = i * 3, d = (q[0] - sp.p[j]) ** 2 + (q[1] - sp.p[j + 1]) ** 2 + (q[2] - sp.p[j + 2]) ** 2; if (d < best) { best = d; k = i; } }
-    const j = k * 3, d = [q[0] - sp.p[j], q[1] - sp.p[j + 1], q[2] - sp.p[j + 2]], T = [sp.t[j], sp.t[j + 1], sp.t[j + 2]], along = d[0] * T[0] + d[1] * T[1] + d[2] * T[2]; const e = k === 0 ? d : [d[0] - T[0] * along, d[1] - T[1] * along, d[2] - T[2] * along], l = hyp(...e) || 1e-6, n = [e[0] / l, e[1] / l, e[2] / l], c = Math.abs(n[0] * U[0] + n[1] * U[1] + n[2] * U[2]), s = k / 48, a = Math.max(0.010, prof.a(s)) * TL * G, b = Math.max(0.010, prof.d(s) / 2) * TL * G; return { gap: l - r - hyp(a * Math.sqrt(1 - c * c), b * c), n, v: [sp.v[j], sp.v[j + 1], sp.v[j + 2]], s, k };
-  }
+  near(q, r = 0) { return this.sim.near(q, r); }
   // two bodies meet: b.m is what the thing weighs with the water it drags, sh how much of her gets behind it
   bump(b, dt, e = 0.35) {
     if (hyp(b.p[0] - this.sim.st.p[0], b.p[1] - this.sim.st.p[1], b.p[2] - this.sim.st.p[2]) > this.sim.P.TL * 0.8 + b.r) return 0; const c = this.near(b.p, b.r); if (c.gap > 0) return 0; const S = this.sim, n = c.n, u = [b.v[0] - c.v[0], b.v[1] - c.v[1], b.v[2] - c.v[2]], vn = Math.max(-4, u[0] * n[0] + u[1] * n[1] + u[2] * n[2]), M = S.b.mass * 0.45; for (let i = 0; i < 3; i++) b.p[i] -= n[i] * c.gap * 0.7; if (vn >= 0) return 0;

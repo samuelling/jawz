@@ -5,6 +5,7 @@
 // Nothing here moves her. She still has to swim there on her own muscles.
 import { massOf } from './body.js';
 import { DIM } from './dim.js';
+import { BOWL } from './rock.js';
 import { Toys, fishFor } from './toys.js';
 const { A, H } = DIM, DAY = 86400, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const CLOCK = 7;                                                       // she lives a week for every day of yours
@@ -18,6 +19,7 @@ export const FACTS = {
   used: 0.73,         // W  share of that energy she can use; 27% was lost (Ezcurra 2012)
   stomach: 0.10,      // R  share of body weight a mako's stomach holds (Stillwell & Kohler 1982)
   empty: 2 * DAY,     // G  time for a stomach to empty to a third
+  dung: 0.22,         // G  wet dung from a kilogram of fish; the energy in it is part of the 27% above
   base: 1.44,         // W  watts per kilogram to the 0.79, swimming included, from the same aquarium sharks; the exponent as in Semmens 2013
   effort: 0.22,       // G  share of the energy muscle burns that comes out as work
   birth: 1.40,        // W  smallest free-swimming sharks measured 1.25 to 1.35 m (Tricas & McCosker 1984)
@@ -32,7 +34,7 @@ export const TOYS = ['ball', 'kelp', 'line', 'school', 'waves'];
 
 export class Pet {
   constructor(s) { this.s = s; }
-  static born(name, sex = 'f', L = F.birth, now = Date.now()) { const M = massOf(L), [Lm, k] = F.grow[sex] ?? F.grow.f, age = L < 1.6 ? 0 : Math.log((Lm - F.birth) / Math.max(0.05, Lm - L)) / k * 365 * DAY; return new Pet({ v: 1, name, sex, L, lean: M * (1 - F.liver), liver: M * F.liver, gut: 0, gutE: 0, mind: 0.35, toys: Object.fromEntries(TOYS.map(k => [k, [0, 0]])), come: 0, push: 0, fright: 1, tame: 0, spot: null, age, start: age, L0: L, born: now, last: now, fed: 0, kg: 0, rang: 0, keep: false, dull: 0, ate: age, dead: null, marks: [[0, L, Math.round(M * 10) / 10]] }); }
+  static born(name, sex = 'f', L = F.birth, now = Date.now()) { const M = massOf(L), [Lm, k] = F.grow[sex] ?? F.grow.f, age = L < 1.6 ? 0 : Math.log((Lm - F.birth) / Math.max(0.05, Lm - L)) / k * 365 * DAY; return new Pet({ v: 1, name, sex, L, lean: M * (1 - F.liver), liver: M * F.liver, gut: 0, gutE: 0, mind: 0.35, toys: Object.fromEntries(TOYS.map(k => [k, [0, 0]])), come: 0, push: 0, fright: 1, tame: 0, spot: null, age, start: age, L0: L, born: now, last: now, fed: 0, kg: 0, rang: 0, keep: false, dull: 0, ate: age, dead: null, bowel: 0, marks: [[0, L, Math.round(M * 10) / 10]] }); }
   get body() { return this.s.lean + this.s.liver; } get mass() { return this.body + this.s.gut; } get full() { return clamp(this.s.gut / (F.stomach * massOf(this.s.L)), 0, 1.2); } get fat() { return this.s.liver / this.body; }
   // how much she wants to eat, 0 to 1. A thin shark goes on a while longer, a fat one loses interest, and one that has had nothing to do for days goes off her food
   get appetite() { return this.s.dead ? 0 : clamp((0.97 + 0.12 * ss(0.08, 0.03, this.fat) - this.full) / 0.75, 0, 1) * (1 - ss(0.14, 0.21, this.fat)) * (this.off ? ss(0.45, 0.1, this.full) : 1); }
@@ -49,7 +51,7 @@ export class Pet {
   eat(kg, e = F.eFish) { const s = this.s; s.ate = s.age; s.gut += kg; s.gutE += kg * e; s.fed++; s.kg += kg; }
   // time passes: seconds on your clock, and any extra watts of hard swimming
   live(you, extra = 0) {
-    const s = this.s; if (s.dead) return; let left = you * CLOCK; while (left > 1e-9) { const dt = Math.min(left, 1800); left -= dt; s.age += dt; const q = 1 - Math.exp(-dt / F.empty), inn = s.gutE * q * F.used, out = (this.rest + extra) * dt / 1e6; s.gut *= 1 - q; s.gutE *= 1 - q; if (s.gut < 1e-4) s.gut = s.gutE = 0; let net = inn - out; const M = massOf(s.L), r = this.fat;
+    const s = this.s; if (s.dead) return; let left = you * CLOCK; while (left > 1e-9) { const dt = Math.min(left, 1800); left -= dt; s.age += dt; const q = 1 - Math.exp(-dt / F.empty), inn = s.gutE * q * F.used, out = (this.rest + extra) * dt / 1e6; s.bowel += s.gut * q * F.dung; if (s.bowel > 0.012 * this.body) { this.passed = (this.passed || 0) + s.bowel - 0.006 * this.body; s.bowel = 0.006 * this.body; } s.gut *= 1 - q; s.gutE *= 1 - q; if (s.gut < 1e-4) s.gut = s.gutE = 0; let net = inn - out; const M = massOf(s.L), r = this.fat;
       if (net > 0) { const k = clamp(F.liver * F.eLiver / (F.liver * F.eLiver + (1 - F.liver) * F.eLean) + (F.liver - r) * 9, 0.05, 0.95); const [Lm, kg] = F.grow[s.sex] ?? F.grow.f, top = massOf(s.L + Math.max(0.01, Lm - s.L) * kg * F.quick * dt / (365 * DAY)) * (1 - F.liver), room = Math.max(0, top - s.lean) * F.eLean, g = Math.min(net * (1 - k), room); s.lean += g / F.eLean; s.liver += (net - g) / F.eLiver; }             // flesh no faster than she can lengthen; the rest is fat
       else { const k = ss(0.02, 0.06, r); s.liver = Math.max(0, s.liver + net * k / F.eLiver); s.lean += net * (1 - k) / F.eLean; }                                    // fat first, then flesh
       const L = invMass(s.lean / (1 - F.liver)); if (L > s.L) s.L = L;                    // she only ever gets longer
@@ -66,7 +68,7 @@ export class Pet {
   learn(k, got) { const s = this.s; s[k] += got ? 0.27 * (1 - s[k]) : -0.07 * s[k]; }
   place(x, z) { const s = this.s; s.spot = s.spot ? [s.spot[0] + (x - s.spot[0]) * 0.3, s.spot[1] + (z - s.spot[1]) * 0.3] : [x, z]; }
   save(now = Date.now()) { this.s.last = now; const r = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(7) : v; return JSON.stringify(this.s, r); }
-  static load(t) { try { const s = JSON.parse(t); if (!s || s.v !== 1 || !(s.L > 0.5 && s.L < 8) || !(s.lean > 0) || !(s.liver >= 0)) return null; for (const k of TOYS) s.toys[k] ??= [0, 0]; s.dull ??= 0; s.ate ??= s.age; s.dead ??= null; return new Pet(s); } catch { return null; } }
+  static load(t) { try { const s = JSON.parse(t); if (!s || s.v !== 1 || !(s.L > 0.5 && s.L < 8) || !(s.lean > 0) || !(s.liver >= 0)) return null; for (const k of TOYS) s.toys[k] ??= [0, 0]; s.dull ??= 0; s.ate ??= s.age; s.dead ??= null; s.bowel ??= 0; return new Pet(s); } catch { return null; } }
   // she lived on while you were gone. Says what changed
   away(now = Date.now()) { const s = this.s, you = clamp((now - s.last) / 1000, 0, 400 * DAY), a = { you, L: s.L, M: this.body, liver: s.liver, full: this.full }, was = s.last; this.live(you); s.last = now; if (s.dead && !s.dead.at) s.dead.at = was + s.dead.you * 1000; return { ...a, dL: s.L - a.L, dM: this.body - a.M, burnt: a.liver - s.liver, died: !!s.dead }; }
 }
@@ -147,15 +149,22 @@ export class Mind {
   wander() {
     const S = this.sim, P = this.pet, TL = this.TL, r = this.r, p = S.st.p, m = A - 1.2 * TL - 1, H0 = this.home, mood = this.mood, now = this.toys.time, snd = this.sound && now - this.sound.t < 12 && P.appetite > 0.1 ? this.sound : null; let x, y, z, pace = 0.06, T = 18;
     if (snd) { x = snd.p[0]; z = snd.p[1]; y = -1.6 * TL; pace = 0.35; T = 5; }                                                       // something splashed: over she goes
-    else if (mood === 'hungry' || mood === 'thin' || mood === 'starving') { const c = P.s.spot ?? H0, a = Math.atan2(p[2] - c[1], p[0] - c[0]) + (this.dir ??= r() < 0.5 ? -1 : 1) * (0.9 + 0.5 * r()), q = (2.2 + 2.2 * r()) * TL; x = c[0] + Math.cos(a) * q; z = c[1] + Math.sin(a) * q; y = -(0.8 + 0.7 * r()) * TL; pace = mood === 'hungry' ? 0.10 + 0.10 * r() : 0.02; T = 9; }                       // close to the top, where the last fish came from
+    else if (mood === 'starving') { const B = BOWL.at, a = r() * 6.283; x = B[0] + Math.cos(a) * Math.min(3.4, 2 * TL); z = B[1] + Math.sin(a) * Math.min(2.2, 1.5 * TL); y = BOWL.y + 0.9 + 0.7 * TL; pace = 0; T = 14; }                                       // spent: she hangs low over the reef, barely moving
+    else if (mood === 'hungry' || mood === 'thin') { const c = P.s.spot ?? H0, a = Math.atan2(p[2] - c[1], p[0] - c[0]) + (this.dir ??= r() < 0.5 ? -1 : 1) * (0.9 + 0.5 * r()), q = (2.2 + 2.2 * r()) * TL; x = c[0] + Math.cos(a) * q; z = c[1] + Math.sin(a) * q; y = -(0.8 + 0.7 * r()) * TL; pace = mood === 'hungry' ? 0.10 + 0.10 * r() : 0.04; T = 9; }                       // close to the top, where the last fish came from
     else if (mood === 'bored' || mood === 'off') { const l = this.lap ??= { a: r() * 6.283, i: 0 }; l.i ^= 1; const s = l.i ? 1 : -1; x = H0[0] + Math.cos(l.a) * 4.5 * TL * s; z = H0[1] + Math.sin(l.a) * 4.5 * TL * s; y = -2.2 * TL; pace = 0.09; T = 40; }                                       // the same lap, over and over
+    else if (S.rock && r() < (mood === 'full' ? 0.55 : 0.62)) { this.lap = null; const B = BOWL.at, a = Math.atan2(p[2] - B[1], p[0] - B[0]) + (this.dir ??= r() < 0.5 ? -1 : 1) * (0.7 + 0.6 * r()), edge = r() < 0.45; if (r() < 0.12) this.dir *= -1; x = B[0] + Math.cos(a) * (edge ? 15 + 2 * TL : 3 + 8 * r()); z = B[1] + 2 + Math.sin(a) * (edge ? 11 + 1.6 * TL : 2 + 6 * r()); const top = S.rock.top(x, z); y = top > -20 ? top + 0.9 + (0.55 + 0.7 * r()) * TL : -(10 + 5 * r()); pace = mood === 'full' ? 0.0 : 0.02 + 0.10 * r() ** 2; T = 20; }      // along the reef, or out round its edge
     else { this.lap = null; const a = r() * 6.283, q = (mood === 'full' ? 4 : 9) * TL * Math.sqrt(r()) + 2; x = H0[0] + Math.cos(a) * q; z = H0[1] + Math.sin(a) * q; y = mood === 'full' ? -(3.5 + 1.5 * r()) * TL : -(1 + 3.6 * r() ** 1.3) * TL; pace = mood === 'full' ? 0.0 : 0.03 + 0.13 * r() ** 2; T = 16; }
     S.way = [clamp(x, -m, m), clamp(y, -H + TL, -0.6 * TL), clamp(z, -m, m)]; S.wayT = T; S.pace = pace;
   }
+  // a new meal moves the last one along: within a minute of eating she lets go what is ready, in a cloud behind her
+  relieve(dt) {
+    const P = this.pet, S = this.sim, now = this.toys.time, d = this.drop; if (d) { d.t += dt; const k = Math.min(d.kg - d.out, d.kg * dt / d.T); if (k > 0) { d.out += k; d.acc = (d.acc ?? 0) + k; if ((d.n = (d.n ?? 0) - dt) < 0) { d.n = 0.07; const sp = S.sp, i = 28 * 3, R = S.b.Rm, L = this.TL, g = 0.055 * L * S.P.girth; S.eco?.dung([sp.p[i] - R[1] * g, sp.p[i + 1] - R[4] * g, sp.p[i + 2] - R[7] * g], d.acc, [sp.v[i] * 0.5, sp.v[i + 1] * 0.5 - 0.08, sp.v[i + 2] * 0.5], L); d.acc = 0; } } if (d.t > d.T + 0.1) this.drop = null; return; }
+    if (P.s.dead || P.s.bowel < 0.0016 * P.body || now - (this.went ?? -99) < 45 || this.mouthful) return; const since = now - (this.meal ?? -999), p = since > 7 && since < 70 ? 0.07 : P.s.bowel > 0.0085 * P.body ? 0.01 : 0; if (this.r() < p * dt) { const kg = Math.min(P.s.bowel, 0.006 * P.body); P.s.bowel -= kg; this.went = now; this.drop = { t: 0, T: 1.3 + 1.1 * this.r(), kg, out: 0 }; S.events.push({ k: 'dung', kg }); }
+  }
   // ---------------- one step ----------------
   step(dt) {
-    const S = this.sim, T = this.toys; T.step(dt); const b = this.mouthful; if (b) { const m = S.hunt.mouth(), R = S.b.Rm, F_ = [R[0], R[3], R[6]], k = clamp((b.held - 0.25) / 0.5, 0, 1); for (let i = 0; i < 3; i++) { b.p[i] = m[i] + F_[i] * b.L * (0.12 - 0.55 * k); b.f[i] += (-F_[i] - b.f[i]) * Math.min(1, dt * 14); } if (b.held > 0.75) { b.gone = true; this.mouthful = null; this.pet.eat(b.kg); S.events.push({ k: 'ate', fish: b.name, kg: b.kg }); if (this.pet.appetite < 0.02) S.events.push({ k: 'full' }); } }
-    if (this.lean > 0) this.lean -= dt; if (T.line) { const w = this.pet; if (this.st === 'line') w.out?.add('line'); } this.st === 'idle' && (this.t += dt); if ((this.tick -= dt) < 0) { this.tick = 0.25; this.choose(); this.pet.out = new Set(['ball', 'kelp', 'line'].filter(k => T[k])); if (this.chase) this.pet.out.add('school'); }
+    const S = this.sim, T = this.toys; T.step(dt); const b = this.mouthful; if (b) { const m = S.hunt.mouth(), R = S.b.Rm, F_ = [R[0], R[3], R[6]], k = clamp((b.held - 0.25) / 0.5, 0, 1); for (let i = 0; i < 3; i++) { b.p[i] = m[i] + F_[i] * b.L * (0.12 - 0.55 * k); b.f[i] += (-F_[i] - b.f[i]) * Math.min(1, dt * 14); } if (b.held > 0.75) { b.gone = true; this.mouthful = null; const loss = b.kg * 0.05; this.pet.eat(b.kg - loss); this.meal = T.time; S.eco?.spill(S.hunt.mouth(), loss, S.st.v); S.events.push({ k: 'ate', fish: b.name, kg: b.kg }); if (this.pet.appetite < 0.02) S.events.push({ k: 'full' }); } }
+    this.relieve(dt); if (this.lean > 0) this.lean -= dt; if (T.line) { const w = this.pet; if (this.st === 'line') w.out?.add('line'); } this.st === 'idle' && (this.t += dt); if ((this.tick -= dt) < 0) { this.tick = 0.25; this.choose(); this.pet.out = new Set(['ball', 'kelp', 'line'].filter(k => T[k])); if (this.chase) this.pet.out.add('school'); }
     if (S.sl.amp > 0.7 && S.mode === 'roam') this.pet.play('waves', dt, Math.min(1, S.sl.amp / 2)); if (this.sound && S.wayT > 6 && this.st === 'idle' && T.time - this.sound.t < 0.3) S.wayT = 0;
   }
 }

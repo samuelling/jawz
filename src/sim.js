@@ -1,6 +1,6 @@
 // The world inside the glass: her body and nerves, the water she moves through, and the tank that can be shoved and tipped.
 // Everything runs in the tank's frame. Pushing the tank shows up there as gravity changing direction and strength.
-import { Body, G as G0 } from './body.js';
+import { Body, G as G0, prof } from './body.js';
 import { Nerve } from './nerve.js';
 import { Slosh } from './slosh.js';
 import { defaults } from './params.js';
@@ -25,6 +25,11 @@ export class Sim {
   hem(p) { return this.rock ? this.rock.d(p[0], p[1], p[2]) : 99; }
   // move a place she means to go to out of the rock, with room to turn
   clear(w, m = 1.1 * this.P.TL) { const R = this.rock; if (!R) return w; for (let i = 0; i < 14; i++) { const d = R.d(w[0], w[1], w[2]); if (d > m || d > 6) break; const n = R.grad(w[0], w[1], w[2], this.rn), s = Math.min(1.5, m - d + 0.15); w[0] = clamp(w[0] + n[0] * s, -A + 3, A - 3); w[1] = Math.min(-0.6, w[1] + (n[1] + 0.35) * s); w[2] = clamp(w[2] + n[2] * s, -A + 3, A - 3); } return w; }
+  // nearest place on her to a point: how far outside her skin it is, which way is out, how fast that part of her moves, and where along her it is
+  near(q, r = 0) {
+    const sp = this.sp, TL = this.P.TL, G = this.P.girth, R = this.b.Rm, U = [R[1], R[4], R[7]]; let best = 1e9, k = 0; for (let i = 0; i < 45; i++) { const j = i * 3, d = (q[0] - sp.p[j]) ** 2 + (q[1] - sp.p[j + 1]) ** 2 + (q[2] - sp.p[j + 2]) ** 2; if (d < best) { best = d; k = i; } }
+    const j = k * 3, d = [q[0] - sp.p[j], q[1] - sp.p[j + 1], q[2] - sp.p[j + 2]], T = [sp.t[j], sp.t[j + 1], sp.t[j + 2]], along = d[0] * T[0] + d[1] * T[1] + d[2] * T[2]; const e = k === 0 ? d : [d[0] - T[0] * along, d[1] - T[1] * along, d[2] - T[2] * along], l = hyp(...e) || 1e-6, n = [e[0] / l, e[1] / l, e[2] / l], c = Math.abs(n[0] * U[0] + n[1] * U[1] + n[2] * U[2]), s = k / 48, a = Math.max(0.010, prof.a(s)) * TL * G, b = Math.max(0.010, prof.d(s) / 2) * TL * G; return { gap: l - r - hyp(a * Math.sqrt(1 - c * c), b * c), n, v: [sp.v[j], sp.v[j + 1], sp.v[j + 2]], s, k };
+  }
   // how the water itself is moving at a point: the slosh, plus the slow current that goes round the tank
   water(x, y, z, out) { if (this.still) out[0] = out[1] = out[2] = 0; else this.sl.flow(x, y, z, out, 5); if (this.hunt) { const c = this.hunt.cur.at(x, y, z, this.fc ??= [0, 0, 0]); out[0] += c[0]; out[2] += c[2]; } if (this.rock && y < -7) { const d = this.rock.d(x, y, z); if (d < 2.4) { const n = this.rock.grad(x, y, z, this.rn), v = out[0] * n[0] + out[1] * n[1] + out[2] * n[2], k = clamp(1 - d / 2.4, 0, 1), s = 1 - 0.55 * k; for (let i = 0; i < 3; i++) out[i] = (out[i] - (v < 0 ? v * k * n[i] : 0)) * s; } } return out; }
   rebuild() { const P = this.P; P.muscleStress = P.stress; this.b.build(); this.n.shape(); }
@@ -38,7 +43,7 @@ export class Sim {
   }
   // where she means to go
   think(dt) {
-    const { b, n, st, P, hunt } = this, p = st.p, f = st.f, TL = P.TL, U = st.U, k4 = TL / 4, G = { to: this.way, e: 0.12, burst: false, free: false, steep: 0.5 }; let o = G;
+    if (this.n.dead || this.parked) return; const { b, n, st, P, hunt } = this, p = st.p, f = st.f, TL = P.TL, U = st.U, k4 = TL / 4, G = { to: this.way, e: 0.12, burst: false, free: false, steep: 0.5 }; let o = G;
     if (this.scare > 0) { this.scare -= dt; G.e = 0.9; G.burst = true; }                                       // bolting from a knock on the glass
     else if (this.mode === 'drive') { G.to = this.steer ? p.map((v, i) => v + this.steer[i]) : this.aim; G.e = this.sprint ? 1 : 0.38; G.burst = this.sprint > 0; G.steep = this.sprint ? 1.4 : 0.95; G.free = this.sprint > 0 && G.to[1] > p[1] + 2; }
     else if (this.mode === 'leap') { const L = this.leap; L.t += dt; L.T += dt;                              // sink to her starting depth, turn up, and sprint for the surface
@@ -64,10 +69,10 @@ export class Sim {
     const g = h0 + k.s * Math.min(k.a, 1.9), c = Math.cos(el); return [Math.cos(g) * c, w[1], Math.sin(g) * c]; }
   step(real) {
     const dt = Math.min(real, 0.05) * this.rate, { b, n, sl, P } = this; if (dt <= 0) return; this.time += dt; const fr = Math.max(1, Math.round(dt / (1 / 120))), h = dt / fr;
-    for (let q = 0; q < fr; q++) { this.moveTank(h); this.sway(); this.think(h); this.acc += h; b.gw = this.gw; b.byRock = this.rock && b.r[1] < -4 && this.hem(b.r) < 0.7 * P.TL + 0.3; while (this.acc >= DT) { this.st = n.step(DT); b.step(DT); this.acc -= DT; if (!isFinite(b.r[0])) { b.reset(0, -7, 0, 1); n.reset(); this.events.push({ k: 'reset' }); } } if (!this.still) { sl.step(h, this.gw); this.spilt = (this.spilt || 0) * 0.98 + sl.spill(h, RIM); this.stir(h); this.shed(h); } this.b.spine(NS, this.sp); this.hunt.step(h); this.pet?.step(h); }
+    for (let q = 0; q < fr; q++) { this.moveTank(h); this.sway(); this.think(h); this.acc += h; b.gw = this.gw; b.byRock = this.rock && b.r[1] < -4 && this.hem(b.r) < 0.7 * P.TL + 0.3; if (this.parked) this.acc = 0; while (this.acc >= DT) { this.st = n.step(DT); b.step(DT); this.acc -= DT; if (!isFinite(b.r[0])) { b.reset(0, -7, 0, 1); n.reset(); this.events.push({ k: 'reset' }); } } if (!this.still) { sl.step(h, this.gw); this.spilt = (this.spilt || 0) * 0.98 + sl.spill(h, RIM); if (!this.parked) { this.stir(h); this.shed(h); } } if (!this.parked) this.b.spine(NS, this.sp); this.hunt.step(h); this.pet?.step(h); }
     // jaws: a slightly open cruising mouth, and one filmed bite when asked
     if (this.biteT) { this.biteT += dt / (P.biteTime * (P.TL / 3.5) ** 0.5); if (this.hunt.state === 'attack' && this.biteT > 0.22 && this.hunt.held === null) this.biteT = 0.22; if (this.biteT >= 1) this.biteT = 0; } this.jaws.step(this.biteT || 0, Math.min(dt, 0.03), P.TL, !!this.hunt.held && !(this.hunt.held.eaten > 0.5));
-    b.spine(NS, this.sp); for (let k = 0; k < 17; k++) { this.fire[k] = n.level(k / 16, -1); this.fire[17 + k] = n.level(k / 16, 1); }
+    if (!this.parked) b.spine(NS, this.sp); for (let k = 0; k < 17; k++) { this.fire[k] = n.level(k / 16, -1); this.fire[17 + k] = n.level(k / 16, 1); }
     const q = 0.5 * 1025 * this.st.U ** 2; for (let k = 0; k < 2; k++) { const F = b.fins[k ? 'pecR' : 'pecL'], L = F.F ? F.F[1] : 0; this.pecB[k] += (clamp(L / (b.mass * 9.81) * 14, -1.6, 1.6) - this.pecB[k]) * Math.min(1, dt / 0.08); } const tf = b.tailFoil?.F?.[2] ?? 0; this.tailF[0] += (clamp(-tf / (b.mass * 9.81) * 0.35, -0.35, 0.35) - this.tailF[0]) * Math.min(1, dt / 0.03);
   }
   // water that speeds up pushes on whatever floats in it just as hard as on the water it displaces, so she is carried along with it
