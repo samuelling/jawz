@@ -35,6 +35,7 @@ enum SelfCheck {
                 while true {
                     let page = opened
                     do { came = String(describing: try await run(ready + ((s["js"] as? String) ?? "")) ?? "") } catch { came = "FAILED \(error)" }
+                    if came.hasPrefix("FAILED") { for _ in 0 ..< 50 where page == opened { try? await Task.sleep(nanoseconds: 200_000_000) } }   // when the graphics were taken away, the new page takes a moment to come
                     if page == opened || tries == 2 { break }                  // a new page came in the middle of it: once more, from the start
                     tries += 1; try? await Task.sleep(nanoseconds: 2_000_000_000)
                 }

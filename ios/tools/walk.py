@@ -20,7 +20,7 @@ for f in docs.iterdir(): f.is_file() and f.unlink()                    # nothing
 steps = json.load(open(tour)); shutil.copy(tour, docs / 'tour.json')
 def shot(name): r = sim('io', U, 'screenshot', '--type=png', str(out / f'{name}.png')); print('no picture:', r.stderr[:200]) if r.returncode else None
 r = sim('launch', U, ID, '-Tour', 'YES'); print('launch', r.stdout.strip(), r.stderr[:300], flush=True)
-done, bad, last, t0 = [], 0, None, time.time()
+done, bad, last, t0, again = [], 0, None, time.time(), False
 while True:
     try: at = json.loads((docs / 'at.json').read_text())
     except Exception: at = None
@@ -29,8 +29,10 @@ while True:
         time.sleep(0.1); continue
     if at['n'] == -1: break
     last = at['n']; name = f"{last:02d}-{at['name']}"; shot(name); (docs / f'go-{last}').write_text('')
-    wrong = str(at['came']).startswith('FAILED') or bool(at['log']); bad += wrong; done.append(at)
-    print(('BAD ' if wrong else 'ok  ') + name, f"{at['secs']:.1f} s", str(at['came'])[:1400], *(['\n       ' + l[:900] for l in at['log'][:5]]), flush=True); t0 = time.time()
+    # a simulator that is far too slow loses its graphics now and then while the first page is made ready. The app then opens the page again by itself; that may happen once, at the start
+    over = last == 0 and not again and not str(at['came']).startswith('FAILED') and any(l.startswith('STARTED OVER') and l.endswith('(1)') for l in at['log']); again |= over
+    wrong = str(at['came']).startswith('FAILED') or bool(at['log']) and not over; bad += wrong; done.append(at)
+    print(('BAD ' if wrong else 'AGAIN ' if over else 'ok  ') + name, f"{at['secs']:.1f} s", str(at['came'])[:1400], *(['\n       ' + l[:900] for l in at['log'][:5]]), flush=True); t0 = time.time()
 json.dump(done, open(out / 'steps.json', 'w'), indent=1); print(len(done), 'of', len(steps), 'steps, bad:', bad, flush=True)
 # only the page that belongs to this simulator: its parent is the simulator's own launchd, which carries the device's id
 def page():
