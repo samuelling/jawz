@@ -36,10 +36,14 @@ jobs:
         with: { name: iphone, path: out/iphone, if-no-files-found: ignore }
       - name: Touch it
         if: ${{ !cancelled() }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
-          xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -destination "platform=iOS Simulator,id=$(cat out/iphone/device)" \
-            -derivedDataPath /tmp/dd -resultBundlePath /tmp/touch.xcresult > touch.log 2>&1 || true
+          for n in 1 2 3; do
+            xcrun simctl terminate "$(cat out/iphone/device)" com.samuelling.jawz > /dev/null 2>&1 || true; sleep 5; rm -rf /tmp/touch.xcresult
+            xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -destination "platform=iOS Simulator,id=$(cat out/iphone/device)" \
+              -derivedDataPath /tmp/dd -resultBundlePath /tmp/touch.xcresult > touch.log 2>&1 || true
+            grep -q "while requesting launch" touch.log || break; echo "the simulator did not start the app, try $n"
+          done
           grep -E "KEYBOARD|DRAG|PINCH|END|error:|Test Case|TEST" touch.log | cut -c1-600 | head -40
           mkdir -p out/touch; xcrun xcresulttool export attachments --path /tmp/touch.xcresult --output-path out/touch > /dev/null 2>&1 || true; cp touch.log out/touch/ || true
           grep -q "TEST EXECUTE SUCCEEDED" touch.log
@@ -51,8 +55,13 @@ jobs:
         timeout-minutes: 25
         run: |
           python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)' || echo bad > out/ipad/bad
-          xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -only-testing:JawzUITests/TouchTests/testTurning -destination "platform=iOS Simulator,id=$(cat out/ipad/device)" \
-            -derivedDataPath /tmp/dd -resultBundlePath /tmp/turn.xcresult > out/ipad/turn.log 2>&1 || true
+          # now and then the simulator itself is too slow to start the app when Xcode asks it to: then once more
+          for n in 1 2 3; do
+            xcrun simctl terminate "$(cat out/ipad/device)" com.samuelling.jawz > /dev/null 2>&1 || true; sleep 5; rm -rf /tmp/turn.xcresult
+            xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -only-testing:JawzUITests/TouchTests/testTurning -destination "platform=iOS Simulator,id=$(cat out/ipad/device)" \
+              -derivedDataPath /tmp/dd -resultBundlePath /tmp/turn.xcresult > out/ipad/turn.log 2>&1 || true
+            grep -q "while requesting launch" out/ipad/turn.log || break; echo "the simulator did not start the app, try $n"
+          done
           grep -E "KEYBOARD|error:|Test Case|TEST" out/ipad/turn.log | cut -c1-600 | head -20
           xcrun xcresulttool export attachments --path /tmp/turn.xcresult --output-path out/ipad/turned > /dev/null 2>&1 || true
           test ! -f out/ipad/bad && grep -q "TEST EXECUTE SUCCEEDED" out/ipad/turn.log
