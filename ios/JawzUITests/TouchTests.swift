@@ -15,9 +15,11 @@ final class TouchTests: XCTestCase {
         XCTFail("\(what): waited \(secs) s, and it is \(app.staticTexts["state"].firstMatch.label)"); return nil
     }
     private func picture(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    // what can be on or off is a switch to iOS
     private func press(_ name: String, _ secs: Double = 10) {
-        let b = app.webViews.buttons[name].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.exists && b.isHittable { b.tap() }
+        let web = app.webViews, ways = [web.buttons[name].firstMatch, web.switches[name].firstMatch], end = Date() + secs
+        while Date() < end { for b in ways where b.exists && b.isHittable { b.tap(); return }; usleep(200_000) }
+        XCTFail("no button \(name)")
     }
 
     // a keyboard that is used for the first time gives a lesson about sliding fingers, which takes the next touch for itself, and a slow
