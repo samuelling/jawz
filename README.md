@@ -21,8 +21,8 @@ closed section says how things stand in it.
 
 | Pet shark | | Simulator | |
 | --- | --- | --- | --- |
-| Feed | choose what she eats, and throw it to her | Behavior | hunt, smell or steer; make her leap; skip the waiting |
-| Play | ball, hoops, kelp, a light, a fish in ice, on a string or hidden in the reef, waves and, once she is big enough, seals | Tank | shove, grab, shake, gravity, light |
+| Feed | choose what she eats, and throw it to her; from 3 m, seals to catch and a dead whale | Behavior | hunt, smell or steer; a whole tuna or a dead whale for her; make her leap; skip the waiting |
+| Play | ball, hoops, kelp, a light, a fish in ice, on a string or hidden in the reef, and waves | Tank | shove, grab, shake, gravity, light |
 | Learn | the bell, and four lessons with two lit panels | Body | take the skin off |
 | Reef | who lives there; drop it a fish; keep one of them company | Workshop | what if she were different, and every number |
 | Growth | how long she is; let time go by; let her go | | |
@@ -45,13 +45,24 @@ The growth limit was set by the length of the aquarium's first shark, a female t
 were left out as a test: 1.73 to 1.96 m in 137 days (model 1.96 m) and 1.45 to 1.78 m in 162 (model 1.79 m). All three were plumper than the model
 lets them be, by 6 to 14% of their weight. They ate 1.6% of their weight a day; the model eats 1.6 to 1.8%.
 
-**What she eats** (`src/food.js`). Mackerel, salmon, sablefish, squid, skate, tuna in pieces and, from 3 m, whale blubber, each with its own worth: 4 MJ in
+**What she eats** (`src/food.js`). Mackerel, salmon, sablefish, squid, skate, tuna and, from 3 m, whale blubber, each with its own worth: 4 MJ in
 a kilogram of skate, 7.4 in what the aquarium fed, 28 in blubber (Semmens 2013). Young white sharks in the wild eat mostly fish and pick rays off the
 bottom, and the bigger ones eat fatter (Grainger 2020). She was born with likes and dislikes, which you find out by feeding her. The same thing every day
 wears off until she spits it out, and on one food alone she makes up to a quarter less of it. That last part is a guess about white sharks.
 
+**Prey too big to swallow** (`src/whale.js`, `src/toys.js`, `src/hunt.js`). From 2.5 m a tuna goes in whole, as much as three helpings, and she bites it
+apart, tail first, while the rest sinks. From 3 m, the length at which white sharks turn to mammals (Tricas & McCosker 1984), there are seals, alive, on a
+raft: she has to catch them from below as the grown one does in the simulator, and mostly does not. And there is a dead whale, a young humpback 8.6 m
+long. It falls in with a crash, floats belly up and rocks on the waves. How she feeds on it follows what was seen at whales in False Bay (Fallows 2013). She
+circles it slowly and mouths it before she bites in earnest, begins at the tail stock and works her way along the body, and shakes her head from side to
+side for some 15 seconds until a piece tears loose, with her eyes not rolled back, for this prey does not fight. A shark of 4.5 m was seen to take 20 kg at a time,
+and so does she, which fills her in four or five bites. Now and then she spits a piece out and comes straight back for another. Every bite stays in it as a
+hollow, and she returns to it when she is hungry, also while the page is closed. After four of your days the keepers lift it out. Gulls come for their
+share. What is made up is how she lines up on it: she needs a run of three lengths to come in straight. At the real ones there were up to 40 sharks at once, and
+the small ones kept their distance.
+
 **What she wants** (`src/pet.js`, `src/toys.js`). Hungry, she swims laps at the top where fish came from last. Full, after about six helpings, she lets
-them sink. A ball, a hanging bed of kelp, a hoop, a light in the dark, a fish on a string, the school and, from 3 m, seals hold her interest for a
+them sink. A ball, a hanging bed of kelp, a hoop, a light in the dark, a fish on a string and the school hold her interest for a
 minute or two each and win it back with rest. A fish frozen in ice floats and thaws in three minutes, or cracks sooner if she tries her teeth on it. One
 hidden in the reef she cannot see: she has to smell her way to it, with the same nose and the same current as in the simulator, before the crabs have it.
 She goes through a hoop out of curiosity; feed her within ten seconds of it and she will do it again to be fed, and in time through three in a row. Whether sharks play is argued about; that they lose interest in what is always there is measured, in smaller species. The bell is learned
@@ -119,6 +130,13 @@ from nose to tail.
 
 **The seals** (`tools/seal.py`, `src/sealrig.js`, `src/seals.js`). One sculpted fur seal on eighteen bones: they sit up on their fore flippers, sleep,
 scratch and look about on the raft, and row with both fore flippers in the water. Fur is short shells of hair, plush when dry and sleek when wet.
+
+**The whale** (`tools/whale.py`, `src/whale.js`). A young humpback sculpted in code from published proportions and photographs: pleats from chin to navel,
+knobs on the snout, long scalloped flippers, a stained white belly coming away in patches. A bite is a bowl pressed into the mesh; the shader then works out
+for each pixel whether it looks at skin, at thick white blubber or at the meat under it.
+
+**The hall** (`src/hall.js`, `tools/people.py`). A dark hall, 250 m high, with the tank in the middle, a railing with lamps round it, and visitors in twos and
+threes who turn their heads after her. *Hall* among the views puts you on the floor beside them.
 
 **The gulls** (`tools/gull.py`, `src/gulls.js`). Every minute or three one western gull, or a pair, comes down through the roof and settles on the rim,
 the raft or the water, where it rides the waves. It preens, naps, calls, and may steal a small fish that floats too long. It leaves by itself, or in a
@@ -212,9 +230,9 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 ## Working on it
 
     python3 -m http.server          # then open http://localhost:8000
-    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; lessons, toys and foods; the reef's books; the gulls. About a quarter of an hour
+    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; lessons, toys and foods; whale and tuna; the reef's books; the gulls. About a quarter of an hour
     node test/measure.mjs           # every number quoted above
-    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets ; python3 tools/gull.py assets ; python3 tools/sounds.py assets
+    python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets ; python3 tools/people.py assets crowd ; python3 tools/gull.py assets ; python3 tools/whale.py assets ; python3 tools/sounds.py assets
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills; add --pet, --phone (393 852) or --webkit (Safari's engine)
 
 Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.

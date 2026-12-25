@@ -13,7 +13,7 @@ float p5(float x){ x=max(x,0.); return x*x*x*x*x; }
 // ---- the water surface, light under water, and how flat glass bends a view ----
 export const WATER = `
 uniform sampler2D tH, tC, tD, tR; uniform sampler2DShadow tS; uniform sampler2D tN;
-uniform vec3 uCam, uSunA, uSunW, uSunS, uSunE, uSkyE, uSideL, uAbs, uDeep; uniform float uSca, uAmp, uTime; uniform vec4 uShC; uniform vec3 uGlowC; uniform vec3 uRaft, uRaftN; uniform float uDeck;
+uniform vec3 uCam, uSunA, uSunW, uSunS, uSunE, uSkyE, uSideL, uAbs, uDeep; uniform float uSca, uAmp, uTime; uniform vec4 uShC; uniform vec3 uGlowC; uniform vec3 uRaft, uRaftN; uniform float uDeck; uniform vec4 uWhale;
 vec4 nz(vec2 q,float k,float px){ return textureLod(tN,q*k,log2(max(px*k*512.,1.))); }
 vec4 surf(vec2 p){ vec4 s=textureLod(tH,(p+A)/(2.*A),0.); vec2 m=mod(p+A,4.*A); s.y*=m.x<2.*A?1.:-1.; s.z*=m.y<2.*A?1.:-1.; return s; }
 vec3 foldP(vec3 p){ vec2 m=mod(p.xz+A,4.*A); p.xz=A-abs(m-2.*A); return p; }
@@ -28,7 +28,9 @@ float caus(vec2 q,float d,float w){ if(w>2.6) return 1.; float kb=d<25.?max(d-9.
 float shade1(vec2 q,float y){ vec3 s=vec3((q-uShC.xy)/uShC.z*.5+.5,(RIM-y-.022)/(H+RIM)); if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996)))) return 1.; return texture(tS,s); }
 float shadeS(vec2 q,float y,float r){ if(any(greaterThan(abs(q-uShC.xy),vec2(uShC.z)))) return 1.; float a=0.; for(int i=0;i<6;i++){ float t=float(i)*2.4; a+=shade1(q+r*sqrt((float(i)+.5)/6.)*vec2(cos(t),sin(t)),y); } return a/6.; }
 vec2 top2(vec3 X,vec3 s){ return X.xz-s.xz*(X.y/s.y); }
-float raftS(vec2 q,float d){ d+=uRaft.y; if(d<0.) return 1.; vec2 g=abs(q-uRaft.xz+uSunW.xz*(uRaft.y/uSunW.y)); float w=.08+d*.045+max(d-8.,0.)*.09; vec2 e=smoothstep(uDeck+w,uDeck-w,g); return 1.-.96*e.x*e.y; }
+// the whale's shadow, a long soft drop
+float whaleS(vec2 q,float d){ if(uWhale.w==0.||d<.4) return 1.; vec2 e=q-uWhale.xy, a=vec2(cos(uWhale.z),sin(uWhale.z)); e=vec2(dot(e,a),dot(e,vec2(-a.y,a.x))); float r=mix(.22,.95,smoothstep(-4.2,-.2,e.x))*smoothstep(4.9,2.6,e.x), w=.10+d*.045+max(d-8.,0.)*.09; e.x-=clamp(e.x,-3.6,3.2); return 1.-.95*smoothstep(r+w,r-w,length(e))*min(1.,r/w+.35)*smoothstep(.4,1.5,d); }
+float raftS(vec2 q,float d){ float k=whaleS(q,d); d+=uRaft.y; if(d<0.) return k; vec2 g=abs(q-uRaft.xz+uSunW.xz*(uRaft.y/uSunW.y)); float w=.08+d*.045+max(d-8.,0.)*.09; vec2 e=smoothstep(uDeck+w,uDeck-w,g); return k*(1.-.96*e.x*e.y); }
 float inside(vec2 q,float w){ vec2 e=smoothstep(A+w,A-w,abs(q)); return e.x*e.y; }
 // what is left of the light after l metres. Red is not one colour: its deep end goes within a few metres and its orange end carries on for dozens, so it fades along two curves
 vec3 through(vec3 k,float l){ return vec3(.55*exp(-.40*k.r*l)+.45*exp(-2.1*k.r*l),exp(-k.g*l),exp(-k.b*l)); }

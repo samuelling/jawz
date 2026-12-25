@@ -3,10 +3,11 @@
 // Each is a body of its own, with weight, float and drag, moved by the same water as everything else. When she runs into one,
 // momentum passes between them, so what the ball does after she has nosed it comes out of the collision.
 import { DIM } from './dim.js';
-import { helping, fits, FOODS } from './food.js';
+import { helping, serving, fits, FOODS } from './food.js';
+import { BITTEN } from './gear.js';
 const { A, H, RIM } = DIM, RHO = 1025, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const nrm = v => { const l = hyp(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const fishFor = (TL, k = 'mackerel') => helping(fits(k, TL) ? k : 'salmon', TL);
+export const fishFor = (TL, k = 'mackerel', whole = false) => (whole ? serving : helping)(fits(k, TL) ? k : 'salmon', TL);
 const KN = 13;                                                                // joints in one strand of kelp
 
 export class Toys {
@@ -16,7 +17,12 @@ export class Toys {
   flow(p) { return this.sim.water(p[0], Math.min(p[1], 0), p[2], this.fo ??= [0, 0, 0]); }
   say(k, o) { this.sim.events.push({ k, ...o }); }
   // ---------------- food ----------------
-  feed(x, z, f = this.portion, from) { const m = A - 1; x = clamp(x, -m, m); z = clamp(z, -m, m); const a = this.r() * 6.283, b = { kg: f.kg, kind: f.kind, name: f.name, L: f.L, p: from ? [...from] : [x, this.y(x, z) + 2.2, z], v: from ? [0, 0, 0] : [0, -1.5, 0], f: nrm([Math.cos(a), from ? -0.1 : -0.9, Math.sin(a)]), a, spin: (this.r() - 0.5) * 2, t: 0, wet: !!from, in: from ? this.time : undefined, sink: (FOODS[f.kind]?.sink ?? 0.19) * (0.88 + 0.24 * this.r()), glide: FOODS[f.kind]?.glide ?? 0 }; this.fish.push(b); if (this.fish.length > 24) this.fish.shift(); return b; }
+  feed(x, z, f = fishFor(this.sim.P.TL, this.food, true), from) { const m = A - 1; x = clamp(x, -m, m); z = clamp(z, -m, m); const a = this.r() * 6.283, b = { kg: f.kg, kind: f.kind, name: f.name, L: f.L, p: from ? [...from] : [x, this.y(x, z) + 2.2, z], v: from ? [0, 0, 0] : [0, -1.5, 0], f: nrm([Math.cos(a), from ? -0.1 : -0.9, Math.sin(a)]), a, spin: (this.r() - 0.5) * 2, t: 0, wet: !!from, in: from ? this.time : undefined, sink: (FOODS[f.kind]?.sink ?? 0.19) * (0.88 + 0.24 * this.r()), glide: FOODS[f.kind]?.glide ?? 0 }; if (f.left) { b.left = f.left; b.sink *= 0.5; b.spin *= 0.4; } this.fish.push(b); if (this.fish.length > 24) this.fish.shift(); return b; }
+  // she bites a helping off a whole fish: the rest is knocked aside, bleeding, and goes on sinking
+  bite(b) {
+    const S = this.sim, r = this.r, m0 = BITTEN[b.left][1], kg = b.kg / b.left, q = { ...b, kg, L: Math.cbrt(kg / FOODS[b.kind].k), left: undefined, p: [...S.hunt.mouth()], v: [...S.st.v], f: [...b.f], held: 1e-6, sure: true, bit: true }; b.kg -= kg; b.left--; const m = BITTEN[b.left][1] - m0; for (let i = 0; i < 3; i++) { b.p[i] += b.f[i] * b.L * m; b.v[i] = S.st.v[i] * 0.45 + b.f[i] * 0.5 + (r() - 0.5) * 0.4; } b.spin = (r() - 0.5) * 3; b.no = undefined; this.fish.push(q); S.n.shake = 0;
+    for (let i = 0; i < 5; i++) S.hunt.scent.add(b.p[0] + (r() - 0.5) * 0.4, b.p[1] + (r() - 0.5) * 0.3, b.p[2] + (r() - 0.5) * 0.4, 0.14 + 0.08 * r(), 0.0008, 4e-5, 0.012); this.say('bitten', { p: [...b.p], kg, left: b.left, fish: q }); return q;
+  }
   fall(b, dt) {
     b.t += dt; if (b.held) { b.held += dt; return; } const { p, v } = b, y = this.y(p[0], p[2]);
     if (!b.wet) { v[1] -= Math.max(0.5, -this.sim.gw[1]) * dt; for (let i = 0; i < 3; i++) p[i] += v[i] * dt; if (p[1] < y) { b.wet = true; b.in = this.time; this.sim.sl.poke(p[0], p[2], 0.8, v[1] * 0.10 * Math.cbrt(b.kg)); this.say('plop', { p: [p[0], y, p[2]], v: v[1], kg: b.kg, fish: b }); } return; }
@@ -26,7 +32,7 @@ export class Toys {
     b.a += b.spin * dt * 0.35; const roll = 0.45 * Math.sin(b.t * 0.7 + b.a), q = nrm([Math.cos(b.a), clamp(v[1] * 0.35, -0.9, 0) - 0.12 + 0.10 * roll, Math.sin(b.a)]), e = Math.min(1, dt * 1.5); for (let i = 0; i < 3; i++) b.f[i] += (q[i] - b.f[i]) * e; if (p[1] < -H + 0.1) { p[1] = -H + 0.1; this.settle(b, dt); } else if (this.sim.rock && p[1] < -7 && this.sim.rock.d(p[0], p[1], p[2]) < 0.6) { const n = this.rn ??= [0, 1, 0], o = this.sim.rock.over(p[0], p[1], p[2], n), m = 0.045 * b.L; if (o < m) { for (let i = 0; i < 3; i++) p[i] += n[i] * (m - o); const vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; if (vn < 0) for (let i = 0; i < 3; i++) v[i] -= n[i] * vn; const g = Math.exp(-dt * (n[1] > 0.55 ? 6 : 0.6)); v[0] *= g; v[1] *= g; v[2] *= g; if (n[1] > 0.45 || hyp(...v) < 0.05) this.settle(b, dt); } } for (const i of [0, 2]) p[i] = clamp(p[i], -A + 0.3, A - 0.3);          // it slides off anything steep, and lies where it is flat
   }
   // on the bottom: from here it belongs to the reef
-  settle(b, dt) { b.floor = (b.floor ?? 0) + dt; if (b.floor > 0.6 && !b.gone && this.sim.eco) { b.gone = true; const f = nrm([b.f[0], 0, b.f[2]]); this.sim.eco.land(b.p, b.kg, b.L, 'fish', f).look = b.kind; this.say('landed_', { fish: b }); } }
+  settle(b, dt) { b.floor = (b.floor ?? 0) + dt; if (b.floor > 0.6 && !b.gone && this.sim.eco) { b.gone = true; const f = nrm([b.f[0], 0, b.f[2]]); { const it = this.sim.eco.land(b.p, b.kg, b.L, 'fish', f); it.look = b.kind; it.left = b.left; } this.say('landed_', { fish: b }); } }
   // ---------------- her body as something to bump into ----------------
   near(q, r = 0) { return this.sim.near(q, r); }
   // two bodies meet: b.m is what the thing weighs with the water it drags, sh how much of her gets behind it

@@ -72,6 +72,11 @@ export class Sound {
       case 'lit': S('clack', { far: 9, v: 0.18, sea: true, rate: 0.72 }); break;
       case 'ice': S('ice', { far: 14, v: 0.8, sea: true }); break;
       case 'snap': S('bite', { far: 10, v: 0.4, sea: true, take: 0, rate: 1.2 }); break;
+      case 'crash': both('breach', { far: 95, v: 1.25, rate: 0.72 }, 'boom', {}); this.fz += 60; break;
+      case 'tore': S('bite', { far: 20, v: 0.9, sea: true, take: 2, rate: 0.85 }); S('bubbles', { far: 12, v: 0.4, sea: true }); break;
+      case 'latch': S('bite', { far: 20, v: 0.8, sea: true, take: 1 }); break;
+      case 'mouth': S('bite', { far: 14, v: 0.35, sea: true, take: 0, rate: 0.9 }); break;
+      case 'saw': S('bite', { far: 16, v: 0.42, sea: true, rate: 0.72 }); break;
       case 'spits': S('bubbles', { far: 9, v: 0.5, sea: true }); break;
     }
   }

@@ -14,13 +14,16 @@ export const FOODS = {
   sablefish: { e: 8.2, k: 10.5, sink: 0.18, draw: 'sabl', like: 1.04, name: 'Sablefish', a: 'a sablefish', say: 'The oiliest fish on the list.' },                                                                        // T
   squid: { e: 4.9, k: 1.3, sink: 0.10, draw: 'squid', like: 0.92, name: 'Squid', a: 'a squid', say: 'Lean: two thirds of what mackerel gives, weight for weight.' },                                                  // W  Price 2024
   skate: { e: 4.0, k: 4.2, sink: 0.15, draw: 'skate', like: 0.96, name: 'Skate', a: 'a skate', glide: 0.30, say: 'Leaner still. In the wild, young ones take rays off the bottom.' },                  // T  rays 3 to 7
-  tuna: { e: 6.0, k: 150, sink: 0.26, draw: 'tuna', like: 1.10, name: 'Tuna', a: 'a piece of tuna', say: 'Red meat, in pieces. Leaner than it looks.' },                                                       // T
+  tuna: { e: 6.0, k: 150, sink: 0.26, draw: 'tuna', like: 1.10, name: 'Tuna', a: 'a piece of tuna', whole: 2.5, wa: 'a whole tuna', say: 'Red meat, in pieces. Leaner than it looks.', wsay: 'A whole one, as much as three helpings. She takes it apart, tail first.' },                                                       // T
   blubber: { e: 27.9, k: 110, sink: -0.35, draw: 'blubber', like: 1.25, name: 'Blubber', a: 'a piece of blubber', from: 3.0, say: 'Whale. It floats, and gives nearly four times what fish does. Sharks at a dead whale go for it first.' }, // W  Semmens 2013
 };
 export const KINDS_ = Object.keys(FOODS), FISHY = ['mack', 'salm', 'sabl'];
 const N = 12;                                                                 // how many helpings back her body reckons
 // a helping is a sixth of what her stomach holds, whatever it is, so everything grows as she does
 export const helping = (k, TL) => { const f = FOODS[k] ?? FOODS.mackerel, kg = massOf(TL) * 0.0167; return { kg, kind: k, name: k, L: Math.cbrt(kg / f.k) }; };
+// from a certain size on a tuna goes in whole: three helpings, which she bites off one by one
+export const isWhole = (k, TL) => !!FOODS[k]?.whole && TL >= FOODS[k].whole;
+export const serving = (k, TL) => { const h = helping(k, TL); return isWhole(k, TL) ? { ...h, kg: h.kg * 3, L: Math.cbrt(h.kg * 3 / 20.3), left: 3 } : h; };
 // what suits a shark of that length: a mackerel is soon only a mouthful, and blubber is for those old enough for whales and seals
 export const fits = (k, TL) => { const f = FOODS[k]; return !!f && !(f.most && massOf(TL) * 0.0167 > f.most) && !(f.from && TL < f.from); };
 export const menu = TL => KINDS_.filter(k => fits(k, TL));

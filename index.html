@@ -85,6 +85,8 @@ body.shut #body{display:none}
 /* a toy's button carries a line: how new it is to her */
 .b.toy{position:relative}.b.toy::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--new,1)*100%);background:var(--coat);transition:width .6s}.b.toy[aria-pressed=true]::after{background:var(--ink)}
 .b:disabled{opacity:.42;cursor:default}.b.q:disabled:hover{background:rgba(243,245,244,.15)}
+/* on the menu, but not for one her size */
+.b.later{opacity:.62}.b.later small{margin-left:5px;font-size:12px;font-weight:500}
 /* a choice of things: foods, toys, lessons */
 .strip{flex:1 0 100%!important;display:flex;flex-wrap:wrap;gap:6px 5px;min-width:0}.strip .b{flex:none;padding:8px 10px 9px;font-size:14px}.strip.five .b{flex:1 0 auto;padding-left:6px;padding-right:6px}
 .pair{flex:1 0 100%!important;display:flex;gap:6px}.pair .b{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:14px;white-space:nowrap}

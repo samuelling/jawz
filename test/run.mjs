@@ -1,5 +1,5 @@
 // npm test: does the water behave like water, does she swim, hunt and smell like a shark, does yours eat, grow, learn and play, does the reef keep its books, and do the gulls come and go? Takes a few minutes.
-import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { learnTests } from './learn.mjs'; import { reefTests } from './reef.mjs'; import { gullTests } from './gulls.mjs'; import fs from 'node:fs';
+import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { preyTests } from './prey.mjs'; import { learnTests } from './learn.mjs'; import { reefTests } from './reef.mjs'; import { gullTests } from './gulls.mjs'; import fs from 'node:fs';
 let bad = 0; const ok = (name, v, lo, hi, u = '') => { const pass = v >= lo && v <= hi; if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${v.toFixed(3)} ${u} (expected ${lo} to ${hi})`); };
 const L = 2 * A, period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / L * Math.tanh(Math.PI * H / L));
 // --- water ---
@@ -25,6 +25,7 @@ ok('sculpted volume against tagged mass', 0.00959 * 64 * 1025 * 1.015 / 579, 0.8
 petTests(ok);
 // --- what she eats, learns and plays with ---
 learnTests(ok);
+preyTests(ok);
 // --- the reef under them ---
 reefTests(ok);
 // --- gulls ---
