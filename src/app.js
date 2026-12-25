@@ -104,7 +104,7 @@ const period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / (2 * A) * Math.tanh(Ma
 // a shove that sends the first wave toward whoever is watching
 const heave = (k = 1.35, tip = 0.12) => { const t = cam.az + (Math.random() < 0.5 ? -1 : 1) * (0.3 + 0.7 * Math.random()); stirred = sim.time; sim.shove(Math.sin(t) * k, Math.cos(t) * k, tip); };
 // a bucket over the side at a point on the surface
-function tip(x, z) { x = clamp(x, -A + 4, A - 4); z = clamp(z, -A + 4, A - 4); const y = sim.sl.height(x, z, 24); hunt.chum(x, z); life.throw([x, y + 0.1, z], [0, 3.5, 0], 160, 1.1, 0.05, 0.9); snd.happen({ k: 'pour', p: [x, y, z] }, sim); if (['top', ''].includes(place) && (place || dir.on || here() !== 'tank')) { const d = cam.want.dist; mine(); cam.want.dist = d; dir.start({ x, z }); } }
+function tip(x, z) { x = clamp(x, -A + 4, A - 4); z = clamp(z, -A + 4, A - 4); [x, z] = hunt.hull.beside(x, z); const y = sim.sl.height(x, z, 24); hunt.chum(x, z); life.throw([x, y + 0.1, z], [0, 3.5, 0], 160, 1.1, 0.05, 0.9); snd.happen({ k: 'pour', p: [x, y, z] }, sim); if (['top', ''].includes(place) && (place || dir.on || here() !== 'tank')) { const d = cam.want.dist; mine(); cam.want.dist = d; dir.start({ x, z }); } }
 const above = () => look_at([0, 0, 0], { dist: wide(84), el: 0.6 }, 'top'), free = () => { if (sim.mode !== 'roam') sim.roam(); };
 // what she has been set to do: one of three. look: where that is best seen from
 const ACTS = {
