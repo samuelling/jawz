@@ -174,8 +174,8 @@ that figure, so it is not a prediction.
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
 no other knowledge of where the source is. She turns to the side that smells it first if the other follows within about half a second, swims up the
 current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks, mostly
-smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 19 of 20 tries, in 2 of 20 with her
-lateral line switched off, and in 15 of 20 with one nostril plugged.
+smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 57 of 60 tries, in 49 of 60 with one
+nostril plugged, in 40 of 60 in still water, and in 3 of 20 with her lateral line switched off.
 
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
 oscillator, so waves have the right speed, bounce off the glass, and drive the right flow underneath. Tilting

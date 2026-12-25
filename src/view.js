@@ -27,7 +27,7 @@ export class View {
     const names = ['shark', 'teeth', 'skeleton', 'muscle', 'nerves'], G = this.G, { gl } = G; let done = 0;
     await Promise.all([...names.map(async n => { const d = await loadMesh(`${base}/${n}.mesh.txt`); const M = this.m[n] = G.mesh([{ data: d.pos, size: 3 }, { data: d.nor, size: 3 }, { data: d.col, size: 4 }], d.idx), z = [[3, gl.FLOAT, false], [3, gl.FLOAT, false], [4, gl.UNSIGNED_BYTE, true]]; M.lod = [M, ...[0.0045, 0.011].map(h => G.lod(M, coarser(d, h), z))]; tick(++done); }),
       (async () => { const im = await createImageBitmap(await (await fetch(`${base}/skin.jpg`)).blob()); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e) gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, 8); this.skin = { t }; tick(++done); })()]);
-    for (const k in this.P) G.finish(this.P[k]);
+    await G.settle(Object.values(this.P));
     this.grain = G.target(1024, 1024, ['rgba8'], { mips: true, wrap: 'repeat', an: 8 }); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); G.begin(this.grain); G.use(this.P.grain); G.tri(); G.mipmap(this.grain.tex[0]);
   }
   size(w, h) {
