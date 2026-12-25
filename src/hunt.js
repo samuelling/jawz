@@ -29,16 +29,35 @@ class Seal {
   }
 }
 
+// The raft as a thing to run into: a box of boards and floats, 9 m square and 0.9 m deep. It gives way like the few tonnes it weighs, heaves and tilts, and rights itself
+class Hull {
+  constructor(hunt) { this.h = hunt; this.r = hunt.raft; this.still(); }
+  still() { this.y = this.vy = this.j = this.hush = 0; this.a = [0, 0]; this.w = [0, 0]; }
+  get v() { return this.r.v; }
+  into(x, y, z) { const R = this.r; return [x - R.p[0], y - this.h.deckY(x, z) + THICK / 2, z - R.p[2]]; }
+  // how far a point is from it (less than nothing inside), and which way is out
+  d(x, y, z) { const q = this.into(x, y, z), a = Math.abs(q[0]) - DECK, b = Math.abs(q[1]) - THICK / 2, c = Math.abs(q[2]) - DECK; return hyp(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0); }
+  grad(x, y, z, o) { const q = this.into(x, y, z), e = [Math.abs(q[0]) - DECK, Math.abs(q[1]) - THICK / 2, Math.abs(q[2]) - DECK], m = Math.max(...e), i = e.indexOf(m), g = q.map((v, k) => (v < 0 ? -1 : 1) * (m > 0 ? Math.max(e[k], 0) : k === i ? 1 : 0)), n = this.r.n, w = nrm([g[0] + g[1] * n[0], g[1] * n[1] - (g[0] * n[0] + g[2] * n[2]) / n[1], g[2] + g[1] * n[2]]); o[0] = w[0]; o[1] = w[1]; o[2] = w[2]; return o; }
+  // a push of a, b, c (newton seconds) that it gave to something at x, y, z comes back on it
+  take(x, y, z, a, b, c) { const R = this.r, M = 5200, I = 35000; this.j += hyp(a, b, c); this.at = [x, y, z]; R.v[0] -= a / M; R.v[2] -= c / M; this.vy -= b / M; this.w[0] += (x - R.p[0]) * b / I; this.w[1] += (z - R.p[2]) * b / I; }
+  settle(dt, g) { const k = 3.3 * g, c = 0.45 * Math.sqrt(k), f = (x, v) => v + (-k * x - c * v) * dt; this.vy = f(this.y, this.vy); this.y = clamp(this.y + this.vy * dt, -0.5, 0.5); for (let i = 0; i < 2; i++) { this.w[i] = f(this.a[i], this.w[i]); this.a[i] = clamp(this.a[i] + this.w[i] * dt, -0.2, 0.2); }
+    const was = this.jw ?? 0; this.jw = this.j *= Math.exp(-dt / 0.12); if ((this.hush -= dt) < 0 && this.j > 350 && this.j < was) { this.hush = 1.5; this.h.sim.events.push({ k: 'rammed', p: this.at, v: clamp(this.j / 1800, 0.25, 1) }); } }
+  // something round, r in radius, is kept out of it
+  fend(p, v, r, e = 0.3) { const D = this.d(p[0], p[1], p[2]); if (D >= r) return 0; const n = this.grad(p[0], p[1], p[2], [0, 0, 0]), V = this.r.v, vn = (v[0] - V[0]) * n[0] + (v[1] - V[1]) * n[1] + (v[2] - V[2]) * n[2]; for (let i = 0; i < 3; i++) { p[i] += n[i] * (r - D); if (vn < 0) v[i] -= n[i] * vn * (1 + e); } return Math.max(0, -vn); }
+  // the nearest place beside it for something that would come down on it
+  beside(x, z, m = 0.8) { const R = this.r, q = [x - R.p[0], z - R.p[2]], W = DECK + m; if (this.h.bare || Math.abs(q[0]) > W || Math.abs(q[1]) > W) return [x, z]; let best = 1e9, o = [x, z]; for (let i = 0; i < 2; i++) for (const s of [-1, 1]) { const t = R.p[i * 2] + s * W, d = Math.abs(t - (i ? z : x)); if (Math.abs(t) < A - 0.5 && d < best) { best = d; o = i ? [x, t] : [t, z]; } } return o; }
+}
+
 export class Hunt {
   constructor(sim, seed) {
     this.sim = sim; this.r = seed === undefined ? Math.random : rng32(seed); this.on = true; this.n = 0; this.hits = 0; this.log = []; this.light = 1; this.clear = { c: 0.030, K: 0.016 };           // beam and downward loss of the light that carries furthest
-    this.raft = { p: [RAFT[0], FREE, RAFT[1]], v: [0, 0, 0], n: [0, 1, 0], w: [0, 0, 0], home: [...RAFT], a: [0, 0, 0] }; this.seals = []; this.party = null; this.next = 5; this.state = 'idle'; this.rest = 6; this.est = null; this.target = null; this.held = null; this.decoy = null; this.trust = 1; this.own = { U: 4.4, tau: 1.9 }; this.out = { to: [0, 0, 0], e: 0.1 }; this.W = { g: 9.81, height: (x, z) => sim.sl.height(x, z, 40), flow: (x, y, z) => sim.water(x, y, z, this.fo ??= [0, 0, 0]) }; this.cur = new Current(this.r); this.scent = new Scent(720, this.r); this.nose = new Nose(); this.keen = 1; this.numb = false; this.sn = 0; this.bait = null;
+    this.raft = { p: [RAFT[0], FREE, RAFT[1]], v: [0, 0, 0], n: [0, 1, 0], w: [0, 0, 0], home: [...RAFT], a: [0, 0, 0] }; this.hull = new Hull(this); this.seals = []; this.party = null; this.next = 5; this.state = 'idle'; this.rest = 6; this.est = null; this.target = null; this.held = null; this.decoy = null; this.trust = 1; this.own = { U: 4.4, tau: 1.9 }; this.out = { to: [0, 0, 0], e: 0.1 }; this.W = { g: 9.81, height: (x, z) => sim.sl.height(x, z, 40), flow: (x, y, z) => sim.water(x, y, z, this.fo ??= [0, 0, 0]) }; this.cur = new Current(this.r); this.scent = new Scent(720, this.r); this.nose = new Nose(); this.keen = 1; this.numb = false; this.sn = 0; this.bait = null;
     for (let i = 0; i < 8; i++) this.add(i);
   }
   // the raft and its seals can be taken out, and put back
   // a whole tuna over the side, ahead of her. She hears it go in, and takes it apart in three bites
-  tuna(x, z, L) { const b = { whole: true, left: 3, p: [x, 2.4, z], v: [0, -1, 0], f: [this.r() - 0.5, 0, this.r() - 0.5], sink: 0.07, L, t: 0, turn: this.r() * 6, wet: false }; this.scent.bits.push(b); if (this.state !== 'idle') this.quit(0); this.bait = b; this.state = 'bait'; this.tt = 0; this.away = 0; this.cool = 0; return b; }
-  strip(bare) { this.bare = bare; this.seals.length = 0; this.party = this.target = this.held = this.est = this.decoy = null; this.state = 'idle'; this.sim.n.shake = 0; this.next = 5; this.scent.m.fill(0); this.scent.live = 0; this.scent.bits.length = this.scent.jobs.length = 0; this.around = null; if (!bare) for (let i = 0; i < 8; i++) this.add(i); }
+  tuna(x, z, L) { [x, z] = this.hull.beside(x, z); const b = { whole: true, left: 3, p: [x, 2.4, z], v: [0, -1, 0], f: [this.r() - 0.5, 0, this.r() - 0.5], sink: 0.07, L, t: 0, turn: this.r() * 6, wet: false }; this.scent.bits.push(b); if (this.state !== 'idle') this.quit(0); this.bait = b; this.state = 'bait'; this.tt = 0; this.away = 0; this.cool = 0; return b; }
+  strip(bare) { this.bare = bare; this.hull.still(); this.seals.length = 0; this.party = this.target = this.held = this.est = this.decoy = null; this.state = 'idle'; this.sim.n.shake = 0; this.next = 5; this.scent.m.fill(0); this.scent.live = 0; this.scent.bits.length = this.scent.jobs.length = 0; this.around = null; if (!bare) for (let i = 0; i < 8; i++) this.add(i); }
   gauss() { let u = 0; while (u === 0) u = this.r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.28318 * this.r()); }
   add(i = this.seals.length, far = false) {
     const s = new Seal(1.15 + 0.45 * this.r() ** 1.5, this.r), a = i * 2.4, q = 1.0 + 0.95 * Math.sqrt(i + 0.3); s.spot = [Math.cos(a) * Math.min(q, 3.4), Math.sin(a) * Math.min(q, 3.4)]; s.t = 0;
@@ -50,7 +69,7 @@ export class Hunt {
     const R = this.raft, W = this.W, q = DECK * 0.8, y = (a, b) => W.height(clamp(R.p[0] + a, -A, A), clamp(R.p[2] + b, -A, A)), h = [y(q, 0), y(-q, 0), y(0, q), y(0, -q)], m = (h[0] + h[1] + h[2] + h[3]) / 4 + FREE, sx = (h[0] - h[1]) / (2 * q), sz = (h[2] - h[3]) / (2 * q), fl = W.flow(R.p[0], 0, R.p[2]), g = W.g;
     for (const i of [0, 2]) { const a = -0.05 * (R.p[i] - R.home[i / 2]) - 0.9 * (R.v[i] - fl[i]); R.a[i] += (a - R.a[i]) * Math.min(1, dt * 8); R.v[i] += a * dt; R.p[i] = clamp(R.p[i] + R.v[i] * dt, -A + DECK + 1, A - DECK - 1); }
     // it goes up, down and over with the water, and what lag there is it makes up
-    const y0 = R.p[1], v0 = R.v[1], k = Math.min(1, dt * 9), go = clamp(m - (R.m ?? m), -40 * dt, 40 * dt) * 0.92; R.m = m; R.p[1] += go + (m - R.p[1] - go) * k; R.v[1] = (R.p[1] - y0) / dt; R.a[1] += (clamp((R.v[1] - v0) / dt, -g, 30) - R.a[1]) * Math.min(1, dt * 8); const t = nrm([-sx, 1, -sz]), t0 = R.t ?? t; R.t = t; for (let i = 0; i < 3; i++) { const w = clamp(t[i] - t0[i], -3 * dt, 3 * dt) * 0.9; R.n[i] += w + (t[i] - R.n[i] - w) * Math.min(1, dt * 6); } R.n = nrm(R.n);
+    const K = this.hull, y0 = R.p[1], v0 = R.v[1], k = Math.min(1, dt * 9), go = clamp(m - (R.m ?? m), -40 * dt, 40 * dt) * 0.92; R.m = m; R.p[1] -= K.y; R.p[1] += go + (m - R.p[1] - go) * k; K.settle(dt, g); R.p[1] += K.y; R.v[1] = (R.p[1] - y0) / dt; R.a[1] += (clamp((R.v[1] - v0) / dt, -g, 30) - R.a[1]) * Math.min(1, dt * 8); const t = nrm([-sx, 1, -sz]), t0 = R.t ?? t; R.t = t; let n = R.lie ?? R.n; n = nrm(n.map((v, i) => { const w = clamp(t[i] - t0[i], -3 * dt, 3 * dt) * 0.9; return v + w + (t[i] - v - w) * Math.min(1, dt * 6); })); R.lie = n; R.n = nrm([n[0] + K.a[0], n[1], n[2] + K.a[1]]);
   }
   deckY(x, z) { const R = this.raft; return R.p[1] - ((x - R.p[0]) * R.n[0] + (z - R.p[2]) * R.n[2]) / R.n[1]; }
   over(p, m = 0) { const R = this.raft; return Math.abs(p[0] - R.p[0]) < DECK + m && Math.abs(p[2] - R.p[2]) < DECK + m; }
@@ -181,7 +200,7 @@ export class Hunt {
     if (!S.biteT && h.eaten < 1 && g > (this.gulp ?? 0) * 1.35) { S.biteT = 0.02; this.gulp = (this.gulp ?? 0) + 1; } h.eaten = clamp(h.eaten + (S.biteT > 0.12 && S.biteT < 0.6 ? dt * 0.62 : 0), 0, 1); if (h.eaten < 1) return false; h.st = 'gone'; this.seals.splice(this.seals.indexOf(h), 1); this.held = null; this.gulp = 0; this.shk = 0; S.events.push({ k: 'ate' }); this.later = 14; this.keen = Math.min(this.keen, 0.05); return true;       // her own spill does not send her round in circles
   }
   // ---------------- following her nose ----------------
-  chum(x, z) { this.scent.pour(x, z); this.keen = 1; this.poured = this.sim.time; this.hear(x, z); }
+  chum(x, z) { [x, z] = this.hull.beside(x, z); this.scent.pour(x, z); this.keen = 1; this.poured = this.sim.time; this.hear(x, z); }
   // a run of low splashes carries: she comes over for a look, and does not pin down exactly where it was
   hear(x, z) { const S = this.sim, p = S.st.p, d = hyp(x - p[0], z - p[2]); if (d > S.P.hear) return; const a = this.r() * 6.283, q = 3 + 5 * this.r() + d * 0.08; this.around = { p: [x, z], t: S.time }; if (S.mode !== 'roam' || this.state !== 'idle') return;                          // busy: she will look into it when she is done
      S.way = [clamp(x + Math.cos(a) * q, -A + 6, A - 6), -4 - 2 * this.r(), clamp(z + Math.sin(a) * q, -A + 6, A - 6)]; S.wayT = 60; S.pace = 0.46; S.events.push({ k: 'heard', d }); }
