@@ -8,7 +8,7 @@ import { DIM, RAFT } from './dim.js';
 import { Current, Scent, Nose } from './scent.js';
 const { A, H } = DIM, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], nrm = v => { const l = hyp(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const rng32 = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-export const DECK = 4.5, FREE = 0.55;                                       // half the width of the raft, and how high its deck floats
+export const DECK = 4.5, FREE = 0.55, THICK = 0.90;                         // half the width of the raft, how high its deck floats, and how far its floats reach below the boards
 // Contrast needed to see something: a constant fraction in bright light, rising as light fades or the thing shrinks toward the acuity limit
 const cThresh = (L, weber, knee, theta, fine) => weber * Math.sqrt(1 + Math.pow(10, knee) / L) * (1 + (fine / theta) ** 2), GLIMPSE = 0.1, DEG = Math.PI / 180;
 
@@ -73,24 +73,45 @@ export class Hunt {
     const R = this.raft, r = this.r, W = this.W, P = this.sim.P; s.t += dt; s.nod += dt; if (s.alarm > 0) s.alarm -= dt;
     if (s.st === 'deck' || s.st === 'go') {                                // resting, or shuffling to the edge. On a steep enough deck it slides whether it likes it or not
       const n = R.n, gw = this.sim.gw, ga = [gw[0] - R.a[0], gw[1] - R.a[1], gw[2] - R.a[2]], gn = dot(ga, n), gt = mad(ga, n, -gn), gl = hyp(...gt), mu = s.st === 'go' ? 0.05 : 0.38, N = Math.max(0, -gn); s.dv ??= [0, 0]; const vl = hyp(...s.dv), mv = vl > 0.05 || gl > mu * N; for (let i = 0; i < 2; i++) { const j = i * 2; s.dv[i] += dt * (mv ? gt[j] - (vl > 1e-3 ? s.dv[i] / vl : 0) * mu * N * 0.8 : -s.dv[i] * 8); if (s.st === 'go' && s.t > 0) s.dv[i] += (s.dir[i] * 2.6 * (s.face ?? 0) - s.dv[i]) * dt * 3.2; } if (!mv && s.st !== 'go') s.dv = [0, 0];
-      s.rel ??= [s.p[0] - R.p[0], s.p[2] - R.p[2]]; s.rel[0] += s.dv[0] * dt; s.rel[1] += s.dv[1] * dt; s.p[0] = R.p[0] + s.rel[0]; s.p[2] = R.p[2] + s.rel[1]; s.p[1] = this.deckY(s.p[0], s.p[2]) + 0.115 * s.L; s.v = [R.v[0] + s.dv[0], R.v[1], R.v[2] + s.dv[1]]; if (s.st === 'go' && s.t > 0) { const a0 = Math.atan2(s.f[2], s.f[0]), e = Math.atan2(s.dir[1], s.dir[0]) - a0, w = Math.atan2(Math.sin(e), Math.cos(e)), a = a0 + clamp(w * 3.4, -2.3, 2.3) * dt; s.f = [Math.cos(a), 0, Math.sin(a)]; s.face = Math.max(0, Math.cos(w)) ** 2; }      // it turns first, a step at a time, and then goes s.u = R.n; s.f = nrm(mad(s.f, s.u, -dot(s.f, s.u))); s.flap += (0.30 - s.flap) * dt * 5; s.tuck += (0.55 - s.tuck) * dt * 5; s.bend[0] += (0.25 * Math.sin(s.nod * 0.31 + s.L * 40) - s.bend[0]) * dt * 2; s.bend[1] += (0.22 + 0.10 * Math.sin(s.nod * 0.5) - s.bend[1]) * dt * 3; s.sub = 0;
+      s.rel ??= [s.p[0] - R.p[0], s.p[2] - R.p[2]]; s.rel[0] += s.dv[0] * dt; s.rel[1] += s.dv[1] * dt; s.p[0] = R.p[0] + s.rel[0]; s.p[2] = R.p[2] + s.rel[1]; s.p[1] = this.deckY(s.p[0], s.p[2]) + 0.115 * s.L; s.v = [R.v[0] + s.dv[0], R.v[1], R.v[2] + s.dv[1]]; if (s.st === 'go' && s.t > 0) { const a0 = Math.atan2(s.f[2], s.f[0]), e = Math.atan2(s.dir[1], s.dir[0]) - a0, w = Math.atan2(Math.sin(e), Math.cos(e)), a = a0 + clamp(w * 3.4, -2.3, 2.3) * dt; s.f = [Math.cos(a), 0, Math.sin(a)]; s.face = Math.max(0, Math.cos(w)) ** 2; }
+      // (it turns first, a step at a time, and then goes.) It lies the way the deck lies; one that has just come flying over the edge settles onto it in a third of a second
+      const lie = dot(s.u, n); s.u = lie > 0.9985 ? [...n] : nrm(s.u.map((x, i) => x + (n[i] - x) * (1 - Math.exp(-11 * dt)))); s.f = nrm(mad(s.f, s.u, -dot(s.f, s.u))); s.n = n; s.flap += (0.30 - s.flap) * dt * 5; s.tuck += (0.55 - s.tuck) * dt * 5; s.bend[0] += (0.25 * Math.sin(s.nod * 0.31 + s.L * 40) - s.bend[0]) * dt * 2; s.bend[1] += (0.22 + 0.10 * Math.sin(s.nod * 0.5) - s.bend[1]) * dt * 3; s.sub = 0;
       if (!this.over(s.p, 0.15)) { s.v[1] += s.st === 'go' ? 1.3 : 0.2; s.st = 'swim'; if (!this.party || s.dir === undefined) s.home = true; s.gait = 'under'; s.gt = 0.8; s.rel = null; s.dv = null; } return; }
     if (s.st === 'held' || s.st === 'gone') return; const free = s.p, top = W.height(free[0], free[2]);
     // landing on the raft
-    if (s.v[1] < 1.2 && this.over(s.p, -0.1) && s.p[1] > R.p[1] - 0.5 && s.p[1] < this.deckY(s.p[0], s.p[2]) + 0.13 * s.L) { s.st = 'deck'; s.home = false; s.t = 0; s.rel = [s.p[0] - R.p[0], s.p[2] - R.p[2]]; s.dv = [s.v[0] * 0.5, s.v[2] * 0.5]; s.alarm = 0; s.saw = -1; s.jink = null; return; }
+    const h = s.p[1] - this.deckY(s.p[0], s.p[2]), h0 = s.h0 ?? h; s.h0 = h;
+    if (s.v[1] - R.v[1] < 1.2 && this.over(s.p, -0.1) && h < 0.13 * s.L && Math.max(h, h0) > -0.05) { s.st = 'deck'; s.out = null; s.h0 = undefined; s.home = false; s.t = 0; s.rel = [s.p[0] - R.p[0], s.p[2] - R.p[2]]; s.dv = [s.v[0] * 0.5, s.v[2] * 0.5]; s.alarm = 0; s.saw = -1; s.jink = null; return; }
     let want, eff = 0.2, wmax = 1.9; const Q = this.party, sk = this.sim.st, m = this.mouth(), to = sub(s.p, m), d = hyp(...to);
-    if (s.limp > 0) { s.limp -= dt; s.move(dt, s.f, 0, 0.3, W); return; }
+    if (s.limp > 0) { s.limp -= dt; s.move(dt, s.f, 0, 0.3, W); this.bump(s); return; }
     if (s.alarm > 0 || s.home || !Q) { const back = [R.p[0] - s.p[0], 0, R.p[2] - s.p[2]], bl = hyp(back[0], back[2]) || 1; let dir = [back[0] / bl, 0, back[2] / bl]; eff = s.alarm > 0 ? 0.8 : 0.16; wmax = s.alarm > 0 ? 5 : 2.2; if (bl < 7 && s.alarm <= 0) eff = 0.5;
-      // up and out: a steep rush at the edge of the raft
-      if (bl < DECK + 5.5 && bl > DECK + 1.2 && s.p[1] < top) { const e = Math.max(Math.abs(back[0]), Math.abs(back[2])) - DECK; s.hop = e < 1.7 ? 1 : 0; dir[1] = s.hop ? 1.15 : clamp((top - 1.5 - s.p[1]) * 0.8, -0.8, 0.8); eff = 0.95; wmax = 7; } else if (this.over(s.p, 0.6) && s.p[1] < top) dir = [-dir[0], -0.2, -dir[2]]; else dir[1] = this.bob(s, dt, top, s.alarm > 0 ? 1 : 0.6); want = nrm(dir); }
+      if (Math.max(Math.abs(back[0]), Math.abs(back[2])) < DECK + 5.6) { const c = this.climb(s, dt, top); want = c.want; eff = c.eff; wmax = 7; } else { s.out = null; dir[1] = this.bob(s, dt, top, s.alarm > 0 ? 1 : 0.6); want = nrm(dir); } }
     else { const h = Math.atan2(Q.v[1], Q.v[0]), c = Math.cos(h), z = Math.sin(h), gx = Q.p[0] + s.slot[0] * c - s.slot[1] * z + Q.v[0] * 1.4 - s.p[0], gz = Q.p[1] + s.slot[0] * z + s.slot[1] * c + Q.v[1] * 1.4 - s.p[2], gl = hyp(gx, gz) || 1; eff = clamp(0.14 + (gl - 2.8) * 0.06, 0.05, 0.6); want = [gx / gl, this.bob(s, dt, top, 0.75), gz / gl]; if (Q.hold > 0) { eff = clamp((gl - 1) * 0.05, 0.015, 0.4); if (eff < 0.1) { s.gait = 'under'; s.gt = 0.5; const w = s.nod * 0.5 + s.L * 9; want = [Math.cos(w), clamp(0.55 - (s.p[1] - top) * 3, -0.3, 0.8), Math.sin(w)]; wmax = 0.9; } } want = nrm(want); if (s.gait === 'jump') eff = Math.max(eff, 0.55); }     // now and then the party stops to float and look about
     // it has seen her: get out of the line of her rush, then double back past her tail
     if (s.jink) { const vh = nrm(sk.v), U = sk.U, ahead = dot(to, vh); s.jink.t += dt; if (s.jink.t > P.sealReact) { if (d < 11 && ahead > -1 && U > 1.6) { let e = mad(to, vh, -ahead); const el = hyp(...e); if (el < 0.15 || !s.jink.e) { const q = nrm(cross(vh, [0.3, 1, 0.2])), a = r() * 6.283; s.jink.e = nrm(mad(q.map(x => x * Math.cos(a)), cross(vh, q), Math.sin(a))); } if (el > 0.5) s.jink.e = nrm(mad(s.jink.e, e, 0.10)); e = s.jink.e; if (s.p[1] > top - 0.5 && e[1] > -0.1) e = nrm([e[0], -0.15, e[2]]); want = d < 3.2 ? nrm(mad(e, vh, -0.8)) : e; eff = 1; wmax = 8; } else if (s.jink.t > 2.5) { s.jink = null; } } }
-    s.move(dt, want, eff, wmax, W);
+    s.move(dt, want, eff, wmax, W); this.bump(s);
     // the water she shoves ahead of her reaches its whiskers a moment before she does
     if (!s.jink && s.alarm <= 0 && s.sub > 0.3 && sk.U > 2.5 && d < P.sealFeel * sk.U / 4.5 * P.TL / 4 && dot(sk.v, to) > 0.8 * sk.U * d) this.startle(s);
     // looking down. Each glance succeeds or fails on contrast, distance and light
     if (s.saw < 0 && s.sub > 0.3 && this.state !== 'idle') { const v = this.sealView(s); if (r() < P.sealVigil * dt * (1 - Math.exp(-((v.C / v.Ct) ** 3)))) { s.saw = this.sim.time; if (v.d < 30 && dot(sk.v, to) > 0 && sk.U > 1.5) { this.startle(s); } else s.saw = -1; } }
+  }
+  // out of the water: from a few metres off and two metres down it turns up in one long curve, comes out steeply a little way short of the edge, and flies over it.
+  // The curve is a quarter-round of 4.1 m that ends at 64 degrees, and the speed is what it takes to rise 1.15 m, whatever the gravity
+  climb(s, dt, top) {
+    const R = this.raft, x = s.p[0] - R.p[0], z = s.p[2] - R.p[2], c = s.out ??= { run: false, t: 0 }; c.t += dt; if (c.n === undefined) { c.a = Math.abs(x) > Math.abs(z) ? 0 : 2; c.n = Math.sign(c.a ? z : x) || 1; if (Math.abs(R.p[c.a] + c.n * (DECK + 7)) > A - 1) c.n = -c.n;
+      // it makes for a free place, clear of those that lie there and of those that are coming up beside it
+      const i = 2 - c.a, at = o => c.n * (DECK - 0.9) - (o.p[c.a] - R.p[c.a]), room = k => { let m = 9; for (const o of this.seals) if (o !== s) { if (o.st === 'deck' || o.st === 'go') m = Math.min(m, hyp(o.p[i] - R.p[i] - k, at(o))); else if (o.out?.k !== undefined && o.out.a === c.a && o.out.n === c.n) m = Math.min(m, Math.abs(o.out.k - k)); } return m; }, k0 = clamp(c.a ? x : z, -3.4, 3.4); let far = -1; for (let j = 0; j < 9 && far < 1.4; j++) { const k = clamp(k0 + (j % 2 ? 0.8 : -0.8) * Math.ceil(j / 2), -3.6, 3.6), m = room(k); if (m > far) { far = m; c.k = k; } } }
+    const off = (c.a ? z : x) * c.n - DECK, al = (c.a ? x : z) - c.k, dep = top - s.p[1], put = (o, y, t) => nrm(c.a ? [t, y, o * c.n] : [o * c.n, y, t]), into = -s.f[c.a] * c.n;
+    if (!c.run && off > (into > 0.3 ? 3.7 : 4.4) && off < 6.8 && Math.abs(al) < 1.6 && dep > 1.3) { c.run = true; c.t = 0; }
+    if (!c.run) { const o = 4.8 - off; return { want: put(o, clamp((off < 0.9 && dep < 1.9 ? -1.2 : dep - 2.2) * 0.8, -0.8 * Math.abs(o) - 0.5, 0.8 * Math.abs(o) + 0.5), -al), eff: s.alarm > 0 ? 0.95 : 0.45 }; }
+    const q = off - 0.9, bend = o => clamp(0.90 - o / 4.1, 0, 0.90), low = 4.1 * (Math.sqrt(1 - bend(q) ** 2) - 0.436), e = Math.asin(bend(q - 0.35)) + clamp((dep - low) * 0.4, -0.35, 0.35), V = Math.min(6.2, Math.sqrt(2.3 * this.W.g) / 0.9);
+    if (c.t > 4 || off < 0 && dep > 0.35) s.out = null;      // too low or too late: out and round again
+    return { want: put(-Math.cos(e), Math.sin(e), clamp(-al * 0.25, -0.4, 0.4)), eff: clamp(0.0372 * V * V + (V - hyp(...s.v)) * 0.35, 0.15, 1.35) };
+  }
+  // the raft is solid. What swims against its side is stopped there, and what comes up below it stays below
+  bump(s) {
+    const R = this.raft, r = 0.13 * s.L, W = DECK + r; if (!this.over(s.p, 1)) return; const hc = s.p[1] - this.deckY(s.p[0], s.p[2]);
+    for (const a of hc < -0.1 ? [0.40, 0] : [0]) { const x = s.p[0] + s.f[0] * a * s.L - R.p[0], z = s.p[2] + s.f[2] * a * s.L - R.p[2], ex = W - Math.abs(x), ez = W - Math.abs(z), h = s.p[1] + s.f[1] * a * s.L - this.deckY(x + R.p[0], z + R.p[2]), dn = h + THICK + r; if (ex <= 0 || ez <= 0 || h > -0.05 || dn <= 0) continue;
+      const i = ex < ez ? 0 : 2, e = Math.min(ex, ez), g = Math.sign(i ? z : x) || 1; if (e < dn) { s.p[i] += g * e; const w = (s.v[i] - R.v[i]) * g; if (w < 0) s.v[i] -= g * w; } else { s.p[1] -= dn; if (s.v[1] > R.v[1]) s.v[1] = R.v[1]; } }
   }
   startle(s) { s.jink = { t: 0, e: null }; s.alarm = 14; s.saw = this.sim.time; }
   // up for air, then under again: a fast seal leaps clear, a slow one just rolls its back out
