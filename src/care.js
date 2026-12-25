@@ -12,7 +12,7 @@ import { Follow } from './follow.js';
 import { DIM, RAFT, START } from './dim.js';
 import { WHO, an } from './shoal.js';
 import { onFace, mulT } from './view.js';
-import { get, keep, nudge } from './host.js';
+import { get, keep, give, nudge } from './host.js';
 const { A, H } = DIM, DAY = 86400, WALKERS = { crab: 'rock crab', star: 'bat star', urchin: 'purple urchin' }, SWIMMERS = ['gar', 'fish', 'opal', 'head', 'bass'], KEY = 'jawz.pet', PAST = 'jawz.past', REEF = 'jawz.reef', clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, far = () => innerWidth < innerHeight ? 470 : 262;
 const WORDS = { f: { S: 'She', s: 'she', o: 'her', p: 'her', P: 'Her', self: 'herself' }, m: { S: 'He', s: 'he', o: 'him', p: 'his', P: 'His', self: 'himself' } }, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], PLAY = { ball: 'ball', kelp: 'kelp', hoop: 'hoop', ice: 'ice', torch: 'light' }, many = (n, one, more = one + 's') => `${NUM[n] ?? n} ${n === 1 ? one : more}`;
 // a stretch of time in words, to the nearest unit that matters
@@ -259,7 +259,7 @@ export class Care {
   }
   // the drawing, in words, for whoever cannot see it
   told2(k, L) { return `${LESSONS[k]}: right in each session, ${L.ses.slice(-12).join(', ') || 'none yet'}, of ${TRIALS}`; }
-  saveCsv() { const a = this.el('a', { href: URL.createObjectURL(new Blob([this.lessons.csv()], { type: 'text/csv' })), download: `${this.name.replace(/[^\w -]/g, '') || 'shark'} lessons.csv` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  saveCsv() { give(new Blob([this.lessons.csv()], { type: 'text/csv' }), `${this.name.replace(/[^\w -]/g, '') || 'shark'} lessons.csv`); }
   // after a death: what became of her, the reef that has her now, and another shark
   lastSteps() {
     const { press } = this, me = this, why = () => { const d = me.dead, { S, s, p } = me.w; return d?.bored ? `${S} had nothing to do for weeks, went off ${p} food and starved.` : `${S} had not eaten for ${span(d?.unfed ?? 0)} of ${p} time.`; };
