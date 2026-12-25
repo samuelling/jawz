@@ -47,6 +47,8 @@ export class Pet {
   get flesh() { return this.s.lean / (massOf(this.s.L) * (1 - F.liver)); }        // 1 when nothing has been burnt; she dies at F.starve
   // how many of your days she would last from here with nothing to eat
   get lasts() { const s = this.s, M = massOf(s.L), E = Math.max(0, s.liver) * F.eLiver + Math.max(0, s.lean - F.starve * M * (1 - F.liver)) * F.eLean + s.gutE * F.used; return E * 1e6 / (this.rest * 0.93) / DAY / CLOCK; }
+  // if nobody came from now on: in how many of your seconds she is hungry, thin, and dead
+  ahead(max = 40 * DAY, h = 3 * 3600) { const p = new Pet(JSON.parse(JSON.stringify(this.s))), o = { hungry: null, thin: null, dies: null }; for (let t = 0; t <= max; t += h) { if (o.hungry === null && p.full < 0.3) o.hungry = t; if (o.thin === null && p.fat < 0.045) o.thin = t; if (p.s.dead) { o.dies = t - h + p.s.dead.you; break; } p.live(h); } return o; }
   get girth() { return Math.sqrt(this.body / massOf(this.s.L)); }
   // oil floats and flesh does not: what she weighs in water follows from how much oil she carries
   get sink() { const o = this.fat * F.oil, ref = F.liver * F.oil, lean = (1 - ref) / (1 / 1.015 / 1025 - ref / 915), rho = 1 / ((1 - o) / lean + o / 915); return clamp(rho / 1025 - 1, 0, 0.05); }

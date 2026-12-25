@@ -11,6 +11,7 @@ import { PARAMS, defaults } from './params.js';
 import { massOf } from './body.js';
 import { Care } from './care.js';
 import { BOWL } from './rock.js';
+import { app as host, feel, picture, nudge, awake as lit } from './host.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), base = new URL('../assets', import.meta.url).href;
 const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
@@ -145,7 +146,7 @@ function mode(m) {
   care.leave(); label(); sim.sl.calm = 0; stirred = sim.time; ACTS.hunt.enter(); open('shark', true); from.tank[2](); cam.auto = 0.035; intro = 3.2; others(); if (handy) fold(true); tick();
 }
 // the way to the other mode, in the list behind the three dots
-const others = () => { $('#other').textContent = care.on ? 'Open the simulator' : care.pet ? `Back to ${care.name}` : 'Pet shark'; }; $('#other').onclick = () => mode(care.on ? 'sim' : 'pet');
+const others = () => { $('#other').textContent = care.on ? 'Open the simulator' : care.pet ? `Back to ${care.name}` : 'Pet shark'; const b = $('#nud'); b.hidden = !host || !care.on || !care.pet || care.dead; b.setAttribute('aria-pressed', nudge.on); }; $('#other').onclick = () => mode(care.on ? 'sim' : 'pet');
 // leaving the simulator puts everything back
 function quit() { ACTS[act].leave(); mine(); act = 'hunt'; fast = towing = grabbing = lampOn = demo = shown = false; what = null; if (tilt) setTilt(false); peelT = null; look.peel = 0; dayT = 1; sim.tank.hum = 0; shop(false); sheet?.(true); }
 care = api.care = new Care({ sim, cam, look, snd, dir, note, el, press, toggle, seg, lab, gauge, put, $, touch, heave, life: () => life, sec: () => sec, go: id => open(id), dayTo: v => { dayT = v; }, settle: t => settle(t), title0: document.title, redo: () => { if (!care.on) return; if (!find(sec)) open(''); else { build(); fill(); places(); } }, refresh: () => { if (care.on) retell(); } });
@@ -182,9 +183,9 @@ $('#label').addEventListener('click', () => { if (handy && sec !== 'adopt') $('#
   P.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; dy = 0; y0 = handy && e.touches.length === 1 && !['adopt', 'gone'].includes(sec) && !e.target.matches('input') && (shut || BODY.scrollTop <= 0) ? t.clientY : null; }, { passive: true });
   P.addEventListener('touchmove', e => { if (y0 === null) return; const t = e.touches[0], d = t.clientY - y0; if (shut) { if (d < -22) { y0 = null; fold(false); } return; } if (!dy && (d < 5 || Math.abs(t.clientX - x0) > d)) { if (d < -5) y0 = null; return; } dy = Math.max(1, d); e.preventDefault(); P.style.setProperty('--pull', dy + 'px'); }, { passive: false }); P.addEventListener('touchend', done); P.addEventListener('touchcancel', done); }
 // the screen stays lit while she is being watched, until five minutes after the last touch
-async function keepOn() { awake = performance.now() + 3e5; if (lock || !touch || test || !navigator.wakeLock) return; lock = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } } setInterval(() => { if (lock?.release && performance.now() > awake) lock.release(); }, 2e4);
+async function keepOn() { awake = performance.now() + 3e5; if (host) { if (!lock) lit(lock = true); return; } if (lock || !touch || test || !navigator.wakeLock) return; lock = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } } setInterval(() => { if (performance.now() < awake) return; if (host && lock) lit(lock = false); else if (lock?.release) lock.release(); }, 2e4);
 // in the app, a knock in the hand to go with what happens on the screen
-const FEEL = { tap: 'knock', bite: 'bite', strike: 'heavy', landed: 'heavy', ring: 'tick', bonk: 'soft', got: 'bite', latch: 'bite', tore: 'heavy', crash: 'heavy', snatched: 'bite', petted: 'soft', ice: 'bite', snap: 'bite', clack: 'soft', trial: 'tick', through: 'tick' }, feel = k => { if (k) window.webkit?.messageHandlers?.hand?.postMessage({ k }); };
+const FEEL = { tap: 'knock', bite: 'bite', strike: 'heavy', landed: 'heavy', ring: 'tick', bonk: 'soft', got: 'bite', latch: 'bite', tore: 'heavy', crash: 'heavy', snatched: 'bite', petted: 'soft', ice: 'bite', snap: 'bite', clack: 'soft', trial: 'tick', through: 'tick' };
 
 // ---------------- what all this is ----------------
 function about(on) {
@@ -228,9 +229,13 @@ let asked = false; const hear = v => { snd.set(v); $('#snd').setAttribute('aria-
 const wake = e => { const key = e.type === 'keydown'; if (!e.isTrusted || e.type === 'pointerdown' && e.pointerType !== 'mouse' || key && (e.metaKey || e.ctrlKey || e.altKey || e.key.length > 1 && !/^(Enter|Arrow)/.test(e.key))) return; const own = e.target.closest?.('#snd') || key && !typing(e) && /^m$/i.test(e.key); if (snd.on) { if (snd.cx.state !== 'running') snd.cx.resume(); } else if (!asked && !own && !e.target.closest?.('a')) hear(true); if (own || snd.on) asked = true; };
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, wake, true); if (!test && navigator.userActivation?.hasBeenActive) { asked = true; hear(true); }
 document.addEventListener('visibilitychange', () => { if (snd.cx) snd.cx[document.hidden || !snd.on ? 'suspend' : 'resume'](); if (!care?.pet) return; if (document.hidden) { if (care.on) care.save(); } else if (care.on) { const t = care.back(); if (t) note(t, 6); } }); addEventListener('pagehide', () => { if (care?.on) care.save(); }); setInterval(() => { if (document.hidden && care?.on) care.title(); }, 30000);
-for (const k of ['pet', 'sim']) $('#m-' + k).onclick = () => mode(k); const more = v => { $('#eye').classList.toggle('more', v); $('#more').setAttribute('aria-expanded', v); }; $('#more').onclick = () => more(!$('#eye').classList.contains('more')); addEventListener('pointerdown', e => { if (!e.target.closest?.('#eye')) more(false); if (!e.target.closest?.('#views')) $('#views').classList.remove('up'); }, true); $('#rest').addEventListener('click', () => more(false)); $('#tag').onclick = () => { if (care.seen) care.shadowOf(care.seen.q); };
+for (const k of ['pet', 'sim']) $('#m-' + k).onclick = () => mode(k); const more = v => { $('#eye').classList.toggle('more', v); $('#more').setAttribute('aria-expanded', v); }; $('#more').onclick = () => { others(); more(!$('#eye').classList.contains('more')); }; addEventListener('pointerdown', e => { if (!e.target.closest?.('#eye')) more(false); if (!e.target.closest?.('#views')) $('#views').classList.remove('up'); }, true); $('#rest').addEventListener('click', () => more(false)); $('#tag').onclick = () => { if (care.seen) care.shadowOf(care.seen.q); };
+$('#nud').onclick = async () => { const on = await nudge.ask(!nudge.on), n = care.name; others(); note(on ? `You will hear when ${n} is hungry.` : nudge.barred ? 'Notifications are switched off for JAWZ in Settings.' : 'No more reminders.', 4.5); if (on) care.remind(); };
+api.down = () => { if (care.on) { care.save(); care.remind(); } };                // the app calls this on its way to the background
 $('#slow').onclick = e => { const on = slowT === 1; slowT = on ? 0.22 : 1; e.target.setAttribute('aria-pressed', on); }; $('#snd').onclick = () => hear(!snd.on); $('#hide').onclick = e => { const b = document.body.classList.toggle('bare'); e.target.textContent = b ? 'Show' : 'Hide'; lay(); };
-$('#pic').onclick = () => { paint(0); canvas.toBlob(async b => { const f = new File([b], 'JAWZ.png', { type: 'image/png' }); if (touch && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const a = el('a', { href: URL.createObjectURL(b), download: 'JAWZ.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
+// a picture to keep is drawn once more, finer than what has been running. The next frame goes back to the size it had
+const still = () => { const k = Math.max(scale, Math.min(devicePixelRatio || 1, 2)), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), was = view.lite; if (w > canvas.width) { canvas.width = w; canvas.height = h; view.size(w, h); view.lite = 0; } paint(0); view.lite = was; };
+$('#pic').onclick = () => { still(); if (host) return picture(canvas.toDataURL('image/png').slice(22)); canvas.toBlob(async b => { const f = new File([b], 'JAWZ.png', { type: 'image/png' }); if (touch && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const a = el('a', { href: URL.createObjectURL(b), download: 'JAWZ.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
 
 // leave room for the column, or on a phone for whatever menu is open: shift the lens instead of shrinking the picture
 function lay() {
@@ -238,7 +243,7 @@ function lay() {
   const drawer = $('#shop').classList.contains('open') ? 390 : 0, bare = document.body.classList.contains('bare'), P = $('#panel').getBoundingClientRect(); document.body.style.setProperty('--drawer', drawer + 'px');
   if (!handy) { cam.off = bare ? [0, 0] : [clamp((P.right + 10 - drawer) / w, -0.24, 0.45), 0.02]; return; }
   document.body.style.setProperty('--ph', Math.round(P.height) + 'px'); if (sec === 'adopt') { const D = $('#dock').getBoundingClientRect(); cam.off = h < 500 ? [clamp(D.right / w, 0, 0.5), 0] : [0, -clamp(D.bottom / h, 0, 0.42)]; } else if (shut || bare) cam.off = [0, 0.03]; else cam.off = h < 500 ? [clamp(P.right / w * 0.82, 0, 0.5), 0.02] : [0, clamp(P.height / h, 0, 0.34)];
-} addEventListener('resize', lay); new ResizeObserver(lay).observe($('#panel'));
+} addEventListener('resize', lay); new ResizeObserver(() => requestAnimationFrame(lay)).observe($('#panel'));
 
 // ---------------- go ----------------
 try {
