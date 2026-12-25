@@ -225,7 +225,8 @@ The 38 papers it leans on most are listed on the page itself, under *What?*, eac
 - Her head turns with every beat, about 9 degrees to each side at rest and 7 at a brisk pace. In two kinds of shark a meter long it is 7.5 (McComb 2009);
   nobody has measured a white shark's. In a sprint her snout swings 8% of her length from side to side, and nothing measured says whether that is right.
 - The surface is linear: crests do not curl or break. Spray and foam are drawn where they would. A shove hard enough to
-  send water over the rim is well past where linear waves are accurate.
+  send water over the rim is well past where linear waves are accurate. There a crest is flattened off just above the
+  glass and a trough 28 m down, where a real wave that tall would have fallen over.
 - Scent parcels are round and smooth. Real plumes are torn into filaments, which matters to how animals follow them.
 - The shape is sculpted from photographs and published landmarks, not scanned. At 4 m it displaces about a
   tenth more than the tag length-mass relation gives. Head cartilages and nerves are laid out from descriptions.
