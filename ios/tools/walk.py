@@ -13,6 +13,7 @@ pick = next((p for p in map(find, names) if p), None)
 if not pick: sys.exit('none of these simulators: ' + ', '.join(names) + '\nthere are: ' + ', '.join(sorted({d['name'] + ' ' + r.split('.')[-1] for r, d in have})))
 run, dev = pick; U = dev['udid']; print(dev['name'], run.split('.')[-1], U, flush=True); (out / 'device').write_text(U)
 sim('boot', U); sim('bootstatus', U, '-b', timeout=900)
+sim('spawn', U, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true')       # no lesson from the keyboard on its first use
 r = sim('install', U, app); print('install', r.returncode, r.stderr[:300])
 docs = pathlib.Path(sim('get_app_container', U, ID, 'data').stdout.strip()) / 'Documents'; docs.mkdir(exist_ok=True)
 for f in docs.iterdir(): f.is_file() and f.unlink()                    # nothing left over from the last walk

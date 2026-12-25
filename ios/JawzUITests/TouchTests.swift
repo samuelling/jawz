@@ -20,6 +20,15 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.exists && b.isHittable { b.tap() }
     }
 
+    // a keyboard that is used for the first time gives a lesson about sliding fingers, which takes the next touch for itself
+    private func meet() {
+        for _ in 0 ..< 3 {
+            let lesson = app.buttons["Continue"].firstMatch; if lesson.exists && lesson.isHittable { lesson.tap(); sleep(1) }
+            press("Meet the pup")
+            let end = Date() + 6; while Date() < end { if now()?.pet == "Ida" { return }; usleep(100_000) }
+        }
+    }
+
     /// The device on its side and back: the tank fills whatever shape there is, and she stays in it.
     func testTurning() throws {
         continueAfterFailure = true
@@ -30,7 +39,7 @@ final class TouchTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         until(15, "it lies on its side") { $0.w > $0.h }; sleep(4); picture("first page, on its side")
         let field = app.webViews.textFields.firstMatch; if field.waitForExistence(timeout: 5) { field.tap(); sleep(1); app.typeText("Ida"); sleep(1); picture("keyboard, on its side") }
-        press("Meet the pup")
+        meet()
         until(12, "she has a name") { $0.pet == "Ida" }; sleep(7); picture("the pup, on its side")
         if now()?.shut == true { press("Feed") }
         until(5, "Feed opens") { !$0.shut }; sleep(1); picture("feed, on its side")
@@ -53,7 +62,7 @@ final class TouchTests: XCTestCase {
         picture("keyboard")
         XCTAssertEqual(now()?.y ?? -1, 0, "the keyboard pushed the page away")
         app.typeText("Ida")
-        press("Meet the pup")
+        meet()
         until(12, "she has a name") { $0.pet == "Ida" }
         until(12, "sound comes on by itself") { $0.sound == "running" }
         sleep(6); picture("the pup")
