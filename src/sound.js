@@ -69,7 +69,10 @@ export class Sound {
       case 'ring': this.shot('bell', { p, far: 70, v: 0.75 * clamp(e.v ?? 1, 0.25, 1.2), sea: true, rate: 0.995 + 0.01 * Math.random() }); if (!this.ear.under) this.shot('bell', { p, far: 50, v: 0.22 * clamp(e.v ?? 1, 0.25, 1.2) }); break;
       case 'bonk': S('bonk', { far: 12, v: clamp(e.v / 2, 0.15, 1), sea: true }); if (p[1] > -2) S('plop', { far: 12, v: 0.3 * clamp(e.v / 2, 0.2, 1) }); break;
       case 'clack': S('clack', { far: 16, v: 0.7 * (e.v ?? 1), sea: true }); break;
+      case 'lit': S('clack', { far: 9, v: 0.18, sea: true, rate: 0.72 }); break;
       case 'ice': S('ice', { far: 14, v: 0.8, sea: true }); break;
+      case 'snap': S('bite', { far: 10, v: 0.4, sea: true, take: 0, rate: 1.2 }); break;
+      case 'spits': S('bubbles', { far: 9, v: 0.5, sea: true }); break;
     }
   }
 }

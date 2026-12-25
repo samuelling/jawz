@@ -6,8 +6,8 @@ Live at https://linglab.org/jawz/
 
 ![The tank with the reef standing in it, her head close up, a pup taking a mackerel, a crab on the reef, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
 
-You name a newborn and look after her: throw her fish, give her something to do, teach her what a bell means. She lives a week for every day of
-yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
+You name a newborn and look after her: find out what she likes to eat, give her something to do, teach her shapes and numbers and find out how well
+she sees. She lives a week for every day of yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
 
 The simulator is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out against the light and
 goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 540,000 tonnes of
@@ -21,9 +21,9 @@ closed section says how things stand in it.
 
 | Pet shark | | Simulator | |
 | --- | --- | --- | --- |
-| Feed | throw her a fish | Behavior | hunt, smell or steer; make her leap; skip the waiting |
-| Play | toys, waves and, once she is big enough, seals | Tank | shove, grab, shake, gravity, light |
-| Bell | lessons | Body | take the skin off |
+| Feed | choose what she eats, and throw it to her | Behavior | hunt, smell or steer; make her leap; skip the waiting |
+| Play | ball, hoops, kelp, a light, a fish in ice, on a string or hidden in the reef, waves and, once she is big enough, seals | Tank | shove, grab, shake, gravity, light |
+| Learn | the bell, and four lessons with two lit panels | Body | take the skin off |
 | Reef | who lives there; drop it a fish; keep one of them company | Workshop | what if she were different, and every number |
 | Growth | how long she is; let time go by; let her go | | |
 
@@ -45,12 +45,29 @@ The growth limit was set by the length of the aquarium's first shark, a female t
 were left out as a test: 1.73 to 1.96 m in 137 days (model 1.96 m) and 1.45 to 1.78 m in 162 (model 1.79 m). All three were plumper than the model
 lets them be, by 6 to 14% of their weight. They ate 1.6% of their weight a day; the model eats 1.6 to 1.8%.
 
-**What she wants** (`src/pet.js`, `src/toys.js`). Hungry, she swims laps at the top where fish came from last. Full, after about six, she lets them
-sink. A ball, a hanging bed of kelp, a fish on a string, the school and, from 3 m, seals hold her interest for a minute or two each and win it back
-with rest. Whether sharks play is argued about; that they lose interest in what is always there is measured, in smaller species. The bell is learned
+**What she eats** (`src/food.js`). Mackerel, salmon, sablefish, squid, skate, tuna in pieces and, from 3 m, whale blubber, each with its own worth: 4 MJ in
+a kilogram of skate, 7.4 in what the aquarium fed, 28 in blubber (Semmens 2013). Young white sharks in the wild eat mostly fish and pick rays off the
+bottom, and the bigger ones eat fatter (Grainger 2020). She was born with likes and dislikes, which you find out by feeding her. The same thing every day
+wears off until she spits it out, and on one food alone she makes up to a quarter less of it. That last part is a guess about white sharks.
+
+**What she wants** (`src/pet.js`, `src/toys.js`). Hungry, she swims laps at the top where fish came from last. Full, after about six helpings, she lets
+them sink. A ball, a hanging bed of kelp, a hoop, a light in the dark, a fish on a string, the school and, from 3 m, seals hold her interest for a
+minute or two each and win it back with rest. A fish frozen in ice floats and thaws in three minutes, or cracks sooner if she tries her teeth on it. One
+hidden in the reef she cannot see: she has to smell her way to it, with the same nose and the same current as in the simulator, before the crabs have it.
+She goes through a hoop out of curiosity; feed her within ten seconds of it and she will do it again to be fed, and in time through three in a row. Whether sharks play is argued about; that they lose interest in what is always there is measured, in smaller species. The bell is learned
 from how surprising each fish is (Rescorla and Wagner's rule): four rings that bring one and she comes, quicker than the thirty or so lessons young
 Port Jackson sharks took (Guttridge & Brown 2013), for the sake of your patience. Rings that bring nothing are slowly forgotten. She can learn to
 ring it herself, as lemon sharks did for Eugenie Clark in 1959.
+
+**Lessons** (`src/lessons.js`, `src/board.js`). Two lit panels hang in the water, there is fish behind one of them, and she has to work out which, ten
+times to a session. She has learned it when seven of ten are right three sessions running, the rule used with small sharks. *Shapes*: a square against a
+triangle (after Fuss, Bleckmann & Schluessel 2014). *Dots*: more against fewer, with the sizes mixed up so that only the number helps; bamboo sharks told
+five from three and not five from four (Kreuter 2021). *Bars*: a grating that gets fainter once she knows the job, so that her results draw the curve
+that says how little contrast she can see. *Switch*: the rule turns round, again and again (Daniel 2020). Each choice is a draw between what her eyes make
+of the panels and what the panels have been worth so far; each fish, or none, moves that worth by a part of the surprise. How fast she learns, how good
+she is with numbers and how well she sees were settled by chance the day she was born, within what smaller species do, and are written nowhere on the
+page. Of a few hundred simulated pupils the middle one learned shapes in four sessions, and the threshold read off the curve came out within half an
+octave of the true one for most. *Save the results* writes every trial to a table. Nobody has taught a white shark any of this.
 
 **Neglect.** In your days:
 
@@ -180,6 +197,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 
 - Your own shark is a model of a white shark's body with guesses for its spirits. White sharks do not keep: the longest stay at Monterey was 198 days.
 - The reef's numbers are rough figures for such animals, set so that it thins and thickens over weeks. Strawberry anemones are drawn several times life size.
+- What a white shark can learn, how many she can tell apart and how faint a pattern she sees are borrowed from small sharks. Fuss 2014 and Daniel 2020 were read as abstracts only.
 - Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
 - She strikes at a flatter angle than tagged sharks do: about 52 degrees on average against about 75. Told simply to leap, she goes up at 76.
@@ -194,7 +212,7 @@ The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
 ## Working on it
 
     python3 -m http.server          # then open http://localhost:8000
-    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; the reef's books; the gulls. About ten minutes
+    npm test                        # water against theory; swimming, hunting, smell, growth and hunger against field and lab numbers; lessons, toys and foods; the reef's books; the gulls. About a quarter of an hour
     node test/measure.mjs           # every number quoted above
     python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets ; python3 tools/gull.py assets ; python3 tools/sounds.py assets
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills; add --pet, --phone (393 852) or --webkit (Safari's engine)

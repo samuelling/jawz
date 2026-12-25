@@ -117,8 +117,10 @@ struct Eye { int face; float tE; vec3 P,d,n; float F; vec3 pre,tint; bool solid;
 `;
 
 export const VOLUME = HEAD + WATER + PATH + `
-out vec4 o; uniform float uSteps, uSeed, uBlur;
+out vec4 o; uniform float uSteps, uSeed, uBlur; uniform vec3 uTorchO; uniform vec4 uTorch;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+// the torch's beam, seen by what the water scatters of it. It is far thinner than the steps of the march, so it has steps of its own, close together near the eye
+vec3 shaft(vec3 a,vec3 d,float len,float j){ if(uTorch.w<=0.) return vec3(0); vec3 c=ext(), s=vec3(0); float m=min(len,22.); for(float i=0.;i<14.;i++){ float u=(i+j)/14., t=m*u*u, dt=m*2.*u/14.; vec3 v=a+d*t-uTorchO; float r=length(v), q=dot(v/max(r,1e-3),uTorch.xyz); s+=exp(-c*(t+r))*(smoothstep(.990,.9982,q)+.05*smoothstep(.96,.992,q))*smoothstep(.4,4.,r)/(1.+r*r*.10)*dt; } return s*uSca*uTorch.w*vec3(1.,.97,.90)*52.*(hg(dot(-d,-uTorch.xyz),.55)*.6+.03); }
 vec3 march(vec3 a,vec3 d,float len,inout vec3 T,float N,float j){ vec3 c=ext(), sum=vec3(0); float ds=len/N; vec3 E=exp(-c*ds); for(float i=0.;i<N;i++){ vec3 X=a+d*(i+j)*ds, sg=foldS(X); X=foldP(X); vec3 dr=d*sg; float m1=dot(dr,uSunW), m2=dot(dr,vec3(-uSunW.x,uSunW.yz)), m3=dot(dr,uSunS);
     vec3 L=beamDown(X,uBlur,-1.)*(hg(m1,.72)*.75+.022)+beamBack(X,uBlur*1.5)*(hg(m2,.72)*.75+.022)+beamSide(X)*(hg(m3,.72)*.75+.022); L+=(skyAt(X.y)*1.25+sideAt(X)*.8+uDeep*2.)/(4.*PI); sum+=T*L*uSca*(1.-E)/c; T*=E; } return sum; }
 // all the water that would follow if the sea went on past X, with its floor below and its surface above, which mirrors the depths
@@ -128,7 +130,7 @@ void main(){ o=vec4(0,0,0,-1.); vec2 nd=vUV*2.-1.; vec3 ro=uCam, rd=normalize(uF
   if(!uIn){ vec3 i=1./rd, a=(vec3(-A,-H,-A)-ro)*i, b=(vec3(A,RIM,A)-ro)*i, lo=min(a,b), hi=max(a,b); float t0=max(lo.x,max(lo.y,lo.z)), t1=min(hi.x,min(hi.y,hi.z)); if(t1<max(t0,0.)) return; float tn=max(t0,0.); P=ro+rd*tn; vec3 n=vec3(0,1,0); if(t0>0.){ if(t0==lo.x) n=vec3(-sign(rd.x),0,0); else if(t0==lo.z) n=vec3(0,0,-sign(rd.z)); }
     if(t0>0.&&n.y<.5&&P.y<surf(P.xz).x){ face=n.x>.5?1:n.x<-.5?2:n.z>.5?3:4; tE=tn; d=refract(rd,n,1./NW); P-=n*.002; } else { float s=t0>0.&&P.y<surf(P.xz).x?0.:hitSurf(P,rd,t1-tn,1.,14); if(s<0.) return; P+=rd*s; tE=tn+s; vec4 w=surf(P.xz); vec3 q=normalize(vec3(-w.y,1.,-w.z)); if(dot(rd,q)>-.02) q=normalize(q-rd*(dot(rd,q)+.03)); d=refract(rd,q,1./NW); face=5; } }
   float len, wl=1e5, kw=1.; int e; seg(P,d,len,e); if(uIn){ float l=wallAt(P,d); if(l<len-.01){ kw=1.-wallFar(0.,l); if(kw<=0.){ len=l; e=3; } else wl=l; } } float s=-1., cv=0.; vec4 g=textureLod(tG0,vUV,0.); if(face<5){ if(g.g>.5&&g.b<.5*g.g){ float k=g.r/g.g+uD0-tE; if(k>0.&&k<len){ s=k; cv=1.; } } } else { vec4 q=seek(P,d,len,tL0,tG0,5,false,s); cv=q.a; } if(s>=0.&&cv>.5) len=s;
-  float j=ign(gl_FragCoord.xy); vec3 T=vec3(1), sum=march(P,d,min(len,wl),T,len>wl?uSteps*.7:uSteps,j); if(len>wl){ sum+=T*(1.-kw)*tail(P+d*wl,d); T*=kw; sum+=march(P+d*wl,d,len-wl,T,uSteps*.5,fract(j+.5)); } if(e==3&&!(s>=0.&&cv>.5)) sum+=T*tail(P+d*len,d);
+  float j=ign(gl_FragCoord.xy); vec3 T=vec3(1), sum=march(P,d,min(len,wl),T,len>wl?uSteps*.7:uSteps,j)+shaft(P,d,min(len,wl),j); if(len>wl){ sum+=T*(1.-kw)*tail(P+d*wl,d); T*=kw; sum+=march(P+d*wl,d,len-wl,T,uSteps*.5,fract(j+.5)); } if(e==3&&!(s>=0.&&cv>.5)) sum+=T*tail(P+d*len,d);
   if(e==2&&!(s>=0.&&cv>.5)){ vec3 X=P+d*len; vec4 w=surf(X.xz); vec3 n=normalize(vec3(-w.y,1.,-w.z)); float c=dot(d,n); if(c>0.){ float s2=NW*NW*(1.-c*c), F=1.; if(s2<1.){ float ct=sqrt(1.-s2), rs=(NW*c-ct)/(NW*c+ct), rp=(c-NW*ct)/(c+NW*ct); F=.5*(rs*rs+rp*rp); } if(uIn) F=farF(F,X,len); vec3 r=d-2.*c*n; r.y=min(r.y,-.03); r=normalize(r); if(F>.04){ float l2; int e2; X.y-=.004; seg(X,r,l2,e2); if(uIn){ float l=wallAt(X,r); if(l<l2){ l2=l; e2=3; } } T*=F; sum+=march(X,r,l2,T,max(uSteps*.45,4.),fract(j+.5)); if(uIn&&e2==3) sum+=T*tail(X+r*l2,r); } } }
   if(e==1&&!(s>=0.&&cv>.5)){ vec3 X=P+d*len; float F=wallF(X,d); if(uIn) sum+=T*wallFar(F,len)*tail(X,d); else if(F>.05){ float l2; int e2; X+=d*.003; seg(X,d,l2,e2); T*=F; sum+=march(X,d,l2,T,max(uSteps*.45,4.),fract(j+.5)); } }
   o=vec4(sum,s>=0.&&cv>.5?tE+len:1000.); }`;
@@ -271,7 +273,10 @@ void main(){ vec3 q=aPos, n=aNor; float s=X0-aPos.x; vA=aAttr; vR=aPos; vRN=aNor
   q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,vN); vF=bF; vUp=bU; gl_Position=place(within(X)); }`;
 // light on a solid thing, in water or in air
 export const LIT = `
-uniform vec3 uLampE; uniform float uPxL; float sunK=1.;      // sunK: how much of the sun in the hall gets past whatever stands in its way
+uniform vec3 uLampK, uTorchO; uniform vec4 uTorch; uniform float uPxL; float sunK=1.;      // sunK: how much of the sun in the hall gets past whatever stands in its way
+// the lamp at the camera, and a torch held beside it: from where, which way, how bright. Its light falls in a narrow cone
+vec3 lampAt(){ vec3 L=uLampK; if(uTorch.w>0.){ float c=dot(normalize(vX-uTorchO),uTorch.xyz); L=L*(1.-.85*uTorch.w)+vec3(1.,.97,.90)*uTorch.w*(78.*smoothstep(.990,.9982,c)+5.*smoothstep(.95,.995,c)); } return L; }
+#define uLampE lampAt()
 // a diver's lamp and a camera set for blue water: colours come back close by, and go again within a dozen metres
 float wet(){ return uFace==0?vD:max(vD-length(vP-uCam),0.); }      // how much water lies between it and the eye
 vec3 near3(vec3 E){ float day=smoothstep(.0,.45,uSunE.g), k=.64*exp(-wet()*.045)*mix(.30,1.,day); return mix(E,vec3(1.10,1.,.86)*dot(E,vec3(.10,.50,.40)),k)*vec3(exp(.060*day*min(wet(),14.)),1.,1.); }      // by night there is little colour to bring back

@@ -1,5 +1,5 @@
-// npm test: does the water behave like water, does she swim, hunt and smell like a shark, does yours eat, grow and learn, does the reef keep its books, and do the gulls come and go? Takes a few minutes.
-import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { reefTests } from './reef.mjs'; import { gullTests } from './gulls.mjs'; import fs from 'node:fs';
+// npm test: does the water behave like water, does she swim, hunt and smell like a shark, does yours eat, grow, learn and play, does the reef keep its books, and do the gulls come and go? Takes a few minutes.
+import { Slosh } from '../src/slosh.js'; import { A, H, RIM } from '../src/sim.js'; import { Current, Scent, Nose } from '../src/scent.js'; import { make, cruise, DT, hunts, seek, Tank as Sim } from './lib.mjs'; import { META } from './meta.mjs'; import { petTests } from './pet.mjs'; import { learnTests } from './learn.mjs'; import { reefTests } from './reef.mjs'; import { gullTests } from './gulls.mjs'; import fs from 'node:fs';
 let bad = 0; const ok = (name, v, lo, hi, u = '') => { const pass = v >= lo && v <= hi; if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${v.toFixed(3)} ${u} (expected ${lo} to ${hi})`); };
 const L = 2 * A, period = g => 2 * Math.PI / Math.sqrt(g * Math.PI / L * Math.tanh(Math.PI * H / L));
 // --- water ---
@@ -23,6 +23,8 @@ ok('sculpted volume against tagged mass', 0.00959 * 64 * 1025 * 1.015 / 579, 0.8
 { let n = 0; for (const [x, z] of [[46, 46], [-46, 20]]) { const s = new Sim({}, { seed: 300, modes: 48 }), h = s.hunt; s.sl.calm = 1; h.on = false; for (let i = 0; i < 300; i++) s.step(1 / 60); h.chum(x, z); for (let i = 0, go = 1; go && i < 60 * 150; i++) { s.step(1 / 60); for (const e of s.events) if (e.k === 'smell') { n++; go = 0; } s.events.length = 0; } } ok('chum tipped into a corner and by a wall: she smells it', n, 2, 2, 'of 2'); }
 // --- a shark of your own ---
 petTests(ok);
+// --- what she eats, learns and plays with ---
+learnTests(ok);
 // --- the reef under them ---
 reefTests(ok);
 // --- gulls ---
