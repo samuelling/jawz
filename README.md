@@ -241,6 +241,10 @@ Your shark, the reef and the sharks before her are kept in the browser's own sto
 `?low` asks for the lighter settings used on phones, and `?low&plain` for lighter ones still. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls, ? for what all this is. Sound starts with the first click, since browsers allow it no sooner.
 
+Behind *Filling the tank*, everything is drawn once, a few new programs at a time (`rehearse` in `src/app.js`), because iOS takes the graphics away from a page
+that keeps them busy for five seconds. Whatever is made only once has to be made before that. If the graphics are taken all the same, the page starts over with
+her in it, and with the lightest settings when it happens again within five minutes.
+
 **The app** is on the branch `ios`: this page, packed whole into an app for iPhone and iPad (`ios/`), so it needs no connection at all. `src/host.js` is
 the page's side of it. It does five things a page in Safari cannot. It keeps her books in a file of its own, since what a browser stores for a page may be
 cleared after a week without a visit. It knocks in the hand when she meets the glass, bites or comes down on the water. It hands pictures to the share
