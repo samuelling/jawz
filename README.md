@@ -159,23 +159,25 @@ with a delayed wake on the tail, slamming at the surface, buoyancy that switches
 the swimming is prescribed. Speed, the body wave, turning, coasting and leaping are what is left when the
 forces are added up. Steps of 1/720 s; halving the step changes the speed by a tenth of a percent.
 
-**Her nerves** (`src/nerve.js`). A spinal rhythm generator with stretch feedback sets the beat. Reflexes steer,
-bank and trim with the pectoral fins, and keep them just short of stalling. For a steep change of course she rolls and bends into it.
+**Her nerves** (`src/nerve.js`). A spinal rhythm generator with stretch feedback sets the beat. At a slow beat her body is stiff for the pace and bends only
+as it is told, so the wave has to be in the command; in a sprint the body and the water make most of it. So there are two patterns of muscle, fitted once
+each, and she slides from one to the other with the beat. Reflexes steer, bank and trim with the pectoral fins, and keep them just short of stalling. For a
+steep change of course she rolls and bends into it.
 
 **The hunt** (`src/hunt.js`). Nothing is a scripted scene. Eight seals swim loops from a raft. She sees one only if its contrast against the
 surface beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the
 time she could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then
 and feel the water she shoves ahead of her; one that notices in time jinks. Their loops keep to deep water, and she leaves alone what swims over
-the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 181
-times and caught 79 (44%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
+the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 173
+times and caught 76 (44%), at 4.3 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
 that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
 no other knowledge of where the source is. She turns to the side that smells it first if the other follows within about half a second, swims up the
 current while she smells it, turns back when she loses it, then casts from side to side. The rules come from experiments on smaller sharks, mostly
-smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 57 of 60 tries, in 49 of 60 with one
-nostril plugged, in 40 of 60 in still water, and in 3 of 20 with her lateral line switched off.
+smooth dogfish; how a white shark does it has not been tested. Started 28 m down-current, she found the bait in 53 of 60 tries, in 50 of 60 with one
+nostril plugged, in 42 of 60 in still water, and in none of 20 with her lateral line switched off.
 
 **The water** (`src/slosh.js`). The surface is a sum of 20,736 natural modes of a square tank, each an exact
 oscillator, so waves have the right speed, bounce off the glass, and drive the right flow underneath. Tilting
@@ -210,7 +212,7 @@ Every parameter in `src/params.js` carries a tag, shown under Workshop, Every nu
 | F | fitted here, once |
 | G | guess, no data found |
 
-The 37 papers it leans on most are listed on the page itself, under *What?*, each with its link (`src/papers.js`).
+The 38 papers it leans on most are listed on the page itself, under *What?*, each with its link (`src/papers.js`).
 
 ## Known limits
 
@@ -219,8 +221,9 @@ The 37 papers it leans on most are listed on the page itself, under *What?*, eac
 - What a white shark can learn, how many she can tell apart and how faint a pattern she sees are borrowed from small sharks. Fuss 2014 and Daniel 2020 were read as abstracts only.
 - Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
-- She strikes at a flatter angle than tagged sharks do: about 53 degrees on average against about 75. Told simply to leap, she goes up at 76.
-- Her head sways about three times too far as she swims.
+- She strikes at a flatter angle than tagged sharks do: about 51 degrees on average against about 75. Told simply to leap, she goes up at 76.
+- Her head turns with every beat, about 9 degrees to each side at rest and 7 at a brisk pace. In two kinds of shark a meter long it is 7.5 (McComb 2009);
+  nobody has measured a white shark's. In a sprint her snout swings 8% of her length from side to side, and nothing measured says whether that is right.
 - The surface is linear: crests do not curl or break. Spray and foam are drawn where they would. A shove hard enough to
   send water over the rim is well past where linear waves are accurate.
 - Scent parcels are round and smooth. Real plumes are torn into filaments, which matters to how animals follow them.
