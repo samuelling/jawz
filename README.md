@@ -241,7 +241,7 @@ Your shark, the reef and the sharks before her are kept in the browser's own sto
 `?low` asks for the lighter settings used on phones, and `?low&plain` for lighter ones still. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls, ? for what all this is. Sound starts with the first click, since browsers allow it no sooner.
 
-Behind *Filling the tank*, everything is drawn once, a few new programs at a time (`rehearse` in `src/app.js`), because iOS takes the graphics away from a page
+Behind *Filling the tank*, everything is drawn once, one new thing after another (`rehearse` in `src/app.js`), because iOS takes the graphics away from a page
 that keeps them busy for five seconds. Whatever is made only once has to be made before that. If the graphics are taken all the same, the page starts over with
 her in it, and with the lightest settings when it happens again within five minutes.
 
