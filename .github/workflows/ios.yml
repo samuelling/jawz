@@ -64,6 +64,7 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 45
         run: |
+          xcrun simctl shutdown all || true; sleep 5          # one simulator at a time: two are too much for these Macs
           python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)' || echo bad > out/ipad/bad
           # now and then the simulator itself is too slow to start the app when Xcode asks it to: then once more
           for n in 1 2 3; do
