@@ -258,7 +258,9 @@ her in it, and with the lightest settings when it happens again within five minu
 the page's side of it. It does five things a page in Safari cannot. It keeps her books in a file of its own, since what a browser stores for a page may be
 cleared after a week without a visit. It knocks in the hand when she meets the glass, bites or comes down on the water. It hands pictures to the share
 sheet, and keeps the screen lit while you watch. And if you ask for them, it sets up to three reminders when you put her down, worked out on the device. The
-workflow *iPhone app* builds it and goes through every screen on a simulated iPhone and iPad; it is started by hand.
+workflow *iPhone app* builds it and goes through every screen on a simulated iPhone and iPad; it is started by hand. A Release build is left
+unsigned on purpose: the upload to TestFlight signs it. Signed while building, every upload from one of GitHub's Macs would make one more
+development certificate, and an Apple account can only hold so many.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/amity-island/v06/.
 
