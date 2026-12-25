@@ -9,6 +9,7 @@ import { Hunt } from './hunt.js';
 import META from '../assets/models.js';
 import { DIM, SC, START } from './dim.js';
 export const { A, H, RIM, BASE } = DIM, DT = 1 / 720, NS = 49, RS = Math.sqrt(SC);          // RS: how much slower everything the size of the tank happens
+const X0 = 0.42;                                                              // where the model has the tip of her snout
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hyp = Math.hypot, nrm = v => { const l = hyp(...v) || 1; return v.map(x => x / l); };
 
 export class Sim {
@@ -76,11 +77,13 @@ export class Sim {
     for (let q = 0; q < fr; q++) { this.moveTank(h); this.sway(); this.think(h); this.acc += h; b.gw = this.gw; b.byRock = this.rock && b.r[1] < -4 && this.hem(b.r) < 0.7 * P.TL + 0.3; if (this.parked) this.acc = 0; while (this.acc >= DT) { this.st = n.step(DT); b.step(DT); this.acc -= DT; if (!isFinite(b.r[0])) { b.reset(0, -7, 0, 1); n.reset(); this.events.push({ k: 'reset' }); } } if (!this.still) { sl.step(h, this.gw); this.spilt = (this.spilt || 0) * 0.98 + sl.spill(h, RIM); if (!this.parked) { this.stir(h); this.shed(h); } } if (!this.parked) this.b.spine(NS, this.sp); this.hunt.step(h); this.pet?.step(h); if (this.whale) this.whale.step(h); else b.hulk = null; }
     // jaws: a slightly open cruising mouth, and one filmed bite when asked
     if (this.biteT && !this.biting) this.jaws.k = this.pet && !this.hunt.busy ? 0.55 : 1; this.biting = !!this.biteT;          // the lift was slight on small baits (Tricas & McCosker 1984); how slight is a guess
-    if (this.biteT) { this.biteT += dt / (P.biteTime * (P.TL / 3.5) ** 0.5); if (this.hunt.state === 'attack' && this.biteT > 0.22 && this.hunt.held === null) this.biteT = 0.22; if (this.biteT >= 1) this.biteT = 0; } this.jaws.step(this.biteT || 0, Math.min(dt, 0.03), P.TL, !!this.hunt.held && !(this.hunt.held.eaten > 0.5));
+    if (this.biteT) { this.biteT += dt / (P.biteTime * (P.TL / 3.5) ** 0.5); if (this.hunt.state === 'attack' && this.biteT > 0.22 && this.hunt.held === null) this.biteT = 0.22; if (this.biteT >= 1) this.biteT = 0; } this.jaws.step(this.biteT || 0, Math.min(dt, 0.03), P.TL, this.prop || 0, this.snout); this.prop = 0; this.snout = undefined;
     { const w = this.biteT > 0.02 && this.biteT < 0.72 && !(this.pet?.st === 'whale' || this.hunt.state === 'feast') ? 1 : 0; this.roll = (this.roll ?? 0) + (w - (this.roll ?? 0)) * Math.min(1, dt / (w ? 0.06 : 0.22)); }      // she rolls her eyes back as she strikes (Tricas & McCosker 1984)
     if (!this.parked) b.spine(NS, this.sp); for (let k = 0; k < 17; k++) { this.fire[k] = n.level(k / 16, -1); this.fire[17 + k] = n.level(k / 16, 1); }
     const q = 0.5 * 1025 * this.st.U ** 2; for (let k = 0; k < 2; k++) { const F = b.fins[k ? 'pecR' : 'pecL'], L = F.F ? F.F[1] : 0; this.pecB[k] += (clamp(L / (b.mass * 9.81) * 14, -1.6, 1.6) - this.pecB[k]) * Math.min(1, dt / 0.08); } const tf = b.tailFoil?.F?.[2] ?? 0; this.tailF[0] += (clamp(-tf / (b.mass * 9.81) * 0.35, -0.35, 0.35) - this.tailF[0]) * Math.min(1, dt / 0.03);
   }
+  // the middle of her gape, between the front teeth: where whatever she holds is
+  maw() { const [x, y] = this.jaws.mid, q = this.sp.p, L = this.P.TL, s = clamp(X0 - x, 0, 0.2) * 48, i = Math.floor(s) * 3, t = s - Math.floor(s), R = this.b.Rm; return [0, 1, 2].map(a => q[i + a] + (q[i + 3 + a] - q[i + a]) * t + R[1 + 3 * a] * y * L); }
   // water that speeds up pushes on whatever floats in it just as hard as on the water it displaces, so she is carried along with it
   sway() { if (this.still) return; const b = this.b, p = this.st.p, f = this.sl.flow(p[0], Math.min(p[1], 0), p[2], this.fw ??= [0, 0, 0], 5), o = this.fw0; if (o) { let w = 0; for (const x of b.sub) w += x; w /= b.sub.length; const d = b.inv([0, 1, 2].map(i => clamp(f[i] - o[i], -0.3, 0.3) * w)); for (let i = 0; i < 3; i++) b.V[i] += d[i]; } this.fw0 = [...f]; }
   // her wake: each half beat, the push her tail gave the water rolls up into one vortex ring carrying exactly that much momentum

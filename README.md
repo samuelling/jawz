@@ -4,7 +4,7 @@ A white shark of your own, in a glass cube of sea water 100 meters wide, simulat
 
 Live at https://linglab.org/jawz/
 
-![The tank with the reef standing in it, her head close up, a pup taking a mackerel, a crab on the reef, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
+![The tank with the reef standing in it, her head close up, a pup taking a mackerel, the crest of the reef under its kelp, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
 
 You name a newborn and look after her: find out what she likes to eat, give her something to do, teach her shapes and numbers and find out how well
 she sees. She lives a week for every day of yours, whether the page is open or not. Forget her and she dies, and the reef below eats her down to the jaws.
@@ -193,7 +193,7 @@ total internal reflection off the side walls and the underside of the surface, p
 critical angle, absorption that takes the reds first, which is why blood looks red near the surface and dark green below. Sunlight is bent through the
 moving surface and gathered into the bright net on the sand; the same map lights the shafts and her back, and she and the raft cast shadows through it. The water scatters light as well, so the net on the rock and the edges of shadows soften with depth. One liberty is taken: seen from inside, a wall more than some 11 m off is not drawn, and the sea seems to go on. Raw WebGL2, no libraries.
 
-**Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984). When she closes on nothing the snout comes down sooner than it does over prey, which is a guess.
+**Her jaws** (`src/jaws.js`). A linkage of braincase, upper and lower jaw, timed from film (Tricas & McCosker 1984). When she closes on nothing the snout comes down sooner than it does over prey, which is a guess. While she holds something, they shut only as far as it lets them: teeth in, gums bare, snout up.
 
 **The camera** (`src/director.js`). Under her while she stalks, at the surface for the strike, below again for what follows. Drag the picture, or pick another view, and it lets go. `src/follow.js` is the one that keeps her company.
 
@@ -209,7 +209,7 @@ Every parameter in `src/params.js` carries a tag, shown under Workshop, Every nu
 | F | fitted here, once |
 | G | guess, no data found |
 
-The evidence, paper by paper: https://claude.ai/artifact/Qhio4oASFcat2qgQqcCtr1
+The 37 papers it leans on most are listed on the page itself, under *What?*, each with its link (`src/papers.js`).
 
 ## Known limits
 

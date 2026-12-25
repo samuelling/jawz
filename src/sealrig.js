@@ -79,6 +79,6 @@ export class SealRig {
     for (let b = 0; b < 18; b++) { const R = S.R[b], T = S.T[b], j = b * 12; for (let i = 0; i < 3; i++) { const fi = f[i], ui = u[i], ri = r[i]; for (let c = 0; c < 3; c++) o[j + i * 4 + c] = (fi * R[c * 3] + ui * R[c * 3 + 1] + ri * R[c * 3 + 2]) * L; o[j + i * 4 + 3] = (fi * T[0] + ui * T[1] + ri * T[2]) * L + (i ? i > 1 ? pz : py : px); } }
     o[216] = q.lid; o[217] = s.damp ?? 0; o[218] = a.tint; o[219] = a.own; o[220] = u[0]; o[221] = u[1]; o[222] = u[2]; o[223] = deck || a.dk > .02 ? u[0] * s.p[0] + u[1] * (s.p[1] - .115 * L) + u[2] * s.p[2] : -999;
     // a handful of balls that stand for it where it throws a shadow
-    [[1, .09, -.012, .088], [0, -.055, -.006, .080], [6, -.19, .0, .057], [7, -.30, .003, .030], [2, .20, .0, .056], [4, .345, .012, .034], [9, .0, -.115, .030, .175], [12, .0, -.115, .030, -.175]].forEach(([b, x, h, rad, z = 0], i) => { const j = b * 12; for (let k = 0; k < 3; k++) a.ball[i * 4 + k] = o[j + k * 4] * x + o[j + k * 4 + 1] * h + o[j + k * 4 + 2] * z + o[j + k * 4 + 3]; a.ball[i * 4 + 3] = rad * L; }); return a;
+    [[4, .345, .012, .034], [2, .20, .0, .056], [1, .09, -.012, .088], [0, -.055, -.006, .080], [6, -.19, .0, .057], [7, -.30, .003, .030], [9, -.02, -.106, .013, .17], [12, -.02, -.106, .013, -.17]].forEach(([b, x, h, rad, z = 0], i) => { const j = b * 12; for (let k = 0; k < 3; k++) a.ball[i * 4 + k] = o[j + k * 4] * x + o[j + k * 4 + 1] * h + o[j + k * 4 + 2] * z + o[j + k * 4 + 3]; a.ball[i * 4 + 3] = rad * L; }); return a;
   }
 }

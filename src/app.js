@@ -15,7 +15,7 @@ import { PAPERS } from './papers.js';
 import { app as host, feel, picture, nudge, awake as lit } from './host.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), plain = low && q.has('plain'), base = new URL('../assets', import.meta.url).href;
-const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
+const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.052, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
 const sim = new Sim({}, { modes: low || test ? 96 : 144, seed: test ? 5 : undefined }), cam = new Camera(), snd = new Sound(base), dir = new Director(sim, cam); let view, life, last = 0, scale = 1;
 const api = window.app = { sim, look, cam, snd, dir }, hunt = sim.hunt, big = v => Math.round(v).toLocaleString('en'), num = (v, d = 1) => v.toFixed(d), BODY = $('#body'), tall = () => innerWidth < innerHeight, wide = v => tall() ? v * 1.5 : v;
 let handy = false, quiet = 0, limit = 5, slept = false, lock = null, awake = 0;                             // held in the hand: a phone or a tablet, and how long it has been left alone
