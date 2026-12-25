@@ -6,6 +6,7 @@ export const PAPERS = [
     ['Semmens 2019', doi + '10.1007/s00227-019-3542-0', 'how fast the tail beats in a breach, and how deep it starts'],
     ['Donley 2004', doi + '10.1038/nature02435', 'muscles that sit far forward and pull near the tail'],
     ['Donley 2005', doi + '10.1242/jeb.01618', 'how a swimming mako bends, and when its muscles fire'],
+    ['McComb 2009', doi + '10.1242/jeb.032615', 'how far a shark turns her head with every beat'],
     ['Lou 2002', doi + '10.1242/jeb.205.11.1585', 'how hard and how fast the muscle of a dogfish pulls'],
     ['Lingham-Soliar 2005', doi + '10.1007/s00114-005-0614-4', 'the shape of the tail'],
     ['Anderson 2001', doi + '10.1242/jeb.204.1.81', 'the friction on a fish that swims'],
