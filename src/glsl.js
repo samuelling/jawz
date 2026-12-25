@@ -251,6 +251,8 @@ vec3 within(vec3 X){ X.xz=clamp(X.xz,-A+.006,A-.006); X.y=max(X.y,-H+.006); retu
 vec4 place(vec3 X){ vX=X; vec3 Y=X; if(uCell.x!=0.) Y.x=2.*A*uCell.x-Y.x; if(uCell.y!=0.) Y.z=2.*A*uCell.y-Y.z; Y.y*=uFlip; vec3 P=Y; if(uFace==0) vD=length(Y-uCam); else { P=onFace(Y,uFace); vD=length(P-uCam)+length(Y-P); } vP=P; vec4 c=uVP*vec4(P,1.);
  // what is seen through the top lies behind whatever floats on it, however near its bent image comes: it is put 10 m further back when the two are weighed against each other
  c.z=(2.*clamp((vD+(uFace==5?10.:0.))/uFar,0.,1.)-1.)*c.w; return c; }
+// fins, flippers and wings are thin as paper at the edge: the side turned away is weighed th metres further off, so that it never shows through the side one looks at
+vec4 thin(vec3 X,vec3 n,float th){ vec4 c=place(X); vec3 Y=X; if(uCell.x!=0.){ Y.x=2.*A*uCell.x-Y.x; n.x=-n.x; } if(uCell.y!=0.){ Y.z=2.*A*uCell.y-Y.z; n.z=-n.z; } Y.y*=uFlip; n.y*=uFlip; c.z+=2.*th*smoothstep(.1,-.1,dot(normalize(n),normalize((uFace==0?uCam:vP)-Y)))/uFar*c.w; return c; }
 `;
 export const CUT = `
 uniform int uFace; uniform vec2 uCell; uniform float uFlip,uD0; uniform bool uAir; in vec3 vX; in vec3 vP; in float vD; layout(location=0) out vec4 oC; layout(location=1) out vec4 oG;
@@ -289,7 +291,7 @@ void main(){ vec3 q=aPos, n=aNor; float s=X0-aPos.x; vA=aAttr; vR=aPos; vRN=aNor
   if(uKind==0){ float hd=step(s,.195)*step(aAttr.g,.9), wH=1.-smoothstep(.125,.21,s), wL=aAttr.r*hd, wU=aAttr.a*hd; vec2 p=q.xy, r=p+wL*(aff(uJL,p)-p)+wU*(aff(uJU,p)-p); vec3 np=nape(r,wH); q.xy=np.xy; n.xy=trn(n.xy,wL*uJA.x+wU*uJA.y+np.z); float g=smoothstep(.185,.215,s)*smoothstep(.30,.27,s)*smoothstep(.060,.030,abs(q.y+.006)); q.z*=1.+uBreath*g*.022; finMove(q,n,s); float bl=uBelly*exp(-pow((s-.425)/.115,2.))*smoothstep(.035,-.055,q.y)*(1.-smoothstep(.060,.090,abs(q.z))); q.y-=bl*.026; q.z*=1.+bl*.13; n.y-=bl*.10*sign(-q.y); q.xy-=n.xy*uShrink; q.z-=n.z*uShrink; }
   else if(uKind==1){ int id=int(aAttr.r*10.+.5); vec2 p=q.xy, r=id==1?aff(uJU,p):id==2?aff(uJL,p):id==3?aff(uJY,p):id==4?aff(uJD,p):p; float a=id==1?uJA.y:id==2?uJA.x:0.; if(id<5){ r=aff(uJH,r); a+=uJA.z; } q.xy=r; n.xy=trn(n.xy,a); if(id>5) finMove(q,n,s); }
   else if(uKind==2||uKind==3){ vec3 np=nape(q.xy,1.-smoothstep(.125,.21,s)); q.xy=np.xy; n.xy=trn(n.xy,np.z); }
-  q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,vN); vF=bF; vUp=bU; gl_Position=place(within(X)); }`;
+  q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,vN); vF=bF; vUp=bU; gl_Position=thin(within(X),vN,uKind==0?.006:0.); }`;
 // light on a solid thing, in water or in air
 export const LIT = `
 uniform vec3 uLampK, uTorchO; uniform vec4 uTorch; uniform float uPxL; float sunK=1.;      // sunK: how much of the sun in the hall gets past whatever stands in its way

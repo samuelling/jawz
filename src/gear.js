@@ -8,7 +8,7 @@ export const GEAR_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1
 void main(){ vec3 u=normalize(uUd), r=normalize(cross(uFd,u)), f=cross(u,r), q=aPos, n=aNor; float t=uTime*1.3+uOwn*6.28;
   if(uWhat==0){ float s=max(-q.x-.06,0.)*2.6; if(aAttr.r>.5) q.yz+=s*s*vec2(.10*sin(t*1.7-s*2.2+aAttr.g*6.),.12*cos(t*1.3-s*2.+aAttr.g*9.)); else if(aAttr.r>.2){ q.y+=abs(q.z)*abs(q.z)*2.2*sin(t*1.6+q.x*9.); } }
   else if(uWhat==1){ float w=abs(q.z); q.y+=w*w*(.55*sin(t*.9+q.x*3.)-.35); q.y-=.10*max(-q.x-.25,0.)*sin(t*.7); n=normalize(n+vec3(0,0,sign(q.z)*-w*(1.1*sin(t*.9+q.x*3.)-.7)*n.y)); }
-  vR=aPos; vA=aAttr; q*=uSc; vN=f*n.x+u*n.y+r*n.z; gl_Position=place(uPos+f*q.x+u*q.y+r*q.z); }`;
+  vR=aPos; vA=aAttr; q*=uSc; vN=f*n.x+u*n.y+r*n.z; gl_Position=thin(uPos+f*q.x+u*q.y+r*q.z,vN,.003); }`;
 export const GEAR_F = HEAD + WATER + CUT + LIT + DAY + `in vec3 vN; in vec3 vR; in vec4 vA; uniform int uWhat; uniform float uOwn, uNight; uniform vec3 uCut, uFd, uUd;
 float cells(vec2 p,out vec2 id){ vec2 c=floor(p), f=fract(p); float d=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y), h=fract(sin(vec2(dot(c+g,vec2(127.1,311.7)),dot(c+g,vec2(269.5,183.3)))+uOwn*17.)*43758.5453); float e=length(g+h-f); if(e<d){ d=e; id=h; } } return d; }
 void main(){ cut(); vec3 n=normalize(vN), V=toEye(), X=vX; bool in_=false; if(uWhat==6){ float e=vR.y/uCut.y, a=atan(vR.y,vR.z); if(vR.x<uCut.x+.062*(1.-e*e)+.0045*sin(a*17.+uOwn*9.)+.010*sin(a*5.+uOwn*40.)) discard; in_=vA.r<.05&&dot(n,V)<0.; } if(dot(n,V)<0.) n=-n; float px=vD*uPxL, ro=.45, occ=mix(.45,1.,vA.a), thru=0., sil=0.; vec3 al=vec3(.5);

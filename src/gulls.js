@@ -13,7 +13,7 @@ const ROOF = HC - BASE - H, FOOT = 0.171, FLOAT = 0.022;           // how high t
 export const GULL_V = HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr; layout(location=3) in vec4 aBone; layout(location=4) in vec4 aWt;` + WATER + PLACE + `
 uniform sampler2D tRig; uniform int uGull; out vec3 vN; out vec3 vR; out vec4 vA; out float vUp; flat out vec4 vS;
 void main(){ vec4 a=vec4(0),b=vec4(0),c=vec4(0); for(int i=0;i<4;i++){ float w=aWt[i]; if(w<=0.) continue; int k=int(aBone[i]*255.+.5)*3; a+=w*texelFetch(tRig,ivec2(k,uGull),0); b+=w*texelFetch(tRig,ivec2(k+1,uGull),0); c+=w*texelFetch(tRig,ivec2(k+2,uGull),0); }
-  vec4 p=vec4(aPos,1); vN=vec3(dot(a.xyz,aNor),dot(b.xyz,aNor),dot(c.xyz,aNor)); vR=aPos; vA=aAttr; vUp=aNor.y; vS=texelFetch(tRig,ivec2(54,uGull),0); vec3 X=vec3(dot(a,p),dot(b,p),dot(c,p)); gl_Position=place(X); }`;
+  vec4 p=vec4(aPos,1); vN=vec3(dot(a.xyz,aNor),dot(b.xyz,aNor),dot(c.xyz,aNor)); vR=aPos; vA=aAttr; vUp=aNor.y; vS=texelFetch(tRig,ivec2(54,uGull),0); vec3 X=vec3(dot(a,p),dot(b,p),dot(c,p)); gl_Position=thin(X,vN,.004); }`;
 export const GULL_F = HEAD + WATER + CUT + LIT + DAY + BALLS + `in vec3 vN; in vec3 vR; in vec4 vA; in float vUp; flat in vec4 vS; uniform float uNight; uniform int uGull;
 float row(float x,float w){ float f=fract(x); return smoothstep(0.,w,f)*smoothstep(1.,1.-w,f); }
 void main(){ cut(); vec3 n=normalize(vN), V=toEye(), X=vX; if(dot(n,V)<0.) n=normalize(n-V*dot(n,V)*1.05); int kind=int(vA.r*16.+.5); float px=vD*uPxL, fine=smoothstep(.006,.0012,px), u=vA.g, v=vA.b, ro=.75, thru=0.; bool up=vUp>0.;

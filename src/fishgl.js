@@ -15,7 +15,7 @@ void main(){ vec3 q=aPos, n=aNor; int part=int(aAttr.r*8.+.5); float t=aAttr.g, 
   // the wave that runs down the body, and the arc it holds in a turn
   float s=.5-q.x, amp=aInst4.y, k=5.6, env=.007+.021*s+.082*s*s*s, dv=.021+.246*s*s, ph=aInst4.x-k*s, b=aInst3.y, z0=amp*env*sin(ph)+b*(s-.36)*abs(s-.36)*1.25+b*.04*s, dz=amp*(dv*sin(ph)-k*env*cos(ph))+b*2.5*abs(s-.36)+b*.04; if(part==3){ float lag=t*t*.035*amp; z0-=lag*cos(ph)*1.2; }
   float l=inversesqrt(1.+dz*dz); vec3 T=vec3(l,0.,-dz*l), S=vec3(dz*l,0.,l); vec3 p=vec3(q.x,q.y,z0)+S*q.z, m=T*n.x+vec3(0,n.y,0)+S*n.z;
-  vec3 f=normalize(aInst2.xyz), r=normalize(cross(f,vec3(0,1,0))+vec3(1e-4,0,0)), u=cross(r,f); float ro=aInst2.w; r=r*cos(ro)+u*sin(ro); u=cross(r,f); float L=aInst.w; vN=f*m.x+u*m.y+r*m.z; vT=f*T.x+r*T.z; vB=u; gl_Position=place(within(aInst.xyz+(f*p.x+u*p.y+r*p.z)*L)); }`;
+  vec3 f=normalize(aInst2.xyz), r=normalize(cross(f,vec3(0,1,0))+vec3(1e-4,0,0)), u=cross(r,f); float ro=aInst2.w; r=r*cos(ro)+u*sin(ro); u=cross(r,f); float L=aInst.w; vN=f*m.x+u*m.y+r*m.z; vT=f*T.x+r*T.z; vB=u; gl_Position=thin(within(aInst.xyz+(f*p.x+u*p.y+r*p.z)*L),vN,.005*L); }`;
 export const FISH_F = HEAD + WATER + CUT + LIT + `in vec3 vN; in vec3 vT; in vec3 vB; in vec3 vL; in vec4 vA; flat in vec2 vK; uniform sampler2D tFA, tFB; uniform vec4 uTile; uniform int uIris; uniform float uNight, uFin;
 // what the water looks like in a direction: bright overhead, dark below, and the sun's own beam
 vec3 round_(vec3 d,float tight){ float y=min(vX.y,0.); vec3 up=skyAt(y)*1.25, side=skyAt(y)*.20+sideAt(vX)*.5+uDeep*2., dn=uDeep*2.+skyAt(y)*.05; vec3 e=mix(dn,side,smoothstep(-.75,.05,d.y)); return mix(e,up,smoothstep(.10,.92,d.y)); }

@@ -10,7 +10,7 @@ void main(){ vec4 a=vec4(0),b=vec4(0),c=vec4(0); for(int i=0;i<4;i++){ float w=a
   // where it lies on the planks its weight presses it flat
   if(vK.w>-900.){ float d=(dot(X,vK.xyz)-vK.w)/L, e=.5*(d+sqrt(d*d+.00016)), f=e-d; X+=vK.xyz*(f*L)+(n-vK.xyz*dot(n,vK.xyz))*(f*.55*L); }
   float s=.42-aPos.x, len=.0085*(1.-smoothstep(.0,.5,aAttr.r))*mix(.30,1.,smoothstep(.05,.22,s))*(aAttr.g>.1?0.:1.)*mix(1.,.62,vS.y); X+=(n*mix(.62,.40,vS.y)+T*.95)*(len*uShell*L);
-  vN=n; vT=T; vR=aPos; vA=aAttr; vH=len>0.?uShell:0.; bool hair=aAttr.g>.7&&aAttr.g<.8; if(uShell>0.&&len<=0.) vH=-1.; if(hair) vH=uHair?0.:-1.; else if(uHair) vH=-1.; gl_Position=place(within(X)); }`;
+  vN=n; vT=T; vR=aPos; vA=aAttr; vH=len>0.?uShell:0.; bool hair=aAttr.g>.7&&aAttr.g<.8; if(uShell>0.&&len<=0.) vH=-1.; if(hair) vH=uHair?0.:-1.; else if(uHair) vH=-1.; gl_Position=thin(within(X),n,.005); }`;
 export const SEAL_F = HEAD + WATER + CUT + LIT + DAY + BALLS + `in vec3 vN; in vec3 vT; in vec3 vR; in vec4 vA; in float vH; flat in vec4 vS; flat in vec4 vK; uniform float uNight; uniform int uSeal;
 float h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 void main(){ if(vH<0.) discard; cut(); vec3 n=normalize(vN), T=normalize(vT), V=toEye(), X=vX; bool air=uAir; if(dot(n,V)<0.) n=normalize(n-V*dot(n,V)*1.05); float wetK=vS.y, bare=vA.r, s=.42-vR.x, az=abs(vR.z), yc=mix(.012,-.008,smoothstep(.10,.32,s)), ph=atan(az,vR.y-yc), rr=length(vec2(az,vR.y-yc)), px=vD*uPxL; int kind=int(vA.g*4.+.5);
