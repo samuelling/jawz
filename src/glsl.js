@@ -4,7 +4,7 @@ export { DIM, SC };
 export const LT = DIM.A / 4, NRIP = 48;          // side of the repeating tile of ripples, and how many waves make it
 const D = DIM, f1 = x => Number.isInteger(x) ? x + '.' : String(x);
 export const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 #define PI 3.14159265
 const float A=${f1(D.A)}, H=${f1(D.H)}, RIM=${f1(D.RIM)}, GT=${f1(D.GT)}, BASE=${f1(D.BASE)}, HC=${f1(D.HC)}, HW=${f1(D.HW)}, AP=${f1(D.AP)}, SC=${f1(SC)}, LT=${f1(LT)}, NW=1.333;
 float p5(float x){ x=max(x,0.); return x*x*x*x*x; }
@@ -12,7 +12,7 @@ float p5(float x){ x=max(x,0.); return x*x*x*x*x; }
 
 // ---- the water surface, light under water, and how flat glass bends a view ----
 export const WATER = `
-uniform sampler2D tH, tC, tD, tR; uniform sampler2DShadow tS; uniform sampler2D tN;
+uniform sampler2D tH, tC, tD, tR, tS, tN;
 uniform vec3 uCam, uSunA, uSunW, uSunS, uSunE, uSkyE, uSideL, uAbs, uDeep; uniform float uSca, uAmp, uTime; uniform vec4 uShC; uniform vec3 uGlowC; uniform vec3 uRaft, uRaftN; uniform float uDeck; uniform vec4 uWhale;
 vec4 nz(vec2 q,float k,float px){ return textureLod(tN,q*k,log2(max(px*k*512.,1.))); }
 vec4 surf(vec2 p){ vec4 s=textureLod(tH,(p+A)/(2.*A),0.); vec2 m=mod(p+A,4.*A); s.y*=m.x<2.*A?1.:-1.; s.z*=m.y<2.*A?1.:-1.; return s; }
@@ -25,7 +25,9 @@ float caus(vec2 q,float d,float w){ if(w>2.6) return 1.; float kb=d<25.?max(d-9.
   float a=pick4(textureLod(tC,(q+A)/(2.*A),log2(max(w*1024./(2.*A),1.))),kb), l=log2(max(w*512./LT,1.)), b=pick4(textureLod(tD,q/LT+.5,l),kf), b2=pick4(textureLod(tD,mat2(.8,.6,-.6,.8)*q/(LT*1.31)+.17,l),kf); b=mix(b,b2,smoothstep(.35,.65,textureLod(tN,q*.021,2.).r)); float c=mix(1.,a,smoothstep(0.,9.,d))*mix(1.,b,smoothstep(0.,1.2,d));
   // ripples four times shorter with the same slopes focus at a quarter of the depth and throw the same net four times smaller
   if(d<13.&&w<.2) c*=mix(1.,pick4(textureLod(tD,mat2(.6,.8,-.8,.6)*q*(4./LT)+.39,log2(max(w*2048./LT,1.))),kfine(d*4.)),smoothstep(.05,.5,d)*smoothstep(13.,5.,d)); return mix(c,1.,smoothstep(1.3,2.6,w)); }
-float shade1(vec2 q,float y){ vec3 s=vec3((q-uShC.xy)/uShC.z*.5+.5,(RIM-y-.022)/(H+RIM)); if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996)))) return 1.; return texture(tS,s); }
+// tS is a picture of her from where the sun stands: how high she reaches there, in metres from the middle of her (uShC.w). It is compared by hand,
+// because not every graphics card can do that while it reads
+float shade1(vec2 q,float y){ vec2 s=(q-uShC.xy)/uShC.z*.5+.5; if(any(lessThan(s,vec2(.004)))||any(greaterThan(s,vec2(.996)))) return 1.; return clamp((y+.022-uShC.w-texture(tS,s).r)*100.+.5,0.,1.); }
 float shadeS(vec2 q,float y,float r){ if(any(greaterThan(abs(q-uShC.xy),vec2(uShC.z)))) return 1.; float a=0.; for(int i=0;i<6;i++){ float t=float(i)*2.4; a+=shade1(q+r*sqrt((float(i)+.5)/6.)*vec2(cos(t),sin(t)),y); } return a/6.; }
 vec2 top2(vec3 X,vec3 s){ return X.xz-s.xz*(X.y/s.y); }
 // the whale's shadow, a long soft drop
@@ -329,8 +331,8 @@ void main(){ cut(); vec3 n=normalize(vN), V=toEye(); if(dot(n,V)<0.) n=-n; float
     c=lit(vX,n,V,al,.35,.9,0.)+vec3(1.,.36,.10)*a*(.10+uSunE.g*.035)*(.35+.65*ln); }
   else { float ch=vA.r*16.; vec3 col=.55+.45*cos(6.283*(ch*.093+vec3(.62,.29,.0))); float sp=fract(vA.g*3.-uTm*1.6-ch*.37); float pulse=exp(-sp*9.); int k=int(clamp(s*16.,0.,15.)); float side=vA.b>.5?1.:0.; float a=uFire[k+(side>.5?17:0)]; if(ch>7.5&&ch<8.5) pulse=a*1.6; c=col*(.18+1.4*pulse)*(.25+uSunE.g*.05); }
   put(c,1.); }`;
-export const SHADOW_V = NS => HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr;` + RIG(NS) + `uniform vec3 uSunW; uniform vec4 uShC; void main(){ vec3 q=aPos, n=aNor, m; float s=X0-aPos.x; vec2 p=q.xy, w=aAttr.ra*step(s,.195)*step(aAttr.g,.9), r=p+w.x*(aff(uJL,p)-p)+w.y*(aff(uJU,p)-p); q.xy=mix(r,aff(uJH,r),1.-smoothstep(.125,.21,s)); finMove(q,n,s); q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,m); vec2 u=X.xz-uSunW.xz*(X.y/uSunW.y); gl_Position=vec4((u-uShC.xy)/uShC.z,(RIM-X.y)/(H+RIM)*2.-1.,1.); }`;
-export const SHADOW_F = HEAD + `out vec4 o; void main(){ o=vec4(1); }`;
+export const SHADOW_V = NS => HEAD + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aAttr;` + RIG(NS) + `uniform vec3 uSunW; uniform vec4 uShC; out float vH; void main(){ vec3 q=aPos, n=aNor, m; float s=X0-aPos.x; vec2 p=q.xy, w=aAttr.ra*step(s,.195)*step(aAttr.g,.9), r=p+w.x*(aff(uJL,p)-p)+w.y*(aff(uJU,p)-p); q.xy=mix(r,aff(uJH,r),1.-smoothstep(.125,.21,s)); finMove(q,n,s); q.yz*=mix(1.,uGirth,smoothstep(.02,.2,s)*smoothstep(.95,.7,s)); vec3 X=along(q,s,n,m); vec2 u=X.xz-uSunW.xz*(X.y/uSunW.y); vH=X.y-uShC.w; gl_Position=vec4((u-uShC.xy)/uShC.z,(RIM-X.y)/(H+RIM)*2.-1.,1.); }`;
+export const SHADOW_F = HEAD + `in float vH; out vec4 o; void main(){ o=vec4(vH); }`;
 export const POST_DOWN = HEAD + `in vec2 vUV; uniform sampler2D tX; uniform vec2 uTx; uniform float uFirst; out vec4 o; vec3 g(vec2 d){ vec3 c=texture(tX,vUV+d*uTx).rgb; if(uFirst>0.){ float l=max(c.r,max(c.g,c.b)); c*=max(l-uFirst,0.)/max(l,1e-4); c=min(c,vec3(40.)); c/=1.+max(c.r,max(c.g,c.b))*.05; } return c; } void main(){ o=vec4((g(vec2(-1,-1))+g(vec2(1,-1))+g(vec2(-1,1))+g(vec2(1,1)))*.25,1); }`;
 export const POST_UP = HEAD + `in vec2 vUV; uniform sampler2D tX; uniform vec2 uTx; uniform float uK; out vec4 o; void main(){ vec3 s=vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) s+=texture(tX,vUV+vec2(x,y)*uTx).rgb*float((2-abs(x))*(2-abs(y))); o=vec4(s/16.*uK,1); }`;
 export const AA = HEAD + `in vec2 vUV; uniform sampler2D tX; uniform vec2 uTx; uniform float uTime; out vec4 o; float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
