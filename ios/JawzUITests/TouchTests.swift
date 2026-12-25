@@ -22,6 +22,15 @@ final class TouchTests: XCTestCase {
         XCTFail("no button \(name)")
     }
 
+    // a finger on the field until the keyboard is up. A slow simulator loses a touch now and then, so the log says how many it took
+    @discardableResult private func keyboard(_ field: XCUIElement) -> Bool {
+        for n in 1 ... 4 {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 6) { print("KEYBOARD after touch", n); sleep(1); return true }
+        }
+        XCTFail("no keyboard after four touches on the field"); return false
+    }
+
     // a keyboard that is used for the first time gives a lesson about sliding fingers, which takes the next touch for itself, and a slow
     // simulator may lose what is typed while the keyboard is still on its way up
     private func meet() {
@@ -29,7 +38,7 @@ final class TouchTests: XCTestCase {
         func written(_ secs: Double) -> Bool { let end = Date() + secs; repeat { if (field.value as? String ?? "").contains("Ida") { return true }; usleep(200_000) } while Date() < end; return false }
         for _ in 0 ..< 3 {
             let lesson = app.buttons["Continue"].firstMatch; if lesson.exists && lesson.isHittable { lesson.tap(); sleep(1) }
-            if !written(4) { field.tap(); sleep(2); app.typeText("Ida"); sleep(1) }
+            if !written(4), keyboard(field) { app.typeText("Ida"); sleep(1) }
             press("Meet the pup")
             let end = Date() + 6; while Date() < end { if now()?.pet == "Ida" { return }; usleep(100_000) }
         }
@@ -44,7 +53,7 @@ final class TouchTests: XCTestCase {
         until(180, "the first page") { $0.sec == "adopt" && $0.h > $0.w }; sleep(2)
         XCUIDevice.shared.orientation = .landscapeLeft
         until(15, "it lies on its side") { $0.w > $0.h }; sleep(4); picture("first page, on its side")
-        let field = app.webViews.textFields.firstMatch; if field.waitForExistence(timeout: 5) { field.tap(); sleep(1); app.typeText("Ida"); sleep(1); picture("keyboard, on its side") }
+        let field = app.webViews.textFields.firstMatch; if field.waitForExistence(timeout: 5), keyboard(field) { app.typeText("Ida"); sleep(1); picture("keyboard, on its side") }
         meet()
         until(12, "she has a name") { $0.pet == "Ida" }; sleep(7); picture("the pup, on its side")
         if now()?.shut == true { press("Feed") }
@@ -64,10 +73,10 @@ final class TouchTests: XCTestCase {
         // naming her, with the keyboard up
         let field = app.webViews.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no field for a name")
-        field.tap(); sleep(2)
+        let up = keyboard(field)
         picture("keyboard")
         XCTAssertEqual(now()?.y ?? -1, 0, "the keyboard pushed the page away")
-        app.typeText("Ida")
+        if up { app.typeText("Ida") }
         meet()
         until(12, "she has a name") { $0.pet == "Ida" }
         until(12, "sound comes on by itself") { $0.sound == "running" }
