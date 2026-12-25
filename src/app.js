@@ -14,7 +14,7 @@ import { BOWL } from './rock.js';
 import { PAPERS } from './papers.js';
 import { app as host, feel, picture, nudge, awake as lit } from './host.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
-const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), base = new URL('../assets', import.meta.url).href;
+const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), plain = low && q.has('plain'), base = new URL('../assets', import.meta.url).href;
 const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.07, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
 const sim = new Sim({}, { modes: low || test ? 96 : 144, seed: test ? 5 : undefined }), cam = new Camera(), snd = new Sound(base), dir = new Director(sim, cam); let view, life, last = 0, scale = 1;
 const api = window.app = { sim, look, cam, snd, dir }, hunt = sim.hunt, big = v => Math.round(v).toLocaleString('en'), num = (v, d = 1) => v.toFixed(d), BODY = $('#body'), tall = () => innerWidth < innerHeight, wide = v => tall() ? v * 1.5 : v;
@@ -249,7 +249,7 @@ function lay() {
 
 // ---------------- go ----------------
 try {
-  view = api.view = new View(canvas, test ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 12 } : low ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: +(q.get('plank') || 128) } : low ? { plank: 128, fish: 140, drops: 3500, much: 0.45 } : {}); life.o.reef = Care.reef(); life.vis.set([A + 9.6, 1.2, -Math.PI / 2 + 0.12, 0, A + 8.1, 0.1, -Math.PI / 2 - 0.1, 0]);
+  view = api.view = new View(canvas, test ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 12 } : plain ? { modes: 96, wave: 128, foam: 192, caus: 256, fine: 128, cgrid: 96, steps: 6, samples: 0 } : low ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: +(q.get('plank') || 128) } : plain ? { plank: 64, fish: 80, drops: 1200, much: 0.25 } : low ? { plank: 128, fish: 140, drops: 3500, much: 0.45 } : {}); life.o.reef = Care.reef(); life.vis.set([A + 9.6, 1.2, -Math.PI / 2 + 0.12, 0, A + 8.1, 0.1, -Math.PI / 2 - 0.1, 0]);
   const W = $('#wait'); await new Promise(r => setTimeout(r, 30)); await Promise.all([view.load(base, n => W.style.setProperty('--p', n / 7)), life.load(base)]); W.style.setProperty('--p', 1); snd.thrift = low; setTimeout(() => snd.fetch(), test ? 0 : 1200); for (const k in view.P) view.G.finish(view.P[k]);
   lay(); const at = location.hash.slice(1).toLowerCase(), OLD = { tank: '', look: '', simulator: '', hunt: 'hunt', chum: 'smell', smell: 'smell', swim: 'steer', steer: 'steer', leap: 'hunt', slosh: '.tank', gravity: '.tank', night: '.tank', peel: '.body', body: '.body', shop: '.shop', workshop: '.shop' }, to = OLD[at] ?? (test && !q.has('pet') ? '' : null);
   if (to !== null) { mode('sim'); cam.dist = cam.want.dist * 1.35; if (test) { if (!q.has('calm')) sim.shove(0.95, 0.35, 0.08); } else setTimeout(() => !care.on && sim.shove(Math.sin(cam.az + 0.5) * 0.5, Math.cos(cam.az + 0.5) * 0.5, 0.045), 700); if (to[0] === '.') open(to.slice(1)); else if (to) set(to); if (at === 'shop') shop(true); }
@@ -259,7 +259,7 @@ try {
 // tenth left out, so one hiccup changes nothing, and a rung that proved too much is tried again later, after longer each time.
 // A phone saving its battery shows thirty frames a second whatever is drawn, and one that cannot keep up with sixty gets an even thirty, with a finer picture.
 const LADDER = low ? [[1.35, 1], [1.2, 1], [1.05, 1], [0.9, 2], [0.75, 2], [0.62, 2]] : [[1.5, 0], [1.3, 0], [1.15, 0], [1, 1], [0.88, 1], [0.76, 2], [0.64, 2]];
-let rung = 2, prev = rung, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45, slow = 0, every = 1, base_ = 1, odd = 0;
+let rung = plain ? 4 : 2, prev = rung, bin = [], good = 0, bad = 0, need = 2, trial = 0, rest = 45, slow = 0, every = 1, base_ = 1, odd = 0;
 // the next rung that makes a difference: on a screen with one dot to the pixel, the finest few all draw the same picture
 const rungTo = d => { const v = k => Math.min(devicePixelRatio || 1, LADDER[k][0]) * 10 + LADDER[k][1]; let k = rung + d; while (LADDER[k] && v(k) === v(rung)) k += d; return LADDER[k] ? k : rung; };
 const go = k => { rung = k; scale = LADDER[k][0]; view.lite = LADDER[k][1]; bin = []; good = bad = 0; rest = 12; };
