@@ -252,7 +252,7 @@ Behind *Filling the tank*, everything is drawn once, one new thing after another
 that keeps them busy for five seconds. Whatever is made only once has to be made before that. If the graphics are taken all the same, the page starts over with
 her in it, and with the lightest settings when it happens again within five minutes.
 
-**The app** is on the branch `ios`: this page, packed whole into an app for iPhone and iPad (`ios/`), so it needs no connection at all. `src/host.js` is
+**The app** is in `ios/`: this page, packed whole into an app for iPhone and iPad, so it needs no connection at all. `src/host.js` is
 the page's side of it. It does five things a page in Safari cannot. It keeps her books in a file of its own, since what a browser stores for a page may be
 cleared after a week without a visit. It knocks in the hand when she meets the glass, bites or comes down on the water. It hands pictures to the share
 sheet, and keeps the screen lit while you watch. And if you ask for them, it sets up to three reminders when you put her down, worked out on the device. The
