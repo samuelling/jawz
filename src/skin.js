@@ -58,6 +58,9 @@ void eye(vec2 e,vec3 n){ float r=length(e), R=1.24; vec3 d=vec3(e,sqrt(max(R*R-r
   // the wet front of it gives back a little of the bright water overhead
   vec3 rf=reflect(-V,b); float win=smoothstep(.84,.93,rf.y+.05*(texture(tN,rf.xz*.7+uTime*.02).r-.5)), up=smoothstep(.10,.98,rf.y), f=.024+.60*p5(1.-max(dot(b,V),0.)); vec3 W=skyAt(min(vX.y,0.)); c+=((W*(up*.55+win*2.6)+uDeep)*f+uSunE*fade(max(-vX.y,0.))*(pow(max(dot(rf,uSunW),0.),380.)*.75+pow(max(dot(rf,uSunW),0.),40.)*.02)+uLampE*pow(max(dot(b,V),0.),900.)*.035/(1.+vD*vD*.1))*(1.-smoothstep(.84,1.,r)); put(c,1.); }
 
+float hs(float i){ return fract(sin(i*12.9898)*43758.5453); }
+// one nick to every w of the edge, at most h deep
+float nick(float t,float w,float h){ float i=floor(t/w), d=hs(i+3.)*h*hs(i+3.), b=d*(.45+.5*hs(i+9.)); return d*pow(max(1.-abs(t-(i+.3+.4*hs(i))*w)/max(b,1e-5),0.),.8); }
 void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   if(uGone>0.){ float w=texture(tN,vR.xy*1.9+vR.z*1.3).r*.62+texture(tN,vR.xy*8.+vR.z*5.).g*.38, soft=.17*smoothstep(.0,-.07,y)+.16*exp(-pow((s-.20)/.07,2.))+.12*exp(-pow((s-.06)/.05,2.))-.12*smoothstep(.75,.95,s)-.10*smoothstep(.06,.10,az), k=w-soft+.06-uGone*1.55; if(k<0.||vA.g>.9&&uGone>.06) discard; raw=smoothstep(.075,.0,k); }
   if(uPeel>0.){ float e=s-(s<.56?.85*max(abs(vR.z)-.085,0.):0.)-uPeel*1.08+.04*(texture(tN,vR.xy*3.).r-.5); if(e<0.) discard; if(e<.010) { oC=vec4(vec3(.55,.9,1.)*(uSunE.g*.03+.03)*(1.-e/.010)*3.,1.); oG=vec4(vD-uD0,1,0,0); return; } }
@@ -70,8 +73,9 @@ void main(){ cut(); float s=.42-vR.x, y=vR.y, az=abs(vR.z), raw=0.;
   // ---- which part of her this is ----
   bool fin=s>.215; float ed=fin&&!cap?vA.a:1., tr=fin&&!cap?vA.r:0., mouth=cap||fin?0.:vA.g/.85*.014;
   float n1=tri(tN,vR,5.3).r-.5, n2=tri(tN,vR,19.).g-.5, n3=tri(tN,vR,67.).g-.5;
-  // the trailing edges of old fins are nicked and frayed
-  if(tr>.3&&ed<.6){ float f1=texture(tN,vR.xy*7.+vR.z*3.).g, f2=texture(tN,vR.xy*23.+vR.z*17.).r; if(ed<uWear*(.10*smoothstep(.42,.70,f2)+.34*smoothstep(.70,.86,f1))) discard; }
+  // the trailing edges of old fins are nicked and frayed: V-shaped nicks, most of them small, a few up to 4 cm deep in a grown one, and a fine fray. How deep the edge is cut depends only
+  // on how far out along the fin one is, so that every nick is open to the edge and goes through both sides; the inner margin of the pectoral fin, which runs along the body, is left whole. ed is 1 two hundredths of a body length in from the edge
+  if(tr>.3&&ed<.6){ float t=length(vR.yz)+(y<0.?1.7:0.)+(s>.62?3.1:0.)+(az<.02?0.:vR.z>0.?5.3:7.9), c=max(max(nick(t,.030,.0095),nick(t+.7,.0115,.0038)),.0016*smoothstep(.40,.75,texture(tN,vec2(t*19.,.61)).r)); if(az>.02&&s<.56) c*=smoothstep(.115,.150,az); if(ed*.02<uWear*c) discard; }
   // ---- grey above, white below ----
   // the line wanders in long lobes that lie along her, frays here and there, and keeps calm for long stretches between. Whatever depends on the station
   // alone is read from a coarse level of the noise: its fine grain would cut the line into towers
