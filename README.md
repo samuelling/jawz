@@ -113,7 +113,8 @@ Grey reef sharks at one atoll were worked out to drop up to 51 kg of nitrogen a 
 **After she dies** she sinks into the sand bowl and is eaten. A 28 kg body is bare in five or six of your days and gone but for the jaws in nine; a
 640 kg one takes three weeks. That is slow for a carcass, on purpose. On the deep-sea floor one of 28 kg usually lasts about three days, but
 scavengers are put off by shark, and one 23 kg shark went at 0.4 kg a day (figures gathered by Higgs 2014). The skeleton is only cartilage and goes
-too. The next shark swims over what is left.
+too. While you watch, they eat in turns. A fish finds a stretch where nobody else is, comes in slantwise, tugs, backs off and makes room; crabs and
+bat stars draw up along her side by side. The next shark swims over what is left.
 
 ## Her looks
 
@@ -165,8 +166,8 @@ bank and trim with the pectoral fins, and keep them just short of stalling. For 
 surface beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the
 time she could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then
 and feel the water she shoves ahead of her; one that notices in time jinks. Their loops keep to deep water, and she leaves alone what swims over
-the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 175
-times and caught 85 (49%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
+the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 181
+times and caught 79 (44%), at 4.2 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
 that figure, so it is not a prediction.
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
@@ -218,7 +219,7 @@ The 37 papers it leans on most are listed on the page itself, under *What?*, eac
 - What a white shark can learn, how many she can tell apart and how faint a pattern she sees are borrowed from small sharks. Fuss 2014 and Daniel 2020 were read as abstracts only.
 - Nobody has measured what a white shark's dung does for a reef, or how fast a white shark's body is eaten in shallow water.
 - Much of the hunt and most of the search for scent rests on guesses or on other species. The tags say which.
-- She strikes at a flatter angle than tagged sharks do: about 52 degrees on average against about 75. Told simply to leap, she goes up at 76.
+- She strikes at a flatter angle than tagged sharks do: about 53 degrees on average against about 75. Told simply to leap, she goes up at 76.
 - Her head sways about three times too far as she swims.
 - The surface is linear: crests do not curl or break. Spray and foam are drawn where they would. A shove hard enough to
   send water over the rim is well past where linear waves are accurate.
