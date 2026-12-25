@@ -237,8 +237,14 @@ The 37 papers it leans on most are listed on the page itself, under *What?*, eac
 
 Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
 
-`?low` asks for the lighter settings used on phones. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
+`?low` asks for the lighter settings used on phones, and `?low&plain` for lighter ones still. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls, ? for what all this is. Sound starts with the first click, since browsers allow it no sooner.
+
+**The app** is on the branch `ios`: this page, packed whole into an app for iPhone and iPad (`ios/`), so it needs no connection at all. `src/host.js` is
+the page's side of it. It does five things a page in Safari cannot. It keeps her books in a file of its own, since what a browser stores for a page may be
+cleared after a week without a visit. It knocks in the hand when she meets the glass, bites or comes down on the water. It hands pictures to the share
+sheet, and keeps the screen lit while you watch. And if you ask for them, it sets up to three reminders when you put her down, worked out on the device. The
+workflow *iPhone app* builds it and goes through every screen on a simulated iPhone and iPad; it is started by hand.
 
 The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
 

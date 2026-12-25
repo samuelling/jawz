@@ -12,7 +12,7 @@ import { massOf } from './body.js';
 import { Care } from './care.js';
 import { BOWL } from './rock.js';
 import { PAPERS } from './papers.js';
-import { app as host, feel, picture, nudge, awake as lit } from './host.js';
+import { app as host, feel, give, nudge, awake as lit } from './host.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), plain = low && q.has('plain'), base = new URL('../assets', import.meta.url).href;
 const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.052, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
@@ -237,7 +237,7 @@ api.down = () => { if (care.on) { care.save(); care.remind(); } };              
 $('#slow').onclick = e => { const on = slowT === 1; slowT = on ? 0.22 : 1; e.target.setAttribute('aria-pressed', on); }; $('#snd').onclick = () => hear(!snd.on); $('#hide').onclick = e => { const b = document.body.classList.toggle('bare'); e.target.textContent = b ? 'Show' : 'Hide'; lay(); };
 // a picture to keep is drawn once more, finer than what has been running. The next frame goes back to the size it had
 const still = () => { const k = Math.max(scale, Math.min(devicePixelRatio || 1, 2)), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), was = view.lite; if (w > canvas.width) { canvas.width = w; canvas.height = h; view.size(w, h); view.lite = 0; } paint(0); view.lite = was; };
-$('#pic').onclick = () => { still(); if (host) return picture(canvas.toDataURL('image/png').slice(22)); canvas.toBlob(async b => { const f = new File([b], 'JAWZ.png', { type: 'image/png' }); if (touch && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const a = el('a', { href: URL.createObjectURL(b), download: 'JAWZ.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
+$('#pic').onclick = () => { still(); canvas.toBlob(b => give(b, 'JAWZ.png'), 'image/png'); };
 
 // leave room for the column, or on a phone for whatever menu is open: shift the lens instead of shrinking the picture
 function lay() {
