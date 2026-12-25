@@ -47,8 +47,6 @@ export class Pet {
   get flesh() { return this.s.lean / (massOf(this.s.L) * (1 - F.liver)); }        // 1 when nothing has been burnt; she dies at F.starve
   // how many of your days she would last from here with nothing to eat
   get lasts() { const s = this.s, M = massOf(s.L), E = Math.max(0, s.liver) * F.eLiver + Math.max(0, s.lean - F.starve * M * (1 - F.liver)) * F.eLean + s.gutE * F.used; return E * 1e6 / (this.rest * 0.93) / DAY / CLOCK; }
-  // if nobody came from now on: in how many of your seconds she is hungry, thin, and dead
-  ahead(max = 40 * DAY, h = 3 * 3600) { const p = new Pet(JSON.parse(JSON.stringify(this.s))), o = { hungry: null, thin: null, dies: null }; for (let t = 0; t <= max; t += h) { if (o.hungry === null && p.full < 0.3) o.hungry = t; if (o.thin === null && p.fat < 0.045) o.thin = t; if (p.s.dead) { o.dies = t - h + p.s.dead.you; break; } p.live(h); } return o; }
   get girth() { return Math.sqrt(this.body / massOf(this.s.L)); }
   // oil floats and flesh does not: what she weighs in water follows from how much oil she carries
   get sink() { const o = this.fat * F.oil, ref = F.liver * F.oil, lean = (1 - ref) / (1 / 1.015 / 1025 - ref / 915), rho = 1 / ((1 - o) / lean + o / 915); return clamp(rho / 1025 - 1, 0, 0.05); }
@@ -205,7 +203,7 @@ export class Mind {
   }
   // ---------------- one step ----------------
   step(dt) {
-    const S = this.sim, T = this.toys; T.step(dt); if (this.board && !this.board.step(dt)) this.board = null; const b = this.mouthful; if (b) { if (b.held < 0.55) S.prop = clamp(Math.atan(0.16 * (b.size ?? b.L) / (0.055 * S.P.TL)) * 57, 6, 30); const m = S.maw(), R = S.b.Rm, F_ = [R[0], R[3], R[6]], k = clamp((b.held - 0.25) / 0.5, 0, 1); for (let i = 0; i < 3; i++) { b.p[i] = m[i] + F_[i] * (b.size ?? b.L) * (0.12 - 0.55 * k); b.f[i] += (-F_[i] - b.f[i]) * Math.min(1, dt * 14); } if (b.held > 0.75) { b.gone = true; this.mouthful = null; const loss = b.kg * 0.05; this.pet.eat(b.kg - loss, FOODS[b.kind]?.e, b.kind); this.meal = T.time; S.eco?.spill(S.hunt.mouth(), loss, S.st.v); S.events.push({ k: 'ate', fish: b.name, kg: b.kg }); if (this.pet.appetite < 0.02) S.events.push({ k: 'full' }); } }
+    const S = this.sim, T = this.toys; T.step(dt); if (this.board && !this.board.step(dt)) this.board = null; const b = this.mouthful; if (b) { const m = S.hunt.mouth(), R = S.b.Rm, F_ = [R[0], R[3], R[6]], k = clamp((b.held - 0.25) / 0.5, 0, 1); for (let i = 0; i < 3; i++) { b.p[i] = m[i] + F_[i] * (b.size ?? b.L) * (0.12 - 0.55 * k); b.f[i] += (-F_[i] - b.f[i]) * Math.min(1, dt * 14); } if (b.held > 0.75) { b.gone = true; this.mouthful = null; const loss = b.kg * 0.05; this.pet.eat(b.kg - loss, FOODS[b.kind]?.e, b.kind); this.meal = T.time; S.eco?.spill(S.hunt.mouth(), loss, S.st.v); S.events.push({ k: 'ate', fish: b.name, kg: b.kg }); if (this.pet.appetite < 0.02) S.events.push({ k: 'full' }); } }
     if (this.mouthful?.sour && this.mouthful.held > 0.36) this.spit();
     if (!T.hid) S.hunt.keen = 0; else { const h = S.hunt; h.keen = this.pet.appetite > 0.08 ? 1 : 0; if (h.state === 'scent') this.pet.play('nose', dt, 0.6); }
     this.relieve(dt); if (this.lean > 0) this.lean -= dt; if (T.line) { const w = this.pet; if (this.st === 'line') w.out?.add('line'); } this.st === 'idle' && (this.t += dt); if ((this.tick -= dt) < 0) { this.tick = 0.25; this.choose(); this.pet.out = new Set(['ball', 'kelp', 'line', 'hoop', 'ice', 'torch', 'nose', 'school'].filter(k => this.has(k))); }
