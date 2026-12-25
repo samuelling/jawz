@@ -51,7 +51,7 @@ export class View {
   }
   frame(st, cam, look, dt) {
     const { G, P } = this, { gl } = G, { use, begin, tri, draw } = G, t = st.time, sl = st.slosh; this.fi++;
-    this.life?.reef?.make();
+    this.life?.reef?.make();                                         // made once. Whatever else is made only once has to be made before the rehearsal (app.js), which leaves out what it has already seen
     // ---- waves ----
     this.mark('waves');
     G.upload(this.tE, sl.pack()); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false);
