@@ -1,7 +1,7 @@
 // Page logic. There are two modes, a pet shark and a simulator, built alike: who she is on top, a few sections under it, one of them open.
 // Where you look from has its own row, the same in both. What you set in the simulator stays set until you leave it.
 import { Sim, A, H, RIM, RS } from './sim.js';
-import { SC } from './dim.js';
+import { SC, DIM } from './dim.js';
 import { View, mulR, mulT } from './view.js';
 import { Life } from './life.js';
 import { Camera } from './camera.js';
@@ -74,9 +74,10 @@ const dial = (name, min, max, step, val, fmt, on, ticks = []) => { const out = e
 
 // ---------------- where you look from ----------------
 const mine = () => { intro = 0; dir.stop(); care?.follow.stop(); cam.focus = null; cam.chase = 0; cam.auto = 0; place = ''; }, look_at = (focus, o, name) => { mine(); cam.focus = focus; cam.go(o); place = name; };
-const from = {
+const HALL_ = [-12, 0, 57], from = {
   auto: ['Auto', 'Auto', () => { mine(); dir.start(null, cam.dist > 60); }],
   tank: ['Whole tank', 'Tank', () => { if (care.on) return care.wide(); mine(); cam.go({ dist: tall() ? 470 : 285, el: 0.15 }); }],
+  hall: ['Hall', 'Hall', () => { if (care.on) { care.endFilm(); care.chosen = null; care.follow.stop(); } else mine(); cam.auto = 0; HALL_[0] = tall() ? -20 : -12; HALL_[1] = 9 - H - DIM.BASE; cam.focus = HALL_; place = 'hall'; const s = tall() ? 1.25 : 1; cam.cut({ dist: 29 * s, el: -0.255 / s, az: 0.16 }); }],
   her: ['Alongside', 'Shark', () => { if (care.on) return care.beside(); mine(); if (act === 'steer') { cam.chase = 1; cam.go({ dist: wide(sim.P.TL * 2.1) }); } else care.follow.start({ mul: 1.15, fly: 1.4 }); }],
   close: ['Close up', 'Close up', () => { if (care.on) care.beside(); else { mine(); care.follow.start(); } care.face(); }],
   seals: ['Seals', 'Seals', () => look_at(hunt.raft.p, { dist: wide(17), el: 0.24 }, 'seals')],
@@ -85,9 +86,9 @@ const from = {
   reef: ['Reef', 'Reef', () => { if (care.on) return care.visit(); mine(); care.visit(); place = 'reef'; }],
 };
 // which of them it is now, however the camera got there
-const here = () => { const d = cam.want.dist; if (care.chosen?.stay) return 'gull'; return dir.on && !care.on ? 'auto' : d > 60 ? (place === 'top' ? '' : 'tank') : (care.on ? cam.focus && !care.follow.on && !dir.on ? cam.focus === care.lane_ ? 'panels' : 'reef' : '' : place) || (d < 0.95 * sim.P.TL ? 'close' : 'her'); };
+const here = () => { const d = cam.want.dist; if (care.chosen?.stay) return 'gull'; return dir.on && !care.on ? 'auto' : d > 60 ? (place === 'top' ? '' : 'tank') : (cam.focus === HALL_ ? 'hall' : care.on ? cam.focus && !care.follow.on && !dir.on ? cam.focus === care.lane_ ? 'panels' : 'reef' : '' : place) || (d < 0.95 * sim.P.TL ? 'close' : 'her'); };
 let placed = ''; function places() {
-  const L = !care.on ? ['auto', 'tank', 'her', 'close', 'seals', 'reef'] : !care.pet || care.leaving ? [] : care.dead ? ['tank', 'reef'] : ['tank', 'her', 'close', 'reef'], desk = L.length && care.board?.up && L.push('panels'), bird = L.length && (life.gulls?.list.some(g => g.st === 'sit') || care.chosen?.stay) && L.push('gull'), N = $('#views'), short = innerWidth < 900 ? 1 : 0, k = L.join() + short;
+  const L = !care.on ? ['auto', 'hall', 'tank', 'her', 'close', 'seals', 'reef'] : !care.pet || care.leaving ? [] : care.dead ? ['hall', 'tank', 'reef'] : ['hall', 'tank', 'her', 'close', 'reef'], desk = L.length && care.board?.up && L.push('panels'), bird = L.length && (life.gulls?.list.some(g => g.st === 'sit') || care.chosen?.stay) && L.push('gull'), N = $('#views'), short = innerWidth < 900 ? 1 : 0, k = L.join() + short;
   if (k !== placed) { placed = k; N.replaceChildren(el('span', { textContent: 'View' }), el('button', { className: 'now', onclick: () => { N.classList.add('up'); stir(); } }), ...L.map(v => { const b = el('button', { textContent: from[v][short], onclick: () => { from[v][2](); N.classList.remove('up'); places(); settle(2); } }); b.dataset.v = v; return b; })); N.hidden = $('#hint').hidden = !L.length; }
   const h = here(), nb = N.querySelector('.now'), nt = from[h]?.[1] ?? 'View'; if (nb && nb.textContent !== nt) { nb.textContent = nt; nb.setAttribute('aria-label', `Seen from: ${nt}. Change`); } for (const b of N.querySelectorAll('button[data-v]')) { const on = String(b.dataset.v === h); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); }
 }
