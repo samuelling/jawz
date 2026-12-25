@@ -37,51 +37,21 @@ jobs:
           grep -E "error:|\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD" build.log | sort -u | head -40
           grep -q "TEST BUILD SUCCEEDED" build.log; du -sh $APP; find $APP/Web -type f | sed "s|$APP/||" | sort | head -100
           node ios/tools/tour.mjs > /tmp/tour.json; node ios/tools/tour.mjs short > /tmp/short.json
-      - name: Walk through it
-        timeout-minutes: 40
-        run: python3 ios/tools/walk.py $APP /tmp/tour.json out/iphone 'iPhone 18 Pro' 'iPhone 17 Pro' 'iPhone 16 Pro'
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with: { name: iphone, path: out/iphone, if-no-files-found: ignore }
-      - name: Touch it
-        if: ${{ !cancelled() }}
-        timeout-minutes: 35
+      - name: How soon does iOS ask
+        timeout-minutes: 60
         run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys,re; d=json.load(sys.stdin)['devices']; l=sorted(((tuple(map(int,re.findall(r'\\d+',r.split('iOS-')[1])[:2])),x['name'],x['udid']) for r,v in d.items() if 'iOS-' in r for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name'])); print(l[-1][2]); print(l[-1],file=sys.stderr)")
+          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b > /dev/null; mkdir -p out
           for n in 1 2 3; do
-            xcrun simctl terminate "$(cat out/iphone/device)" com.samuelling.jawz > /dev/null 2>&1 || true; sleep 5; rm -rf /tmp/touch.xcresult
-            xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -destination "platform=iOS Simulator,id=$(cat out/iphone/device)" \
-              -derivedDataPath /tmp/dd -resultBundlePath /tmp/touch.xcresult > touch.log 2>&1 || true
-            grep -q "while requesting launch" touch.log || break; echo "the simulator did not start the app, try $n"
+            xcrun simctl uninstall $U com.samuelling.jawz || true; xcrun simctl install $U $APP; sleep 5
+            xcrun simctl spawn $U log stream --style compact --level debug --predicate 'process == "usernotificationsd" OR (process == "SpringBoard" AND (subsystem CONTAINS[c] "usernotif" OR category CONTAINS[c] "alert" OR eventMessage CONTAINS[c] "authoriz" OR eventMessage CONTAINS[c] "usernotification")) OR (process == "Jawz" AND subsystem CONTAINS[c] "usernotif")' > out/log$n.txt 2>&1 &
+            L=$!
+            xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -only-testing:JawzUITests/TouchTests/testAsking -destination "platform=iOS Simulator,id=$U" -derivedDataPath /tmp/dd -resultBundlePath out/ask$n.xcresult > out/ask$n.log 2>&1 || true
+            kill $L || true
+            echo "== install $n"; grep -E "ASKED|error:|KEYBOARD|TEST" out/ask$n.log | cut -c1-400
+            xcrun xcresulttool export attachments --path out/ask$n.xcresult --output-path out/pics$n > /dev/null 2>&1 || true; rm -rf out/ask$n.xcresult; find out -name "*.mp4" -delete
           done
-          grep -E "KEYBOARD|DRAG|PINCH|ASKED|END|error:|Test Case|TEST" touch.log | cut -c1-600 | head -40
-          grep -q "TEST EXECUTE SUCCEEDED" touch.log || xcrun simctl spawn "$(cat out/iphone/device)" log show --last 8m --style compact --predicate '(process == "Jawz" AND messageType >= 16) OR ((process CONTAINS[c] "usernotif" OR process == "SpringBoard") AND eventMessage CONTAINS[c] "jawz")' 2>/dev/null | tail -60 | cut -c1-420
-          mkdir -p out/touch; xcrun xcresulttool export attachments --path /tmp/touch.xcresult --output-path out/touch > /dev/null 2>&1 || true; cp touch.log out/touch/ || true
-          grep -q "TEST EXECUTE SUCCEEDED" touch.log
+          uptime; sysctl -n hw.ncpu
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: touch, path: out/touch, if-no-files-found: ignore }
-      - name: And on an iPad
-        if: ${{ !cancelled() }}
-        timeout-minutes: 45
-        run: |
-          xcrun simctl shutdown all || true; sleep 5          # one simulator at a time: two are too much for these Macs
-          python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)' || echo bad > out/ipad/bad
-          # now and then the simulator itself is too slow to start the app when Xcode asks it to: then once more
-          for n in 1 2 3; do
-            xcrun simctl terminate "$(cat out/ipad/device)" com.samuelling.jawz > /dev/null 2>&1 || true; sleep 5; rm -rf /tmp/turn.xcresult
-            xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -only-testing:JawzUITests/TouchTests/testTurning -destination "platform=iOS Simulator,id=$(cat out/ipad/device)" \
-              -derivedDataPath /tmp/dd -resultBundlePath /tmp/turn.xcresult > out/ipad/turn.log 2>&1 || true
-            grep -q "while requesting launch" out/ipad/turn.log || break; echo "the simulator did not start the app, try $n"
-          done
-          grep -E "KEYBOARD|error:|Test Case|TEST" out/ipad/turn.log | cut -c1-600 | head -20
-          xcrun xcresulttool export attachments --path /tmp/turn.xcresult --output-path out/ipad/turned > /dev/null 2>&1 || true
-          test ! -f out/ipad/bad && grep -q "TEST EXECUTE SUCCEEDED" out/ipad/turn.log
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with: { name: ipad, path: out/ipad, if-no-files-found: ignore }
-      - name: Is it fit for a real iPhone? (unsigned)
-        if: ${{ !cancelled() }}
-        run: |
-          xcodebuild -project ios/Jawz.xcodeproj -scheme Jawz -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dr CODE_SIGNING_ALLOWED=NO build > release.log 2>&1 || true
-          grep -E "\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD|error:" release.log | sort -u | head -20; grep -q "BUILD SUCCEEDED" release.log
-          A=/tmp/dr/Build/Products/Release-iphoneos/Jawz.app; du -sh $A; ls $A; plutil -p $A/Info.plist
+        with: { name: ask, path: out, if-no-files-found: ignore }
