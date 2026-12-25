@@ -20,10 +20,14 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.exists && b.isHittable { b.tap() }
     }
 
-    // a keyboard that is used for the first time gives a lesson about sliding fingers, which takes the next touch for itself
+    // a keyboard that is used for the first time gives a lesson about sliding fingers, which takes the next touch for itself, and a slow
+    // simulator may lose what is typed while the keyboard is still on its way up
     private func meet() {
+        let field = app.webViews.textFields.firstMatch
+        func written(_ secs: Double) -> Bool { let end = Date() + secs; repeat { if (field.value as? String ?? "").contains("Ida") { return true }; usleep(200_000) } while Date() < end; return false }
         for _ in 0 ..< 3 {
             let lesson = app.buttons["Continue"].firstMatch; if lesson.exists && lesson.isHittable { lesson.tap(); sleep(1) }
+            if !written(4) { field.tap(); sleep(2); app.typeText("Ida"); sleep(1) }
             press("Meet the pup")
             let end = Date() + 6; while Date() < end { if now()?.pet == "Ida" { return }; usleep(100_000) }
         }
