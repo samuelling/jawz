@@ -89,7 +89,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         case "feel": if let k = m["k"] as? String { hand.knock(k) }
         case "keep": if let k = m["k"] as? String { Kept.shared.put(k, m["v"] as? String) }
         case "awake": UIApplication.shared.isIdleTimerDisabled = m["on"] as? Bool ?? false
-        case "picture": if let d = m["d"] as? String { share(d) }
+        case "file": if let n = m["name"] as? String, let d = m["d"] as? String { share(d, as: n) }
         case "nudge":
             let want = m["on"] as? Bool ?? false
             Task { @MainActor in let on = await Nudge.shared.ask(want); say("window.JAWZ && JAWZ.nudged && JAWZ.nudged(\(on))") }
@@ -98,9 +98,10 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         }
     }
 
-    private func share(_ text: String) {
+    /// A picture, or the table of her lessons.
+    private func share(_ text: String, as name: String) {
         guard let data = Data(base64Encoded: text), let web, let from = web.window?.rootViewController, from.presentedViewController == nil else { return }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("JAWZ.png")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(String((name as NSString).lastPathComponent.suffix(80)))
         guard (try? data.write(to: file, options: .atomic)) != nil else { return }
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = web                      // an iPad hangs it from the three dots
