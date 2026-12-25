@@ -1,0 +1,61 @@
+name: iPhone app
+
+# Builds the app, goes through it on a simulated iPhone with a picture of each step (ios/tools), then with real touches
+# (ios/JawzUITests), and then a shorter round on an iPad. Nothing here is signed or sent anywhere. Uploads to TestFlight go through
+# "TestFlight (another repo)" in samuelling/screech, with repo jawz, project ios/Jawz.xcodeproj and scheme Jawz.
+# By hand only (Actions, iPhone app, Run workflow): GitHub is often out of Macs, and a run that never gets one counts as a failure.
+on:
+  workflow_dispatch:
+
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  APP: /tmp/dd/Build/Products/Debug-iphonesimulator/Jawz.app
+
+jobs:
+  tank:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project ios/Jawz.xcodeproj -scheme Jawz -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/dd DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- > build.log 2>&1 || true
+          grep -E "error:|\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD" build.log | sort -u | head -40
+          grep -q "TEST BUILD SUCCEEDED" build.log; du -sh $APP; find $APP/Web -type f | sed "s|$APP/||" | sort | head -100
+          node ios/tools/tour.mjs > /tmp/tour.json; node ios/tools/tour.mjs short > /tmp/short.json
+      - name: Walk through it
+        timeout-minutes: 40
+        run: python3 ios/tools/walk.py $APP /tmp/tour.json out/iphone 'iPhone 18 Pro' 'iPhone 17 Pro' 'iPhone 16 Pro'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: iphone, path: out/iphone, if-no-files-found: ignore }
+      - name: Touch it
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -destination "platform=iOS Simulator,id=$(cat out/iphone/device)" \
+            -derivedDataPath /tmp/dd -resultBundlePath /tmp/touch.xcresult > touch.log 2>&1 || true
+          grep -E "DRAG|PINCH|END|error:|Test Case|TEST" touch.log | cut -c1-600 | head -40
+          mkdir -p out/touch; xcrun xcresulttool export attachments --path /tmp/touch.xcresult --output-path out/touch > /dev/null 2>&1 || true; cp touch.log out/touch/ || true
+          grep -q "TEST EXECUTE SUCCEEDED" touch.log
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: touch, path: out/touch, if-no-files-found: ignore }
+      - name: And on an iPad
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: ipad, path: out/ipad, if-no-files-found: ignore }
+      - name: Is it fit for a real iPhone? (unsigned)
+        if: ${{ !cancelled() }}
+        run: |
+          xcodebuild -project ios/Jawz.xcodeproj -scheme Jawz -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dr CODE_SIGNING_ALLOWED=NO build > release.log 2>&1 || true
+          grep -E "\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD|error:" release.log | sort -u | head -20; grep -q "BUILD SUCCEEDED" release.log
+          A=/tmp/dr/Build/Products/Release-iphoneos/Jawz.app; du -sh $A; ls $A; plutil -p $A/Info.plist
