@@ -120,10 +120,11 @@ export class Life {
     this.things.ice(base, eye, faces, uIn, night, flip); if (flip > 0) { this.things.bubbles(base, eye, faces, pxH, night); }
     gl.disable(gl.BLEND); gl.depthMask(true);
   }
-  // spray and clumps of white water go to a picture of their own, because what shows through them may lie in the air or under the water
+  // spray and clumps of white water, laid over the finished picture, because what shows through them may lie in the air or under the water
   airborne(T, tG0, base, eye, night) {
+    if (!this.mv && !this.live) return;
     const { G } = this, { gl } = G, P = this.view.P, w = { uFace: 0, uCell: [0, 0], uFlip: 1, uAir: true, uNight: night, tG0, uPxH: 1 / eye.uPx, uShut: 0.007 }, all = (P_, m, a, b, n) => { G.refill(m, 0, a); G.refill(m, 1, b); G.use(P_, base, eye, w); gl.bindVertexArray(m.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
-    G.begin(T, true); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.mv) all(P.mist, this.mistM, this.mp, this.mk, this.nM); if (this.live) all(P.spray, this.sprayM, this.dp, this.dv, this.o.drops); gl.disable(gl.BLEND);
+    G.begin(T); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.mv) all(P.mist, this.mistM, this.mp, this.mk, this.nM); if (this.live) all(P.spray, this.sprayM, this.dp, this.dv, this.o.drops); gl.disable(gl.BLEND);
   }
 }
 
