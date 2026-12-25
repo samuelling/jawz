@@ -1,6 +1,6 @@
-// JAWZ for iPhone and iPad: the web page at linglab.org/jawz, bundled whole and run in a full-screen web view. Its files (index.html, src/,
-// assets/) are copied in at build time (the "Bundle the page" phase) and handed out by Files.swift. Nothing is fetched from anywhere, so
-// she lives on the device and needs no signal.
+// Amity Island for iPhone and iPad (JAWZ until Christmas 2026, and still so in the names of these files): the web page, bundled whole and run
+// in a full-screen web view. The page's files (index.html, src/, assets/) are copied in at build time (the "Bundle the page" phase) and handed
+// out by Files.swift. Nothing is fetched from anywhere, so she lives on the device and needs no signal.
 import SwiftUI
 
 @main

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>JAWZ: a white shark of your own</title>
+<title>Amity Island: a white shark of your own</title>
 <meta name="description" content="Name a newborn white shark and look after her in a glass cube of sea water 100 meters wide. Feed her, give her things to do, teach her to ring for fish, and she grows while you are away. Or open the simulator and watch a grown one hunt.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1114">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="JAWZ">
+<meta name="apple-mobile-web-app-title" content="Amity Island">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="./app.webmanifest">
 <link rel="apple-touch-icon" href="./assets/icon-180.png">
@@ -39,8 +39,8 @@ body.bare .ui:not(#eye),body.bare #label,body.bare #panel{opacity:0;pointer-even
 
 /* one column: on paper who she is and how she is, on glass what you can do about it */
 #dock{left:var(--gap);top:calc(var(--gap) + 42px);width:var(--col);max-height:calc(100vh - var(--gap)*2 - 42px);max-height:calc(100dvh - var(--gap)*2 - 42px);display:flex;flex-direction:column;box-shadow:0 12px 34px rgba(0,0,0,.34)}
-#label{flex:none;background:var(--paper);color:var(--ink);padding:16px 18px 15px;transition:opacity .35s}
-#label h1{font-size:30px;line-height:1;font-stretch:125%;font-weight:800;margin:0 0 8px;letter-spacing:-.01em;overflow-wrap:anywhere}
+#label{flex:none;container-type:inline-size;background:var(--paper);color:var(--ink);padding:16px 18px 15px;transition:opacity .35s}
+#label h1{--h:30px;font-size:max(16px,min(var(--h),100cqw/var(--n,1)));line-height:1;font-stretch:125%;font-weight:800;margin:0 0 8px;letter-spacing:-.01em;overflow-wrap:anywhere}
 #label p{margin:0;font-size:13.5px;line-height:1.42}
 #label .live{margin-top:7px;color:var(--deep);font-variant-numeric:tabular-nums;min-height:2.84em}
 #gauges{display:grid;gap:5px;margin-top:9px}
@@ -159,7 +159,7 @@ body:not(.on) #mega,body[data-sec=adopt] #mega,body[data-sec=feed] #mega,body[da
 @media (max-width:1330px){#views,#hint{left:calc(var(--gap)*2 + var(--col));transform:none}}
 @media (max-width:1100px){#mega{bottom:calc(var(--gap) + 44px)}#hint{display:none}}
 /* lower windows: a tighter card, so that the controls still fit */
-@media (max-height:790px) and (min-width:761px){#label{padding:13px 18px 12px}#label h1{font-size:26px;margin-bottom:5px}#label p.id br{display:none}#who::after{content:", "}#label .live{margin-top:4px}#gauges{gap:2px;margin-top:6px}.head{padding-top:9px;padding-bottom:9px}#say{margin-bottom:11px}#body{padding-bottom:15px}#label #ask{font-size:16px;margin-bottom:9px}}
+@media (max-height:790px) and (min-width:761px){#label{padding:13px 18px 12px}#label h1{--h:26px;margin-bottom:5px}#label p.id br{display:none}#who::after{content:", "}#label .live{margin-top:4px}#gauges{gap:2px;margin-top:6px}.head{padding-top:9px;padding-bottom:9px}#say{margin-bottom:11px}#body{padding-bottom:15px}#label #ask{font-size:16px;margin-bottom:9px}}
 @media (max-height:660px) and (min-width:761px){#mode{top:calc(var(--gap) - 14px)}#dock{top:calc(var(--gap) + 31px);max-height:calc(100dvh - var(--gap) - 41px)}#label .live{min-height:0}.head{padding-top:7px;padding-bottom:7px}.head b{font-size:15px}}
 
 /* a small tag that names whatever was clicked, and swims along with it */
@@ -191,7 +191,7 @@ body.hand.rest::before,body.hand.rest::after,body.hand.rest .ui:not(#note):not(#
 /* who she is, straight on the water. Touch it for the rest */
 .hand #dock{display:contents}
 .hand #label{position:fixed;z-index:2;left:var(--e);top:calc(var(--t) - 1px);right:calc(var(--r) + 124px);max-width:340px;background:none;color:var(--paper);padding:0;text-shadow:0 1px 8px rgba(5,14,20,.8)}
-.hand #label h1{font-size:25px;margin:0 0 3px}.hand #label p{font-size:14px;line-height:1.34}.hand #label p.id{display:none}
+.hand #label h1{--h:25px;margin:0 0 3px}.hand #label p{font-size:14px;line-height:1.34}.hand #label p.id{display:none}
 .hand #label .live{margin:0;color:var(--paper);min-height:0}
 .hand #gauges{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:9px;max-width:222px}.hand #gauges div{display:block;font-size:12px;line-height:1.25}.hand #gauges b{font-weight:550}.hand #gauges span{display:none;text-align:left;white-space:normal}
 .hand .bar{height:3px;margin-top:4px;background:rgba(243,245,244,.30)}.hand .bar::after{background:var(--paper)}.hand .low b{color:var(--coat)}.hand .low .bar::after{background:var(--coat)}
@@ -235,20 +235,20 @@ body.hand #mega{right:var(--r);bottom:calc(var(--b) + 12px)}body.hand.on:not([da
 .hand[data-sec=adopt] .b.q{background:#dfe5e4;color:var(--ink);font-size:14px}.hand[data-sec=adopt] .b.q[aria-pressed=true]{background:var(--coat)}.hand[data-sec=adopt] #acts>.b{flex:1 0 100%;min-height:50px;background:var(--ink);color:var(--paper);font-size:17px}
 .hand[data-sec=adopt] .seg .b{font-size:13.5px;font-stretch:90%;padding:0 2px}.hand[data-sec=adopt] .seg:first-child{flex:1 0 28%!important}.hand[data-sec=adopt] .seg:nth-child(2){flex:1 0 62%!important}
 /* on its side there is little height: the row keeps to the left, with what opens over it. While the keyboard is up, the name and the button share one line above it */
-@media (max-height:500px){.hand:not([data-sec=adopt]) #panel{right:auto;width:min(480px,62vw)}.hand #body{max-height:44dvh;padding-top:11px}.hand .head{height:46px}.hand #label h1{font-size:22px}body.hand::before{height:92px}body.hand::after{height:76px}.hand #views{bottom:calc(var(--b) + 6px)}.hand:not(.shut) #views{display:flex}.hand[data-sec=adopt] #dock{max-width:430px;top:calc(var(--t) + 36px);padding:12px 15px}.hand.naming[data-sec=adopt] #dock{display:flex;flex-direction:row;gap:14px;align-items:center;max-width:560px}.hand.naming[data-sec=adopt] #label{flex:1;min-width:0}.hand.naming[data-sec=adopt] #panel{flex:0 0 200px}.hand.naming[data-sec=adopt] #label #ask,.hand.naming[data-sec=adopt] .seg{display:none}.hand.naming[data-sec=adopt] #name{margin:0}.hand #about>div{max-height:calc(100dvh - 12px)}}
+@media (max-height:500px){.hand:not([data-sec=adopt]) #panel{right:auto;width:min(480px,62vw)}.hand #body{max-height:44dvh;padding-top:11px}.hand .head{height:46px}.hand #label h1{--h:22px}body.hand::before{height:92px}body.hand::after{height:76px}.hand #views{bottom:calc(var(--b) + 6px)}.hand:not(.shut) #views{display:flex}.hand[data-sec=adopt] #dock{max-width:430px;top:calc(var(--t) + 36px);padding:12px 15px}.hand.naming[data-sec=adopt] #dock{display:flex;flex-direction:row;gap:14px;align-items:center;max-width:560px}.hand.naming[data-sec=adopt] #label{flex:1;min-width:0}.hand.naming[data-sec=adopt] #panel{flex:0 0 200px}.hand.naming[data-sec=adopt] #label #ask,.hand.naming[data-sec=adopt] .seg{display:none}.hand.naming[data-sec=adopt] #name{margin:0}.hand #about>div{max-height:calc(100dvh - 12px)}}
 /* a tablet: the same, in the middle */
-@media (min-width:760px) and (min-height:501px){.hand:not([data-sec=adopt]) #panel{left:50%;right:auto;width:600px;transform:translate(-50%,var(--pull,0));padding-left:0;padding-right:0}.hand #label h1{font-size:32px}.hand #label p{font-size:16px}.hand #gauges{max-width:300px}.hand #gauges div{font-size:13.5px}.hand #body{max-height:240px}.hand #about{place-items:center}.hand #about>div{padding:32px 36px}}
+@media (min-width:760px) and (min-height:501px){.hand:not([data-sec=adopt]) #panel{left:50%;right:auto;width:600px;transform:translate(-50%,var(--pull,0));padding-left:0;padding-right:0}.hand #label h1{--h:32px}.hand #label p{font-size:16px}.hand #gauges{max-width:300px}.hand #gauges div{font-size:13.5px}.hand #body{max-height:240px}.hand #about{place-items:center}.hand #about>div{padding:32px 36px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body data-sec="adopt">
 <canvas id="c" tabindex="0" aria-label="A white shark swimming in a 100 meter glass cube of sea water inside a dark hall"></canvas>
-<div id="wait"><b>JAWZ</b><i></i><p id="wt">Filling the tank</p></div>
+<div id="wait"><b>AMITY<br>ISLAND</b><i></i><p id="wt">Filling the tank</p></div>
 <div id="mark" class="ui"></div>
 <div id="note" class="ui" role="status"></div>
 <nav id="mode" class="ui" aria-label="Pet shark or simulator"><button id="m-pet">Pet shark</button><button id="m-sim">Simulator</button></nav>
 <div id="dock" class="ui">
-<section id="label" aria-label="The shark"><p id="ask"></p><h1 id="called">JAWZ</h1><input id="name" type="text" maxlength="18" placeholder="Name" aria-label="Name" autocomplete="off" spellcheck="false" enterkeyhint="done"><p class="id"><span id="who"></span><br><span id="where"></span></p><p class="live" id="live"></p><div id="gauges"><div><b></b><i class="bar"></i><span></span></div><div><b></b><i class="bar"></i><span></span></div><div><b></b><i class="bar"></i><span></span></div></div></section>
+<section id="label" aria-label="The shark"><p id="ask"></p><h1 id="called" style="--n:9.3">AMITY ISLAND</h1><input id="name" type="text" maxlength="18" placeholder="Name" aria-label="Name" autocomplete="off" spellcheck="false" enterkeyhint="done"><p class="id"><span id="who"></span><br><span id="where"></span></p><p class="live" id="live"></p><div id="gauges"><div><b></b><i class="bar"></i><span></span></div><div><b></b><i class="bar"></i><span></span></div><div><b></b><i class="bar"></i><span></span></div></div></section>
 <section id="panel" aria-label="Controls"><div id="body" role="region"><div id="top"></div><p id="say" aria-live="polite"></p><div id="acts"></div></div></section>
 </div>
 <nav id="views" class="ui" aria-label="Look from"></nav>

@@ -2,7 +2,7 @@ name: iPhone app
 
 # Builds the app, goes through it on a simulated iPhone with a picture of each step (ios/tools), then with real touches
 # (ios/JawzUITests), and then a shorter round on an iPad. Nothing here is signed or sent anywhere. Uploads to TestFlight go through
-# "TestFlight (another repo)" in samuelling/screech, with repo jawz, project ios/Jawz.xcodeproj and scheme Jawz.
+# "TestFlight (another repo)" in samuelling/screech, with repo amity-island, project ios/Jawz.xcodeproj and scheme Jawz.
 # By hand only (Actions, iPhone app, Run workflow): GitHub is often out of Macs, and a run that never gets one counts as a failure.
 on:
   workflow_dispatch:

@@ -1,8 +1,10 @@
-# jawz
+# Amity Island
 
 A white shark of your own, in a glass cube of sea water 100 meters wide, simulated from muscle, water, light and smell.
 
-Live at https://linglab.org/jawz/
+Live at https://linglab.org/amity-island/
+
+It was called JAWZ until December 25, 2026. That name was taken in the App Store, so the page and the app both changed theirs; the old address leads here.
 
 ![The tank with the reef standing in it, her head close up, a pup taking a mackerel, the crest of the reef under its kelp, a breach with a seal in her jaws, and her glowing wake at night](preview.jpg)
 
@@ -12,7 +14,7 @@ she sees. She lives a week for every day of yours, whether the page is open or n
 The simulator is the rest of it. Watch a grown one hunt: seals slip off a raft, she waits in the dark below, picks one out against the light and
 goes. Pour chum anywhere on the water and she has to smell her way to it. Steer her yourself, make her leap, shove the tank so that 540,000 tonnes of
 water slosh, change gravity, peel her to muscle, bone and nerve, or turn the light out and let the plankton show you where the water moves.
-https://linglab.org/jawz/#simulator goes straight there.
+https://linglab.org/amity-island/#simulator goes straight there.
 
 ## The page
 
@@ -243,7 +245,7 @@ The 38 papers it leans on most are listed on the page itself, under *What?*, eac
     python3 tools/sculpt.py /tmp/out 0.0010 shark ; python3 tools/skin.py assets ; python3 tools/reef.py assets ; python3 tools/seal.py assets ; python3 tools/fish.py assets ; python3 tools/ground.py assets ; python3 tools/people.py assets ; python3 tools/people.py assets crowd ; python3 tools/gull.py assets ; python3 tools/whale.py assets ; python3 tools/sounds.py assets
     python3 tools/shots.py out.jpg '[{"step":3}]' 1280 760       # headless stills; add --pet, --phone (393 852) or --webkit (Safari's engine)
 
-Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`) and sent nowhere.
+Your shark, the reef and the sharks before her are kept in the browser's own storage on this device (`jawz.pet`, `jawz.reef`, `jawz.past`: the old name, so that nobody lost a shark over the new one) and sent nowhere.
 
 `?low` asks for the lighter settings used on phones, and `?low&plain` for lighter ones still. Keys: 1 to 5 for the sections, space to throw a fish or leap, arrows to look
 around, S for slow motion, M for sound, H to hide the controls, ? for what all this is. Sound starts with the first click, since browsers allow it no sooner.
@@ -252,13 +254,13 @@ Behind *Filling the tank*, everything is drawn once, one new thing after another
 that keeps them busy for five seconds. Whatever is made only once has to be made before that. If the graphics are taken all the same, the page starts over with
 her in it, and with the lightest settings when it happens again within five minutes.
 
-**The app** is in `ios/`: this page, packed whole into an app for iPhone and iPad, so it needs no connection at all. `src/host.js` is
+**The app** is in `ios/` (`Jawz` in its files, *Amity Island* on the phone): this page, packed whole into an app for iPhone and iPad, so it needs no connection at all. `src/host.js` is
 the page's side of it. It does five things a page in Safari cannot. It keeps her books in a file of its own, since what a browser stores for a page may be
 cleared after a week without a visit. It knocks in the hand when she meets the glass, bites or comes down on the water. It hands pictures to the share
 sheet, and keeps the screen lit while you watch. And if you ask for them, it sets up to three reminders when you put her down, worked out on the device. The
 workflow *iPhone app* builds it and goes through every screen on a simulated iPhone and iPad; it is started by hand.
 
-The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/jawz/v06/.
+The size of everything is set in `src/dim.js`. The first, open-sea version is in `v06/` and at https://linglab.org/amity-island/v06/.
 
 A [MEGAzine](https://megazine.org/) production.
 

@@ -199,7 +199,7 @@ export class Care {
   }
   kind() { const L = this.sim.P.TL, m = (this.pet ?? this.pup)?.s.sex === 'm'; return L < 1.75 ? 'White shark pup' : L < 3 ? 'Young white shark' : L < (m ? 3.5 : 4.5) ? 'White shark' : 'Grown white shark'; }
   card() {
-    const p = this.pet ?? this.pup, { put, gauge } = this; if (!p || this.leaving) return; const age = p.s.age, n = this.pet ? this.name : 'JAWZ', h = this.$('#called'); if (h.textContent !== n) { h.textContent = n; h.style.fontSize = n.length > 11 ? `${Math.max(17, 330 / n.length)}px` : ''; }
+    const p = this.pet ?? this.pup, { put, gauge } = this; if (!p || this.leaving) return; const age = p.s.age, n = this.pet ? this.name : undefined; this.called(n);
     put('#who', p.s.dead ? `${this.kind()}, lived ${span(p.s.dead.age)}` : `${this.kind()}, ${age < 7 * DAY ? 'newborn' : span(age) + ' old'}`); put('#where', `${p.s.L.toFixed(2)} m, ${kilo(p.mass)} kg`); put('#live', this.line()); this.census(); if (!this.pet || p.s.dead) return; const f = p.full, room = Math.round((0.97 - f) * 6), wk = p.weeks, md = p.s.mind;
     gauge(0, 'Belly', f, p.appetite < 0.05 ? (f > 0.8 ? 'full' : 'not hungry') : room < 1 ? 'nearly full' : `room for ${NUM[room]}`, p.appetite > 0.6); gauge(1, 'Liver', p.fat / 0.2, p.flesh < 0.97 && p.fat < 0.06 ? 'burning muscle' : wk < 1 ? 'nearly empty' : `fat for ${many(Math.round(wk), 'week')}`, wk < 2); gauge(2, 'Mind', md, p.off ? 'off food' : md < 0.22 ? 'bored' : md < 0.45 ? 'restless' : md < 0.75 ? 'busy' : 'well entertained', md < 0.22);
     if (this.lapse) this.$('.ruler')?.replaceWith(this.ruler()); const t = `${n}, a white shark`; if (!document.hidden && document.title !== t) document.title = t;
