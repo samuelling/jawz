@@ -103,13 +103,13 @@ final class TouchTests: XCTestCase {
         press("More"); sleep(1); picture("more")
         press("Remind me")
         let allow = springboard.buttons["Allow"].firstMatch
-        XCTAssertTrue(allow.waitForExistence(timeout: 10), "iOS did not ask about notifications")
+        let asked = Date(); XCTAssertTrue(allow.waitForExistence(timeout: 90), "iOS did not ask about notifications"); print("ASKED after", Int(Date().timeIntervalSince(asked)), "s")     // on a slow simulator it takes its time
         picture("asked"); if allow.exists { allow.tap() }
         until(8, "reminders are on") { $0.nudge }
         press("More"); press("Save picture")
         let sheet = app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 20) || app.navigationBars.firstMatch.exists, "no share sheet")
-        sleep(1); picture("share")
+        _ = app.cells.firstMatch.waitForExistence(timeout: 20); sleep(1); picture("share")
         let close = app.buttons["Close"].firstMatch
         if close.exists { close.tap() } else { at(0.5, 0.08).tap() }
         sleep(2)

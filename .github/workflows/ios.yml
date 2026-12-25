@@ -53,7 +53,8 @@ jobs:
               -derivedDataPath /tmp/dd -resultBundlePath /tmp/touch.xcresult > touch.log 2>&1 || true
             grep -q "while requesting launch" touch.log || break; echo "the simulator did not start the app, try $n"
           done
-          grep -E "KEYBOARD|DRAG|PINCH|END|error:|Test Case|TEST" touch.log | cut -c1-600 | head -40
+          grep -E "KEYBOARD|DRAG|PINCH|ASKED|END|error:|Test Case|TEST" touch.log | cut -c1-600 | head -40
+          grep -q "TEST EXECUTE SUCCEEDED" touch.log || xcrun simctl spawn "$(cat out/iphone/device)" log show --last 8m --style compact --predicate '(process == "Jawz" AND messageType >= 16) OR ((process CONTAINS[c] "usernotif" OR process == "SpringBoard") AND eventMessage CONTAINS[c] "jawz")' 2>/dev/null | tail -60 | cut -c1-420
           mkdir -p out/touch; xcrun xcresulttool export attachments --path /tmp/touch.xcresult --output-path out/touch > /dev/null 2>&1 || true; cp touch.log out/touch/ || true
           grep -q "TEST EXECUTE SUCCEEDED" touch.log
       - uses: actions/upload-artifact@v4
