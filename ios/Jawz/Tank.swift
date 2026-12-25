@@ -2,8 +2,8 @@ import SwiftUI
 import WebKit
 
 struct TankView: UIViewRepresentable {
-    func makeUIView(context: Context) -> WKWebView { Tank.shared.view() }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func makeUIView(context: Context) -> UIView { Tank.shared.open(); return Tank.shared.box }
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 /// Tells the page when the notch and the home bar are somewhere else.
@@ -19,18 +19,21 @@ final class Web: WKWebView {
 final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let shared = Tank()
 
+    let box = UIView()
     private(set) var web: Web?
     private let hand = Hand()
     private var stops: [Date] = []
 
-    func view() -> WKWebView {
-        if let web { return web }
+    func open(plainly: Bool = false) {
+        web?.removeFromSuperview()
+        box.backgroundColor = UIColor(named: "Dark")
         let set = WKWebViewConfiguration()
         set.setURLSchemeHandler(Files(), forURLScheme: Files.scheme)
         set.allowsInlineMediaPlayback = true
         set.mediaTypesRequiringUserActionForPlayback = []
         set.userContentController.add(self, name: "jawz")
-        let v = Web(frame: UIScreen.main.bounds, configuration: set)
+        let v = Web(frame: box.bounds, configuration: set)
+        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         v.isOpaque = false
         v.backgroundColor = UIColor(named: "Dark")
         v.scrollView.backgroundColor = v.backgroundColor
@@ -38,6 +41,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         v.scrollView.isScrollEnabled = false                     // the menus inside the page scroll by themselves
         v.scrollView.scrollsToTop = false
         v.scrollView.contentInsetAdjustmentBehavior = .never     // the page reads the safe area itself
+        if #available(iOS 26.0, *) { for e in [v.scrollView.topEdgeEffect, v.scrollView.bottomEdgeEffect] { e.isHidden = true } }     // and nothing is laid over its edges
         v.allowsLinkPreview = false
         v.navigationDelegate = self
         v.uiDelegate = self
@@ -45,22 +49,15 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         v.isInspectable = true
         #endif
         web = v
-        load()
-        return v
-    }
-
-    private func load(plainly: Bool = false) {
-        guard let web else { return }
-        let scripts = web.configuration.userContentController
-        scripts.removeAllUserScripts()
+        box.addSubview(v)
         var first = "window.JAWZ = \(greeting());"
         #if DEBUG
         first += SelfCheck.listen
         #endif
-        scripts.addUserScript(WKUserScript(source: first, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        set.userContentController.addUserScript(WKUserScript(source: first, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         var c = URLComponents(url: Files.home, resolvingAgainstBaseURL: false)!
         c.query = plainly ? "plain" : nil
-        web.load(URLRequest(url: c.url!))
+        v.load(URLRequest(url: c.url!))
     }
 
     /// What the page is told before it starts: her books among it.
@@ -130,10 +127,10 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     /// Tilting the device tilts the tank, once you have pressed the button for it.
     func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.grant) }
 
-    /// iOS stops the page when it runs out of memory. It starts again, and after a second time with less in the water.
+    /// iOS stops the page when it runs out of memory. It starts again in a new view, with her as she was last kept, and after a second time with less in the water.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         UIApplication.shared.isIdleTimerDisabled = false
         stops = stops.filter { $0.timeIntervalSinceNow > -300 } + [Date()]
-        load(plainly: stops.count > 1)
+        open(plainly: stops.count > 1)
     }
 }

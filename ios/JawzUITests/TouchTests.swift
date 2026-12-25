@@ -15,13 +15,18 @@ final class TouchTests: XCTestCase {
         XCTFail("\(what): waited \(secs) s, and it is \(app.staticTexts["state"].firstMatch.label)"); return nil
     }
     private func picture(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
-    private func press(_ name: String, _ secs: Double = 8) { let b = app.webViews.buttons[name].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: secs), "no button \(name)"); if b.exists { b.tap() } }
+    // what there is to press goes away while the screen is let alone, and the first touch brings it back
+    private func press(_ name: String, _ secs: Double = 8) {
+        let b = app.webViews.buttons[name].firstMatch
+        if !b.waitForExistence(timeout: 1) || !b.isHittable { at(0.5, 0.35).tap(); usleep(900_000) }
+        XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.isHittable { b.tap() }
+    }
 
     func testFingers() throws {
         continueAfterFailure = true
         app.launchArguments = ["-Trace", "YES", "-Fresh", "YES"]
         app.launch()
-        until(180, "the first page") { $0.sec == "adopt" }
+        until(180, "the first page") { $0.sec == "adopt" }; sleep(3)
         picture("first page")
 
         // naming her, with the keyboard up
