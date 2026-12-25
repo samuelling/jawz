@@ -15,11 +15,9 @@ final class TouchTests: XCTestCase {
         XCTFail("\(what): waited \(secs) s, and it is \(app.staticTexts["state"].firstMatch.label)"); return nil
     }
     private func picture(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
-    // what there is to press goes away while the screen is let alone, and the first touch brings it back
-    private func press(_ name: String, _ secs: Double = 8) {
+    private func press(_ name: String, _ secs: Double = 10) {
         let b = app.webViews.buttons[name].firstMatch
-        if !b.waitForExistence(timeout: 1) || !b.isHittable { at(0.5, 0.35).tap(); usleep(900_000) }
-        XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.isHittable { b.tap() }
+        XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.exists && b.isHittable { b.tap() }
     }
 
     /// The device on its side and back: the tank fills whatever shape there is, and she stays in it.

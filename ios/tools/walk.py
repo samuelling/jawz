@@ -38,5 +38,9 @@ def page():
     return [(q[0], int(q[2]) // 1024) for q in ps if len(q) > 3 and q[1] in boss and 'WebContent' in q[3]]
 was = page(); print('page process, MB:', was)
 if len(was) == 1: sp.run(['kill', '-9', was[0][0]]); time.sleep(12); shot('90-after-a-stop'); print('after a stop, MB:', page())
+# what the app logged, and when a step went wrong also what the processes behind the web view said about the graphics
 r = sim('spawn', U, 'log', 'show', '--last', '6m', '--style', 'compact', '--predicate', 'process == "Jawz" AND messageType >= 16'); print('\n'.join(r.stdout.splitlines()[-14:])[:2600])
+if bad:
+    r = sim('spawn', U, 'log', 'show', '--last', '25m', '--style', 'compact', '--predicate', 'process CONTAINS "WebKit" AND (messageType >= 16 OR eventMessage CONTAINS "MTLCommandBuffer" OR eventMessage CONTAINS[c] "context lost" OR eventMessage CONTAINS[c] "GPU process")')
+    l = [x for x in r.stdout.splitlines() if re.search(r'metal|mtl|gpu|webgl|angle|lost|memory|hang|timeout|crash|assert', x, re.I) and not re.search(r'nw_|tcp|sandbox|entitle', x, re.I)]; (out / 'graphics.log').write_text(r.stdout[-900000:]); print('about the graphics,', len(l), 'lines:\n' + '\n'.join(x[:420] for x in l[:16] + l[-8:]))
 sim('terminate', U, ID); sys.exit(1 if bad or len(done) < len(steps) else 0)

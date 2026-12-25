@@ -52,7 +52,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         box.addSubview(v)
         var first = "window.JAWZ = \(greeting());"
         #if DEBUG
-        first += SelfCheck.listen
+        first += SelfCheck.listen; SelfCheck.opened += 1
         #endif
         set.userContentController.addUserScript(WKUserScript(source: first, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         var c = URLComponents(url: Files.home, resolvingAgainstBaseURL: false)!
@@ -113,7 +113,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     // MARK: what the web view asks
 
     #if DEBUG
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { SelfCheck.begin(webView) }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { SelfCheck.begin() }
     #endif
 
     /// A link out of the page opens in the browser.
