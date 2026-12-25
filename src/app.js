@@ -12,7 +12,7 @@ import { massOf } from './body.js';
 import { Care } from './care.js';
 import { BOWL } from './rock.js';
 import { PAPERS } from './papers.js';
-import { app as host, feel, give, nudge, awake as lit } from './host.js';
+import { app as host, feel, give, again, nudge, awake as lit } from './host.js';
 const $ = s => document.querySelector(s), canvas = $('#c'), q = new URLSearchParams(location.search), test = q.has('test'), clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 const touch = matchMedia('(pointer:coarse)').matches, low = !test && (touch || q.has('low')), plain = low && q.has('plain'), base = new URL('../assets', import.meta.url).href;
 const look = { day: 1, tint: 1, murk: 0.0075, dust: 0.0013, exp: 0.95, bloom: 0.052, vig: 0.35, peel: 0, layers: { skeleton: true, muscle: true, nerves: true }, foam: 1, night: 0, kS: 17, kY: 0.7, abs: [0.28, 0.050, 0.0115] };
@@ -247,6 +247,12 @@ function lay() {
   document.body.style.setProperty('--ph', Math.round(P.height) + 'px'); if (sec === 'adopt') { const D = $('#dock').getBoundingClientRect(); cam.off = h < 500 ? [clamp(D.right / w, 0, 0.5), 0] : [0, -clamp(D.bottom / h, 0, 0.42)]; } else if (shut || bare) cam.off = [0, 0.03]; else cam.off = h < 500 ? [clamp(P.right / w * 0.82, 0, 0.5), 0.02] : [0, clamp(P.height / h, 0, 0.34)];
 } addEventListener('resize', lay); new ResizeObserver(() => requestAnimationFrame(lay)).observe($('#panel'));
 
+// A phone may take the graphics away, when it runs short of memory or after a stumble of its own. Then her books are closed and the page starts over, the second
+// time with less in the water. If it happens again and again in five minutes, that is that
+let lost = false; canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (lost) return; lost = true; console.error(`the graphics were taken away, ${(performance.now() / 1000).toFixed(1)} s after the page was opened`); try { if (care?.on) care.save(); } catch { /* she is as last kept */ }
+  let L = [Date.now()]; try { L = [...JSON.parse(sessionStorage.getItem('jawz.lost') || '[]').filter(t => Date.now() - t < 3e5), Date.now()]; sessionStorage.setItem('jawz.lost', JSON.stringify(L)); } catch { /* a private window */ } const n = host?.stops ? host.stops + 1 : L.length;
+  if (n > 4) { note('This device keeps taking the graphics away. Close a few other apps, then open JAWZ again.', 600); return; } const on = () => document.hidden ? document.addEventListener('visibilitychange', on, { once: true }) : setTimeout(() => again(n > 1), 400); on(); });
 // ---------------- go ----------------
 try {
   view = api.view = new View(canvas, test ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 12 } : plain ? { modes: 96, wave: 128, foam: 192, caus: 256, fine: 128, cgrid: 96, steps: 6, samples: 0 } : low ? { modes: 96, wave: 256, foam: 384, caus: 512, fine: 256, cgrid: 160, steps: 9, samples: 2 } : {}); life = api.life = view.life = new Life(view, sim, test ? { plank: +(q.get('plank') || 128) } : plain ? { plank: 64, fish: 80, drops: 1200, much: 0.25 } : low ? { plank: 128, fish: 140, drops: 3500, much: 0.45 } : {}); life.o.reef = Care.reef(); life.vis.set([A + 9.6, 1.2, -Math.PI / 2 + 0.12, 0, A + 8.1, 0.1, -Math.PI / 2 - 0.1, 0]);
@@ -272,7 +278,7 @@ function tune(ms) {
   else { bad = 0; const k = rungTo(-1); if (m < 17.6 && k !== rung && ++good >= need) { go(k); trial = 6; } if (base_ > 1 && m * n < 24) base_ = 1; }
 }
 // screens faster than about 90 a second get every other frame, evenly, instead of an uneven mix
-if (!test && window.ready) { go(rung); rest = 60; const loop = t => { requestAnimationFrame(loop); if (every > 1 && (odd ^= 1)) return; const ms = t - last || 16; if (ms < 10.5) return; last = t; tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); }; requestAnimationFrame(loop); }
+if (!test && window.ready) { go(rung); rest = 60; const loop = t => { if (lost) return; requestAnimationFrame(loop); if (every > 1 && (odd ^= 1)) return; const ms = t - last || 16; if (ms < 10.5) return; last = t; tune(ms); const dt = Math.min(0.05, ms / 1000), s = Math.min(devicePixelRatio || 1, scale), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.size(w, h); } glide(dt); frame(dt); paint(dt); }; requestAnimationFrame(loop); }
 // on the Home Screen, and without a connection: once the tank is running, have the browser keep every file it took
 if (!test && window.ready && 'serviceWorker' in navigator && /^http/.test(location.protocol) && window.top === window) setTimeout(async () => { try { await navigator.serviceWorker.register('./sw.js'); const r = await navigator.serviceWorker.ready, base_ = new URL('./', location.href).href, L = performance.getEntriesByType('resource').map(q => q.name.split('#')[0]).filter(q => q.startsWith(base_) && !/\/(sw\.js|v06\/)/.test(q)); r.active.postMessage({ keep: [...new Set([base_, ...L, ...['app.webmanifest', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/whale.mesh.txt'].map(q => base_ + q)])] }); } catch { /* the page works without it */ } }, 4000);
 api.glide = glide; api.scale = () => [scale, rung, need, every, base_]; if (test) api.run3 = s => { for (let t = 0; t < s; t += 1 / 30) { glide(1 / 30); frame(1 / 30); life.drift(1 / 30, sim.sl.amp, look.night); } }; if (test) api.run2 = s => { for (let t = 0; t < s; t += 1 / 60) { glide(1 / 60); frame(1 / 60); } };
