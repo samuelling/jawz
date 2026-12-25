@@ -36,7 +36,9 @@ Skin skin(int L,vec3 p,vec3 w,float cell,float z){ Skin s=Skin(vec3(0),vec3(0),0
 float tall(int L,vec3 p,int ax,vec2 o,float lod){ return textureLod(tGB,vec3(flat_(p,ax)*TK+o,L),lod).a; }
 void main(){ cut(); bool rim=max(abs(vX.x),abs(vX.z))>49.95, twin=uCell.x!=0.||uCell.y!=0.; if(rim&&!twin){ put(max(vX.x,vX.z)>49.95?litR(vX,vec3(0,1,0),toEye(),vec3(.50,.43,.33),.8,.9,1.,vec3(0)):section(vX,normalize(vN),vA,vD*uPxL),1.); return; }      // on the two near panes there is only a hand's breadth of sand to see
    // the edge of the ground, seen in the mirror of a wall, closes what gap there is between the two
-   vec3 n0=rim?vec3(0,1,0):normalize(vN), V=toEye(), p=vX, w=pow(abs(n0),vec3(6.)); w/=w.x+w.y+w.z; w=max(w-.12,0.); w/=w.x+w.y+w.z; pX=dFdx(p); pY=dFdy(p); float px=vD*uPxL; vec4 a=tex3(tN,p,w,.041), b=tex3(tN,p,w,.17);
+   vec3 n0=rim?vec3(0,1,0):normalize(vN), V=toEye(), p=vX, w=pow(abs(n0),vec3(6.)); pX=dFdx(p); pY=dFdy(p);
+  { vec3 f=cross(pX,pY); f=abs(f)/max(length(f),1e-20); w*=rim?vec3(1.):smoothstep(.12,.42,f)+1e-6; }      // a skin is never laid on along the face it covers, whatever the rounded normal says: it would smear into stripes
+  w/=w.x+w.y+w.z; w=max(w-.12,0.); w/=w.x+w.y+w.z; float px=vD*uPxL; vec4 a=tex3(tN,p,w,.041), b=tex3(tN,p,w,.17);
   float open=vA.r, crack=vA.b, up=n0.y, D=-p.y, low=smoothstep(17.,44.,D), steep=smoothstep(.80,.25,up), m1=a.r*.6+b.r*.4;
   // who has the ground: weed where it is bright and level, pink crusts between, anemones and sponges on the steep and shaded sides, silt further down, sand in the hollows
   float M[5]; M[4]=smoothstep(.40,.60,vA.a+.55*(b.r-.5)+.30*(a.g-.5)-(.20+.24*(1.-smoothstep(.3,.9,n0.y)))*smoothstep(15.,22.,D)*smoothstep(62.,40.,D)+.5*(tex3(tN,p,w,.63).g-.5)*smoothstep(15.,22.,D)); float old=1.-M[4]; M[3]=old*clamp(low*1.25-.10+1.1*(a.b-.5)*smoothstep(.0,.3,low)+.35*up*low+.55*(.60-uLush)*step(uLush,.6),0.,1.);
@@ -98,7 +100,7 @@ void main(){ cut(); cutTop(); int m=int(vA.r*16.); vec3 n=normalize(vN), V=toEye
   else if(m==11){ al=vec3(.016,.013,.012); ro=.18; }
   else if(m==12){ al=vec3(.74,.70,.60)*(.75+.4*n1); }
   else if(m==13){ vec3 tp=mix(t*1.6+.10,vec3(.80,.62,.74),.45); float rib=.5+.5*sin(atan(vL.z-vT.w*7.,vL.x-vT.w*7.)*48.); al=a<.52&&vA.g<.28?mix(t*.55,tp,.45*smoothstep(.55,.9,rib)*smoothstep(.02,.3,a)):mix(t*.75,tp,smoothstep(.15,1.,a)); al*=.75+.4*n2; gl=t*.22; ro=.32; thru=.30; }
-  else if(m==14){ float e=abs(a*2.-1.), own=fract(vA.r*15.9375); if(px<.004&&e>.30&&fract(vA.g*46.+e*.8)>.55) discard; float bd=smoothstep(.35,.60,.5+.5*sin(vA.g*23.+seed*6.)); al=mix(t,mix(t*.25,vec3(.82,.76,.70),step(.5,fract(seed*3.7))),bd*.75)*(.65+.55*own); leaf=true; }
+  else if(m==14){ float e=abs(a*2.-1.), own=fract(vA.r*15.9375); if(px<.004&&e>.30&&fract(vA.g*46.+e*.8)>.55) discard; float bd=smoothstep(.30,.75,.5+.5*sin(vA.g*19.+seed*6.+own*2.6)); al=mix(t,mix(t*.30,vec3(.44,.37,.31),step(.5,fract(seed*3.7))),bd*.6)*(.55+.65*own); leaf=true; }
   else if(m==15){ float own=fract(vA.r*15.9375); al=mix(own>.8?t:own<.2?vec3(.075,.050,.024):t*.55+vec3(.05,.045,.035),vec3(.30,.18,.21),own>.8?.30*smoothstep(.55,.75,n1):0.)*(.60+.75*n2*n1*1.6); al*=mix(.45,1.,o); ro=.7;
     if(own>.8){ vec2 g=(nz(uv,1.7,px).ba-.5)*.75+(nz(uv,6.1,px).ba-.5)*.55; n=normalize(n+(w.y>w.x&&w.y>w.z?vec3(g.x,0.,g.y):w.x>w.z?vec3(0.,g.y,g.x):vec3(g.x,g.y,0.))*.8); float c1=nz(uv+seed*7.,.8,px).r, tu=smoothstep(.46,.62,c1+.22*n.y+.18*(n2-.5)), pk=smoothstep(.60,.68,nz(uv+seed*3.,1.3,px).g+.10*n2); al=mix(al*(.72+.62*n2),vec3(.085,.062,.024)*(.6+.9*n2),tu*.72); al=mix(al,vec3(.235,.120,.130)*(.7+.6*n1),pk*.55); al*=mix(.30,1.,smoothstep(.0,.55,o)); ro=1.; } }
   vec3 c=leaf?litT(vX,normalize(vN),V,al,vS.x*mix(.35,1.,o),vS.y):litR(vX,n,V,al,ro,vS.x*mix(.35,1.,o),vS.y,gl); if(thru>0.) c+=al*near3(beamDown(vX,.05,-1.)*vS.y*max(-dot(n,uSunW),0.)+skyAt(vX.y)*.35*vS.x)*thru/PI*vec3(1.35,1.1,.5); put(c,1.); }`;
