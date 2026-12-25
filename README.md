@@ -130,7 +130,9 @@ baits, and how slight is a guess. The *Close up* button, or scrolling in, brings
 from nose to tail.
 
 **The seals** (`tools/seal.py`, `src/sealrig.js`, `src/seals.js`). One sculpted fur seal on eighteen bones: they sit up on their fore flippers, sleep,
-scratch and look about on the raft, and row with both fore flippers in the water. Fur is short shells of hair, plush when dry and sleek when wet.
+scratch and look about on the raft, and row with both fore flippers in the water. Fur is short shells of hair, plush when dry and sleek when wet. The
+raft is solid, so the only way back onto it is over its edge: two metres down and a few metres off a seal turns up in one long curve and leaves the
+water at 64 degrees, as fast as a leap of 1.15 m takes under whatever gravity you set. On Jupiter that is more than a seal has, and most tries fail.
 
 **The whale** (`tools/whale.py`, `src/whale.js`). A young humpback sculpted in code from published proportions and photographs: pleats from chin to navel,
 knobs on the snout, long scalloped flippers, a stained white belly coming away in patches. A bite is a bowl pressed into the mesh; the shader then works out
@@ -168,9 +170,9 @@ steep change of course she rolls and bends into it.
 surface beats her threshold for that light, distance and size; each glimpse is noisy, and a simple tracker guesses where the seal will be by the
 time she could reach it. The run-up, the speed at the surface and the height of the breach come from her muscles. Seals glance down now and then
 and feel the water she shoves ahead of her; one that notices in time jinks. Their loops keep to deep water, and she leaves alone what swims over
-the reef, where she could not come up from the dark. In four hours of simulated hunting in calm water, with the reef in the tank, she struck 173
-times and caught 76 (44%), at 4.3 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are was fitted to
-that figure, so it is not a prediction.
+the reef, where she could not come up from the dark. In twelve hours of simulated hunting in calm water, with the reef in the tank, she struck 530
+times and caught 266 (50%; give or take 4), at 4.3 m/s on average. At Seal Island, wild sharks caught 47% (Martin 2005). How watchful the seals are
+was fitted to that figure, so it is not a prediction. (`node test/measure.mjs hunt` with 9000, 9100 and 9200 after it, four hours each.)
 
 **Chum and smell** (`src/scent.js`). A bucket of chum and a hung bag of fish become parcels of juice carried by the same water that moves everything
 else: a slow current, the slosh, passing bodies. Each spreads and thins until it is below what a shark's nose can register. She has two nostrils and
