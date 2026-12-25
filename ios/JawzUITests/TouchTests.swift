@@ -1,0 +1,85 @@
+import XCTest
+
+/// Real fingers on a simulated iPhone. The page was written with emulated touches; this asks whether UIKit, the keyboard, the web view and
+/// the edges of the screen let the same strokes through, and whether she is still there after the app was closed.
+final class TouchTests: XCTestCase {
+    private struct State: Decodable { var sec: String; var shut: Bool; var pet: String; var fed: Int; var az, dist, t: Double; var sound: String; var nudge: Bool; var y: Double; var log: Int }
+    private let app = XCUIApplication()
+    private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    private func now() -> State? { try? JSONDecoder().decode(State.self, from: Data(app.staticTexts["state"].firstMatch.label.utf8)) }
+    private func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    @discardableResult private func until(_ secs: Double, _ what: String, _ test: (State) -> Bool) -> State? {
+        let end = Date() + secs
+        while Date() < end { if let s = now(), test(s) { return s }; usleep(100_000) }
+        XCTFail("\(what): waited \(secs) s, and it is \(app.staticTexts["state"].firstMatch.label)"); return nil
+    }
+    private func picture(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    private func press(_ name: String, _ secs: Double = 8) { let b = app.webViews.buttons[name].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: secs), "no button \(name)"); if b.exists { b.tap() } }
+
+    func testFingers() throws {
+        continueAfterFailure = true
+        app.launchArguments = ["-Trace", "YES", "-Fresh", "YES"]
+        app.launch()
+        until(180, "the first page") { $0.sec == "adopt" }
+        picture("first page")
+
+        // naming her, with the keyboard up
+        let field = app.webViews.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no field for a name")
+        field.tap(); sleep(2)
+        picture("keyboard")
+        XCTAssertEqual(now()?.y ?? -1, 0, "the keyboard pushed the page away")
+        app.typeText("Ida")
+        press("Meet the pup")
+        until(12, "she has a name") { $0.pet == "Ida" }
+        until(12, "sound comes on by itself") { $0.sound == "running" }
+        sleep(6); picture("the pup")
+
+        // a finger across the water turns the view, two of them go closer
+        let a = now()!
+        at(0.7, 0.45).press(forDuration: 0.05, thenDragTo: at(0.3, 0.45), withVelocity: .default, thenHoldForDuration: 0.1)
+        let b = until(6, "a drag turns the view") { abs($0.az - a.az) > 0.2 }
+        print("DRAG", a.az, "->", b?.az ?? -1)
+        let c = now()!
+        app.webViews.firstMatch.pinch(withScale: 1.8, velocity: 1.5)
+        let d = until(6, "a pinch goes closer") { $0.dist < c.dist * 0.85 }
+        print("PINCH", c.dist, "->", d?.dist ?? -1)
+
+        // the menus: open by a touch, closed by a flick down
+        if now()?.shut == true { press("Feed") }
+        until(5, "Feed opens") { !$0.shut && $0.sec == "feed" }
+        sleep(1); picture("feed")
+        at(0.5, 0.80).press(forDuration: 0.02, thenDragTo: at(0.5, 0.95), withVelocity: .fast, thenHoldForDuration: 0)
+        until(5, "a flick down closes it") { $0.shut }
+
+        // the rest, behind three dots: a reminder, which iOS asks about, and a picture to keep
+        press("More"); sleep(1); picture("more")
+        press("Remind me")
+        let allow = springboard.buttons["Allow"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "iOS did not ask about notifications")
+        picture("asked"); if allow.exists { allow.tap() }
+        until(8, "reminders are on") { $0.nudge }
+        press("More"); press("Save picture")
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20) || app.navigationBars.firstMatch.exists, "no share sheet")
+        sleep(1); picture("share")
+        let close = app.buttons["Close"].firstMatch
+        if close.exists { close.tap() } else { at(0.5, 0.08).tap() }
+        sleep(2)
+
+        // away and back, and then closed altogether: she is still there
+        let e = now()!
+        XCUIDevice.shared.press(.home); sleep(3); app.activate()
+        until(20, "it goes on after coming back") { $0.t > e.t + 0.5 }
+        until(8, "sound after coming back") { $0.sound == "running" }
+        XCTAssertEqual(now()?.log, 0, "the page logged errors")
+        XCUIDevice.shared.press(.home); sleep(2); app.terminate()
+        app.launchArguments = ["-Trace", "YES"]
+        app.launch()
+        let f = until(180, "she is there again") { $0.pet == "Ida" && $0.sec != "adopt" }
+        XCTAssertTrue(f?.nudge == true, "the reminder was forgotten")
+        sleep(5); picture("back again")
+        print("END", app.staticTexts["state"].firstMatch.label)
+    }
+}

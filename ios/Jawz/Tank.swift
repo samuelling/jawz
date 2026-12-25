@@ -1,0 +1,139 @@
+import SwiftUI
+import WebKit
+
+struct TankView: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView { Tank.shared.view() }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/// Tells the page when the notch and the home bar are somewhere else.
+final class Web: WKWebView {
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        evaluateJavaScript("dispatchEvent(new Event('resize'))", completionHandler: nil)
+    }
+}
+
+/// The page in its web view, and what the page asks of the app (src/host.js): a file to keep her in, a knock in the hand, the share sheet,
+/// reminders, and a screen that stays lit while she is being watched.
+final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    static let shared = Tank()
+
+    private(set) var web: Web?
+    private let hand = Hand()
+    private var stops: [Date] = []
+
+    func view() -> WKWebView {
+        if let web { return web }
+        let set = WKWebViewConfiguration()
+        set.setURLSchemeHandler(Files(), forURLScheme: Files.scheme)
+        set.allowsInlineMediaPlayback = true
+        set.mediaTypesRequiringUserActionForPlayback = []
+        set.userContentController.add(self, name: "jawz")
+        let v = Web(frame: UIScreen.main.bounds, configuration: set)
+        v.isOpaque = false
+        v.backgroundColor = UIColor(named: "Dark")
+        v.scrollView.backgroundColor = v.backgroundColor
+        v.scrollView.bounces = false
+        v.scrollView.isScrollEnabled = false                     // the menus inside the page scroll by themselves
+        v.scrollView.scrollsToTop = false
+        v.scrollView.contentInsetAdjustmentBehavior = .never     // the page reads the safe area itself
+        v.allowsLinkPreview = false
+        v.navigationDelegate = self
+        v.uiDelegate = self
+        #if DEBUG
+        v.isInspectable = true
+        #endif
+        web = v
+        load()
+        return v
+    }
+
+    private func load(plainly: Bool = false) {
+        guard let web else { return }
+        let scripts = web.configuration.userContentController
+        scripts.removeAllUserScripts()
+        var first = "window.JAWZ = \(greeting());"
+        #if DEBUG
+        first += SelfCheck.listen
+        #endif
+        scripts.addUserScript(WKUserScript(source: first, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        var c = URLComponents(url: Files.home, resolvingAgainstBaseURL: false)!
+        c.query = plainly ? "plain" : nil
+        web.load(URLRequest(url: c.url!))
+    }
+
+    /// What the page is told before it starts: her books among it.
+    private func greeting() -> String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = "\(info["CFBundleShortVersionString"] ?? "?") (\(info["CFBundleVersion"] ?? "?"))"
+        let hello: [String: Any] = ["version": version, "kept": Kept.shared.all, "nudge": Nudge.shared.on]
+        guard let data = try? JSONSerialization.data(withJSONObject: hello) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The app is about to be out of sight, or gone. iOS gives it a few seconds for this.
+    func down() {
+        guard let web else { return }
+        let app = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        let done = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
+        task = app.beginBackgroundTask(expirationHandler: done)
+        web.evaluateJavaScript("window.app && app.down && app.down(); 1") { _, _ in Kept.shared.settle(); done() }
+    }
+
+    func say(_ script: String) { web?.evaluateJavaScript(script, completionHandler: nil) }
+
+    // MARK: what the page asks
+
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let m = message.body as? [String: Any], let what = m["t"] as? String else { return }
+        switch what {
+        case "feel": if let k = m["k"] as? String { hand.knock(k) }
+        case "keep": if let k = m["k"] as? String { Kept.shared.put(k, m["v"] as? String) }
+        case "awake": UIApplication.shared.isIdleTimerDisabled = m["on"] as? Bool ?? false
+        case "picture": if let d = m["d"] as? String { share(d) }
+        case "nudge":
+            let want = m["on"] as? Bool ?? false
+            Task { @MainActor in let on = await Nudge.shared.ask(want); say("window.JAWZ && JAWZ.nudged && JAWZ.nudged(\(on))") }
+        case "nudges": Nudge.shared.set(m["list"] as? [[String: Any]] ?? [])
+        default: break
+        }
+    }
+
+    private func share(_ text: String) {
+        guard let data = Data(base64Encoded: text), let web, let from = web.window?.rootViewController, from.presentedViewController == nil else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("JAWZ.png")
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = web                      // an iPad hangs it from the three dots
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.maxX - 40 - web.safeAreaInsets.right, y: web.safeAreaInsets.top + 34, width: 1, height: 1)
+        from.present(sheet, animated: true)
+    }
+
+    // MARK: what the web view asks
+
+    #if DEBUG
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { SelfCheck.begin(webView) }
+    #endif
+
+    /// A link out of the page opens in the browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(action.targetFrame == nil || action.request.url?.scheme == Files.scheme ? .allow : .cancel)
+    }
+
+    /// Tilting the device tilts the tank, once you have pressed the button for it.
+    func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.grant) }
+
+    /// iOS stops the page when it runs out of memory. It starts again, and after a second time with less in the water.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        UIApplication.shared.isIdleTimerDisabled = false
+        stops = stops.filter { $0.timeIntervalSinceNow > -300 } + [Date()]
+        load(plainly: stops.count > 1)
+    }
+}
