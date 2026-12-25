@@ -64,7 +64,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     private func greeting() -> String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = "\(info["CFBundleShortVersionString"] ?? "?") (\(info["CFBundleVersion"] ?? "?"))"
-        let hello: [String: Any] = ["version": version, "kept": Kept.shared.all, "nudge": Nudge.shared.on]
+        let hello: [String: Any] = ["version": version, "kept": Kept.shared.all, "nudge": Nudge.shared.on, "stops": stops.count]
         guard let data = try? JSONSerialization.data(withJSONObject: hello) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
@@ -94,6 +94,7 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
             let want = m["on"] as? Bool ?? false
             Task { @MainActor in let on = await Nudge.shared.ask(want); say("window.JAWZ && JAWZ.nudged && JAWZ.nudged(\(on))") }
         case "nudges": Nudge.shared.set(m["list"] as? [[String: Any]] ?? [])
+        case "again": again()
         default: break
         }
     }
@@ -128,8 +129,11 @@ final class Tank: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     /// Tilting the device tilts the tank, once you have pressed the button for it.
     func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.grant) }
 
-    /// iOS stops the page when it runs out of memory. It starts again in a new view, with her as she was last kept, and after a second time with less in the water.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    /// iOS stops the page when it runs out of memory, and now and then takes only its graphics away (the page then asks for this itself). It starts
+    /// again in a new view, with her as she was last kept, and after a second time in five minutes with less in the water.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { again() }
+
+    private func again() {
         UIApplication.shared.isIdleTimerDisabled = false
         stops = stops.filter { $0.timeIntervalSinceNow > -300 } + [Date()]
         open(plainly: stops.count > 1)
