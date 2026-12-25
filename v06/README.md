@@ -1,8 +1,8 @@
-# jawz
+# Amity Island, version 0.6
 
-Jawz: a physics-grounded 3D great white shark, built from the published biomechanics.
+The first, open-sea version, from when this was called Jawz: a physics-grounded 3D great white shark, built from the published biomechanics.
 
-Live at https://linglab.org/jawz/
+Live at https://linglab.org/amity-island/v06/
 
 ## What it is
 
