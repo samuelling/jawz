@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """walk.py <Jawz.app> <tour.json> <out folder> <simulator name> [<name to fall back on> ...]
-Boots a simulator, installs the app, and takes it through the steps of a tour (see tour.mjs and Jawz/SelfCheck.swift), one picture per
+Boots a simulator (one of those names, else the newest of the same kind), installs the app, and takes it through the steps of a tour (see tour.mjs and Jawz/SelfCheck.swift), one picture per
 step. Afterwards it stops the page's process the way iOS does when memory runs out, and looks whether the tank comes back, with her in it."""
 import json, os, pathlib, re, shutil, subprocess as sp, sys, time
 app, tour, out, *names = sys.argv[1:]; ID = 'com.samuelling.jawz'; out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
@@ -8,8 +8,9 @@ def sim(*a, timeout=300):
     try: return sp.run(['xcrun', 'simctl', *a], capture_output=True, text=True, timeout=timeout)
     except sp.TimeoutExpired: print('simctl', a[0], 'took more than', timeout, 's', flush=True); return sp.CompletedProcess(a, 1, '', 'too slow')
 have = [(r, d) for r, l in json.loads(sim('list', 'devices', 'available', '-j').stdout)['devices'].items() if 'iOS' in r for d in l]
-find = lambda n: next(((r, d) for r, d in sorted(have, key=lambda x: [int(q) for q in re.findall(r'\d+', x[0].split('iOS-')[1])[:2]], reverse=True) if d['name'] == n), None)
-pick = next((p for p in map(find, names) if p), None)
+have.sort(key=lambda x: [int(q) for q in re.findall(r'\d+', x[0].split('iOS-')[1])[:2]], reverse=True)
+find = lambda n: next(((r, d) for r, d in have if d['name'] == n), None)
+pick = next((p for p in map(find, names) if p and p[0] == have[0][0]), None) or next((p for p in have if p[1]['name'].split()[0] == names[0].split()[0]), None)
 if not pick: sys.exit('none of these simulators: ' + ', '.join(names) + '\nthere are: ' + ', '.join(sorted({d['name'] + ' ' + r.split('.')[-1] for r, d in have})))
 run, dev = pick; U = dev['udid']; print(dev['name'], run.split('.')[-1], U, flush=True); (out / 'device').write_text(U)
 sim('boot', U); sim('bootstatus', U, '-b', timeout=900)

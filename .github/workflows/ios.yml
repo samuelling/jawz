@@ -6,21 +6,30 @@ name: iPhone app
 # By hand only (Actions, iPhone app, Run workflow): GitHub is often out of Macs, and a run that never gets one counts as a failure.
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Which of GitHub's Macs: macos-26 has Xcode 26 and iOS 26, xcode-27 has Xcode 27 and iOS 27"
+        required: true
+        default: macos-26
+        type: choice
+        options: [macos-26, xcode-27]
 
-concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "ios-${{ github.ref }}-${{ inputs.mac }}", cancel-in-progress: true }
 
 env:
   APP: /tmp/dd/Build/Products/Debug-iphonesimulator/Jawz.app
 
 jobs:
   tank:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Pick Xcode
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+          # the newest one that is out: by its version, since Xcode_27.app is 27.0, and without betas and candidates
+          for a in /Applications/Xcode_*.app; do r=$(readlink -f "$a"); echo "$r" | grep -qiE "beta|release_candidate" || echo "$(defaults read "$r/Contents/Info" CFBundleShortVersionString) $r"; done | sort -Vu > /tmp/xcodes
+          sudo xcode-select -s "$(tail -1 /tmp/xcodes | cut -d' ' -f2-)"; xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - name: Build
         run: |
           xcodebuild build-for-testing -project ios/Jawz.xcodeproj -scheme Jawz -destination 'generic/platform=iOS Simulator' \
