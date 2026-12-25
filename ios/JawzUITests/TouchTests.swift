@@ -63,23 +63,6 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(now()?.log, 0, "the page logged errors")
     }
 
-    /// How long does iOS take to ask about notifications? Three times over, without an answer in between.
-    func testAsking() throws {
-        continueAfterFailure = true
-        app.launchArguments = ["-Trace", "YES", "-Fresh", "YES"]
-        app.launch()
-        until(180, "the first page") { $0.sec == "adopt" }; sleep(3); meet()
-        until(12, "she has a name") { $0.pet == "Ida" }; sleep(4)
-        for k in 1 ... 3 {
-            if k > 1 { app.launchArguments = ["-Trace", "YES"]; app.launch(); until(180, "she is there again") { $0.pet == "Ida" && $0.sec != "adopt" }; sleep(4) }
-            press("More"); sleep(1); press("Remind me")
-            let allow = springboard.buttons["Allow"].firstMatch, t = Date(), t0 = now()?.t ?? 0
-            let ok = allow.waitForExistence(timeout: 75), dt = Date().timeIntervalSince(t)
-            print("ASKED round", k, ok, String(format: "%.1f s, the page went on for %.1f s", dt, (now()?.t ?? 0) - t0)); picture("round \(k)")
-            app.terminate(); sleep(4)
-        }
-    }
-
     func testFingers() throws {
         continueAfterFailure = true
         app.launchArguments = ["-Trace", "YES", "-Fresh", "YES"]
@@ -120,7 +103,7 @@ final class TouchTests: XCTestCase {
         press("More"); sleep(1); picture("more")
         press("Remind me")
         let allow = springboard.buttons["Allow"].firstMatch
-        let asked = Date(); XCTAssertTrue(allow.waitForExistence(timeout: 90), "iOS did not ask about notifications"); print("ASKED after", Int(Date().timeIntervalSince(asked)), "s")     // on a slow simulator it takes its time
+        let asked = Date(); XCTAssertTrue(allow.waitForExistence(timeout: 600), "iOS did not ask about notifications"); print("ASKED after", Int(Date().timeIntervalSince(asked)), "s")     // at once, but not in the first minutes of a new iOS 27 simulator: its home screen then leaves everyone waiting, Apple's own apps too
         picture("asked"); if allow.exists { allow.tap() }
         until(8, "reminders are on") { $0.nudge }
         press("More"); press("Save picture")
