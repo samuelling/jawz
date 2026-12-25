@@ -49,7 +49,13 @@ jobs:
       - name: And on an iPad
         if: ${{ !cancelled() }}
         timeout-minutes: 25
-        run: python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)'
+        run: |
+          python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)' || echo bad > out/ipad/bad
+          xcodebuild test-without-building -project ios/Jawz.xcodeproj -scheme Jawz -only-testing:JawzUITests/TouchTests/testTurning -destination "platform=iOS Simulator,id=$(cat out/ipad/device)" \
+            -derivedDataPath /tmp/dd -resultBundlePath /tmp/turn.xcresult > out/ipad/turn.log 2>&1 || true
+          grep -E "error:|Test Case|TEST" out/ipad/turn.log | cut -c1-600 | head -20
+          xcrun xcresulttool export attachments --path /tmp/turn.xcresult --output-path out/ipad/turned > /dev/null 2>&1 || true
+          test ! -f out/ipad/bad && grep -q "TEST EXECUTE SUCCEEDED" out/ipad/turn.log
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: ipad, path: out/ipad, if-no-files-found: ignore }

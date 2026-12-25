@@ -3,7 +3,7 @@ import XCTest
 /// Real fingers on a simulated iPhone. The page was written with emulated touches; this asks whether UIKit, the keyboard, the web view and
 /// the edges of the screen let the same strokes through, and whether she is still there after the app was closed.
 final class TouchTests: XCTestCase {
-    private struct State: Decodable { var sec: String; var shut: Bool; var pet: String; var fed: Int; var az, dist, t: Double; var sound: String; var nudge: Bool; var y: Double; var log: Int }
+    private struct State: Decodable { var sec: String; var shut: Bool; var pet: String; var fed: Int; var az, dist, t: Double; var sound: String; var nudge: Bool; var w, h, y: Double; var log: Int }
     private let app = XCUIApplication()
     private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
 
@@ -20,6 +20,25 @@ final class TouchTests: XCTestCase {
         let b = app.webViews.buttons[name].firstMatch
         if !b.waitForExistence(timeout: 1) || !b.isHittable { at(0.5, 0.35).tap(); usleep(900_000) }
         XCTAssertTrue(b.waitForExistence(timeout: secs) && b.isHittable, "no button \(name)"); if b.isHittable { b.tap() }
+    }
+
+    /// The device on its side and back: the tank fills whatever shape there is, and she stays in it.
+    func testTurning() throws {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-Trace", "YES", "-Fresh", "YES"]
+        app.launch()
+        until(180, "the first page") { $0.sec == "adopt" && $0.h > $0.w }; sleep(2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        until(15, "it lies on its side") { $0.w > $0.h }; sleep(4); picture("first page, on its side")
+        let field = app.webViews.textFields.firstMatch; if field.waitForExistence(timeout: 5) { field.tap(); sleep(1); app.typeText("Ida"); sleep(1); picture("keyboard, on its side") }
+        press("Meet the pup")
+        until(12, "she has a name") { $0.pet == "Ida" }; sleep(7); picture("the pup, on its side")
+        if now()?.shut == true { press("Feed") }
+        until(5, "Feed opens") { !$0.shut }; sleep(1); picture("feed, on its side")
+        XCUIDevice.shared.orientation = .portrait
+        until(15, "it stands up again") { $0.h > $0.w }; sleep(4); picture("upright again")
+        XCTAssertEqual(now()?.log, 0, "the page logged errors")
     }
 
     func testFingers() throws {

@@ -32,5 +32,6 @@ const long = [
   { name: 'side-feed', js: open('Feed') + rest(1.2) + `return 1` },
   { name: 'back-up', turn: 'up', js: till('innerWidth<innerHeight', 20) + rest(2) + `return JSON.stringify([innerWidth,innerHeight,document.getElementById('c').width])` },
 ];
-const pick = ['start', 'named', 'feed', 'from-close', 'from-hall', 'what', 'grown', 'whale', 'simulator', 'side-simulator', 'side-pet', 'side-feed', 'back-up'];
-console.log(JSON.stringify(process.argv[2] === 'short' ? long.filter(s => pick.includes(s.name)).map(s => s.name === 'what' ? { ...s, js: s.js.replace("document.getElementById('more').click();", '') } : s) : long));
+// on an iPad: no turning, because the windows of iPadOS 26 take no orders about it (TouchTests turns the device itself instead)
+const pick = ['start', 'named', 'feed', 'from-close', 'from-hall', 'what', 'grown', 'whale', 'simulator', 'seals'], ipad = { what: s => s.replace("document.getElementById('more').click();", ''), grown: s => `document.querySelector('#about .x').click();` + s };
+console.log(JSON.stringify(process.argv[2] === 'short' ? long.filter(s => pick.includes(s.name)).map(s => ({ ...s, js: (ipad[s.name] ?? (x => x))(s.js) })) : long));
