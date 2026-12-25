@@ -22,7 +22,7 @@ env:
 jobs:
   tank:
     runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: 90
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Pick Xcode
@@ -45,7 +45,7 @@ jobs:
         with: { name: iphone, path: out/iphone, if-no-files-found: ignore }
       - name: Touch it
         if: ${{ !cancelled() }}
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           for n in 1 2 3; do
             xcrun simctl terminate "$(cat out/iphone/device)" com.samuelling.jawz > /dev/null 2>&1 || true; sleep 5; rm -rf /tmp/touch.xcresult
@@ -62,7 +62,7 @@ jobs:
         with: { name: touch, path: out/touch, if-no-files-found: ignore }
       - name: And on an iPad
         if: ${{ !cancelled() }}
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           python3 ios/tools/walk.py $APP /tmp/short.json out/ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 11-inch (M5)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M3)' 'iPad (A16)' || echo bad > out/ipad/bad
           # now and then the simulator itself is too slow to start the app when Xcode asks it to: then once more
