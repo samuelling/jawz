@@ -1,21 +1,23 @@
 name: iPhone app
-# On this branch only: what makes a simulated iPhone lose the graphics (probe/)
+# On this branch only: can the graphics of a Mac and of a simulated iPhone compare depths while they read them? (probe/depth.*)
 on:
   workflow_dispatch:
-concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+    inputs:
+      mac: { description: "macos-26 or xcode-27", required: true, default: xcode-27 }
+concurrency: { group: "ios-${{ github.ref }}-${{ inputs.mac }}", cancel-in-progress: true }
 jobs:
   tank:
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Probe
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
-          mkdir -p /tmp/w && cp probe/probe.html /tmp/w/
-          for c in $(python3 -c "import json;print(' '.join(sorted({c['v'] for c in json.load(open('probe/cases.json'))})))"); do git worktree add -q /tmp/w/$c $c; done; ls /tmp/w
-          python3 probe/probe.py /tmp/w out probe/cases.json
+          for a in /Applications/Xcode_*.app; do r=$(readlink -f "$a"); echo "$r" | grep -qiE "beta|release_candidate" || echo "$(defaults read "$r/Contents/Info" CFBundleShortVersionString) $r"; done | sort -Vu > /tmp/xcodes
+          sudo xcode-select -s "$(tail -1 /tmp/xcodes | cut -d' ' -f2-)"; xcodebuild -version; sw_vers
+          mkdir -p /tmp/w && cp probe/depth.html /tmp/w/ && git worktree add -q /tmp/w/now origin/main && ls /tmp/w
+          python3 probe/depth.py /tmp/w out
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: probe, path: out, if-no-files-found: ignore }
+        with: { name: depth, path: out, if-no-files-found: ignore }

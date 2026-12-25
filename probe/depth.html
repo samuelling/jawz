@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{margin:0;height:100%;background:#012}iframe{border:0;position:fixed;inset:0;width:100%;height:100%}#s{position:fixed;left:8px;top:60px;z-index:9;font:12px monospace;color:#fff}</style><div id="s"></div>
+<script>
+// can this graphics card compare depths while it reads them? First on a small picture of its own, then on the picture of her shadow in the page itself
+const q = new URLSearchParams(location.search), name = q.get('n'), dir = q.get('v'), t0 = performance.now(), rest = s => new Promise(r => setTimeout(r, s * 1000));
+const say = (k, v) => { document.getElementById('s').textContent = `${name} ${k}`; return fetch(`/report?n=${encodeURIComponent(name)}&k=${k}&t=${((performance.now() - t0) / 1000).toFixed(1)}&v=${encodeURIComponent(typeof v === 'string' ? v : JSON.stringify(v))}`).catch(() => {}); };
+const FULL = `#version 300 es
+void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1); }`;
+const READ = `#version 300 es
+precision highp float; precision highp sampler2DShadow; uniform sampler2DShadow tS; uniform vec2 uN; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uN; o=vec4(texture(tS,vec3(u,.05)),texture(tS,vec3(u,.5)),texture(tS,vec3(u,.95)),1.); }`;
+const PLAIN = `#version 300 es
+precision highp float; uniform highp sampler2D tS; uniform vec2 uN; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uN; o=vec4(texture(tS,u).r,0.,0.,1.); }`;
+const prog = (gl, v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); } gl.linkProgram(p); return p; };
+// what a depth picture gives back over a grid of n by m places: red with .05 to compare, green with .5, blue with .95. compare off: the depth itself in red
+function look(gl, tex, n, m, compare = true) {
+  const keep = [gl.getParameter(gl.FRAMEBUFFER_BINDING), gl.getParameter(gl.CURRENT_PROGRAM), gl.getParameter(gl.VERTEX_ARRAY_BINDING), gl.getParameter(gl.ACTIVE_TEXTURE), gl.isEnabled(gl.DEPTH_TEST), gl.isEnabled(gl.BLEND), gl.isEnabled(gl.CULL_FACE), gl.isEnabled(gl.SCISSOR_TEST)]; const o = gl.createTexture(), f = gl.createFramebuffer();
+  gl.activeTexture(gl.TEXTURE0); const was = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, o); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, n, m); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o, 0);
+  gl.bindTexture(gl.TEXTURE_2D, tex); if (!compare) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.NONE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+  const p = prog(gl, FULL, compare ? READ : PLAIN); gl.useProgram(p); gl.uniform1i(gl.getUniformLocation(p, 'tS'), 0); gl.uniform2f(gl.getUniformLocation(p, 'uN'), n, m); gl.bindVertexArray(null); for (const c of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST]) gl.disable(c); gl.viewport(0, 0, n, m); gl.drawArrays(gl.TRIANGLES, 0, 3); const b = new Uint8Array(n * m * 4); gl.readPixels(0, 0, n, m, gl.RGBA, gl.UNSIGNED_BYTE, b);
+  if (!compare) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); }
+  gl.bindTexture(gl.TEXTURE_2D, was); gl.bindFramebuffer(gl.FRAMEBUFFER, keep[0]); gl.useProgram(keep[1]); gl.bindVertexArray(keep[2]); gl.activeTexture(keep[3]); [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST].forEach((c, i) => keep[4 + i] ? gl.enable(c) : gl.disable(c)); gl.deleteTexture(o); gl.deleteFramebuffer(f); return b;
+}
+function small(gl, fmt, linear, color) {
+  const [i, f, t] = { d16: [gl.DEPTH_COMPONENT16, gl.DEPTH_COMPONENT, gl.UNSIGNED_SHORT], d24: [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT], d32f: [gl.DEPTH_COMPONENT32F, gl.DEPTH_COMPONENT, gl.FLOAT] }[fmt], T = gl.createTexture(), F = gl.createFramebuffer(), m = linear ? gl.LINEAR : gl.NEAREST;
+  gl.bindTexture(gl.TEXTURE_2D, T); gl.texStorage2D(gl.TEXTURE_2D, 1, i, 64, 64); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, m); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, F); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, T, 0); if (color) { const C = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, C); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, 64, 64); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, C, 0); } else gl.drawBuffers([gl.NONE]);
+  const p = prog(gl, `#version 300 es
+void main(){ vec2 p=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?0.:-1.,gl_VertexID==2||gl_VertexID>3?1.:-1.); gl_Position=vec4(p,-.5,1); }`, `#version 300 es
+precision highp float; out vec4 o; void main(){ o=vec4(1); }`);
+  gl.viewport(0, 0, 64, 64); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 6);
+  const b = look(gl, T, 8, 1), d = look(gl, T, 8, 1, false); return { left: [...b.slice(4, 7)], right: [...b.slice(24, 27)], depth: [d[4], d[24]], err: gl.getError() };       // wanted: left 255,0,0, right 255,255,255, depth 64,255
+}
+(async () => {
+  await say('begin', navigator.userAgent); const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return say('end', 'no webgl2'); const i = gl.getExtension('WEBGL_debug_renderer_info'); await say('card', String(gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  for (const f of ['d24', 'd16', 'd32f']) for (const l of [1, 0]) for (const c of [1, 0]) { let r; try { r = small(gl, f, l, c); } catch (e) { r = String(e); } await say(`${f}-${l ? 'linear' : 'nearest'}-${c ? 'color' : 'bare'}`, r); }
+  if (!dir) return say('end', 'small only'); const f = document.createElement('iframe'); f.src = `/${dir}/index.html`; document.body.append(f); let W; while (!(W = f.contentWindow) || !W.document || W.document.readyState !== 'complete') await rest(0.1); W.addEventListener('error', e => say('error', String(e.message).slice(0, 300)));
+  while (!W.ready && !W.fail) { if (performance.now() - t0 > 140000) return say('end', 'never ready'); await rest(0.1); } if (W.fail) return say('end', 'fail: ' + W.fail); const app = W.app, g = app.view.G.gl; app.care.adopt('Ida', 'f', 1.4); await rest(9); app.from('close'); await rest(6);
+  // her shadow's own picture: how much of it she covers, what the comparison says over it, and the depth that is in it
+  const T = app.view.sh, n = 32, was = g.getParameter(g.FRAMEBUFFER_BINDING), a = new Uint8Array(T.w * T.h * 4); g.bindFramebuffer(g.FRAMEBUFFER, T.fbo); g.readPixels(0, 0, T.w, T.h, g.RGBA, g.UNSIGNED_BYTE, a); g.bindFramebuffer(g.FRAMEBUFFER, was); let cover = 0; for (let k = 0; k < a.length; k += 4) cover += a[k] > 0; const b = look(g, T.depth.t, n, n), d = look(g, T.depth.t, n, n, false), mean = (x, c) => { let s = 0; for (let k = c; k < x.length; k += 4) s += x[k]; return +(s / (n * n) / 255).toFixed(3); };
+  await say('hers', { cover: +(cover / (T.w * T.h)).toFixed(3), lit: [mean(b, 0), mean(b, 1), mean(b, 2)], depth: mean(d, 0), err: g.getError() }); await rest(1); await say('end', 'done');
+})().catch(e => say('end', String(e)));
+</script>
